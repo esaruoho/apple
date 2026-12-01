@@ -4,6 +4,7 @@
   findterm heaviside          list matching tabs, jump to the first, flash it red
   findterm heaviside 2        jump to match #2 instead
   findterm -l heaviside       list only, don't jump
+  findterm partco radioduo    only tabs that mention ALL the words
 
 Skips the tab you run it from. Ignores URLs and the bash "use zsh" banner.
 Shows each tab's working directory; a word matching the directory counts as a
@@ -145,8 +146,9 @@ def main():
     args = [a for a in args if a != "-l"]
     if not args or args[0] in ("-h", "--help"):
         print(__doc__); return
-    word = args[0].lower()
-    pick = int(args[1]) if len(args) > 1 else 1
+    pick = int(args.pop()) if len(args) > 1 and args[-1].isdigit() else 1
+    words = [a.lower() for a in args]   # several words = tab must contain ALL
+    word = words[0]
 
     me = own_tty()
     hits = []
@@ -159,16 +161,20 @@ def main():
             continue
         if "claude" in procs.lower():
             hist += "\n" + claude_transcript(tty)
-        lines = [l for l in hist.splitlines() if word in clean(l).lower()]
+        low = [clean(l).lower() for l in hist.splitlines()]
+        blob = "\n".join(low)
         cwd = tab_cwd(tty)
-        in_cwd = word in cwd.lower()
+        in_cwd = len(words) == 1 and word in cwd.lower()
+        if not in_cwd and not all(w in blob for w in words):
+            continue
+        lines = [l for l, c in zip(hist.splitlines(), low) if any(w in c for w in words)]
         if lines or in_cwd:
             last = lines[-1].strip() if lines else "(directory match)"
             hits.append((wid, idx.strip(), tty, procs, busy, len(lines), last, cwd, in_cwd))
     hits.sort(key=lambda h: not h[8])  # directory matches first, stable otherwise
 
     if not hits:
-        print(f'No open Terminal tab mentions "{args[0]}".'); sys.exit(1)
+        print(f'No open Terminal tab mentions "{" + ".join(args)}".'); sys.exit(1)
 
     home = os.path.expanduser("~")
     for n, (wid, idx, tty, procs, busy, cnt, last, cwd, in_cwd) in enumerate(hits, 1):
