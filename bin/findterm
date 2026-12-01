@@ -7,11 +7,13 @@
 
 Skips the tab you run it from. Ignores URLs and the bash "use zsh" banner.
 Shows each tab's working directory; a word matching the directory counts as a
-hit and those tabs list first (so `findterm apple` finds sessions in ~/work/apple). Searches each tab's full scrollback (Terminal's `history`), case-insensitive.
+hit and those tabs list first (so `findterm apple` finds sessions in ~/work/apple). Searches each tab's full scrollback (Terminal's `history`), case-insensitive,
+including minimized windows; for tabs running Claude Code it also searches the
+session's full transcript (scrollback alone misses most of a Claude chat).
 Shows the last matching line per tab, plus the tab's process list, so you can
 tell a live monitor from an old log. Plain script, no LLM.
 """
-import os, re, subprocess, sys
+import glob, json, os, re, subprocess, sys
 
 URL = re.compile(r"\S*://\S+|\b[\w.-]+\.(?:com|org|net|io)(?:/\S*)?", re.I)
 # login-shell banner lines every bash tab starts with — never real conversation
@@ -35,6 +37,36 @@ def tab_cwd(tty):
                 return cwd
             best = best or cwd
     return best or "?"
+
+
+def claude_transcript(tty):
+    """Full conversation text of a Claude Code session running on this tty.
+
+    Terminal's scrollback holds little of a Claude session (the TUI redraws),
+    so read the session's transcript: ~/.claude/sessions/<pid>.json gives the
+    sessionId, ~/.claude/projects/*/<sessionId>.jsonl holds the messages.
+    """
+    pids = subprocess.run(["ps", "-t", tty.replace("/dev/", ""), "-o", "pid="],
+                          capture_output=True, text=True).stdout.split()
+    out = []
+    for pid in pids:
+        try:
+            sid = json.load(open(os.path.expanduser(f"~/.claude/sessions/{pid}.json")))["sessionId"]
+        except Exception:
+            continue
+        for f in glob.glob(os.path.expanduser(f"~/.claude/projects/*/{sid}.jsonl")):
+            for raw in open(f, errors="replace"):
+                try:
+                    msg = json.loads(raw).get("message") or {}
+                except ValueError:
+                    continue
+                c = msg.get("content")
+                if isinstance(c, str):
+                    out.append(c)
+                elif isinstance(c, list):
+                    out += [b.get("text", "") for b in c
+                            if isinstance(b, dict) and b.get("type") == "text"]
+    return "\n".join(out)
 
 
 def clean(line):
@@ -125,6 +157,8 @@ def main():
         wid, idx, tty, procs, busy, hist = parts
         if tty == me:
             continue
+        if "claude" in procs.lower():
+            hist += "\n" + claude_transcript(tty)
         lines = [l for l in hist.splitlines() if word in clean(l).lower()]
         cwd = tab_cwd(tty)
         in_cwd = word in cwd.lower()
@@ -143,7 +177,9 @@ def main():
                     if p in procs.lower().split(",")), procs.split(",")[-1])
         where = cwd.replace(home, "~", 1) + ("  ◀ dir match" if in_cwd else "")
         print(f"#{n}  {where}   [{state}: {app}]  {tty}  {cnt} hit(s)")
-        print(f"     last: {last[:160]}")
+        i = last.lower().find(word)
+        snip = last[max(0, i - 60):i + 100] if i > 60 else last[:160]
+        print(f"     last: {snip}")
 
     if not list_only:
         if not 1 <= pick <= len(hits):
