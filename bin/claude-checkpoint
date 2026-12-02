@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""claude-checkpoint — save every live Claude Code session so a WindowServer
+crash / forced logout costs nothing but one command to get back.
+
+Claude Code writes ~/.claude/sessions/<pid>.json (pid, sessionId, cwd, name).
+We snapshot the LIVE ones to ~/.claude/checkpoints/latest.json (+ a timestamped copy).
+
+Usage:
+  claude-checkpoint            save snapshot of live sessions
+  claude-checkpoint list       show the last snapshot
+  claude-checkpoint restore    reopen each saved session in its own iTerm2 tab
+                               (cd <cwd> && claude --resume <id>)
+  claude-checkpoint restore --dry-run
+
+Doc: wiki/concepts/windowserver-watchdog-logout.md
+"""
+import json, os, sys, time
+from pathlib import Path
+
+SESS = Path.home() / ".claude/sessions"
+OUT = Path.home() / ".claude/checkpoints"
+
+
+def alive(pid):
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+
+
+def save():
+    rows = []
+    for f in SESS.glob("*.json"):
+        try:
+            d = json.loads(f.read_text())
+        except Exception:
+            continue
+        if d.get("kind", "interactive") != "interactive" or not alive(int(d["pid"])):
+            continue
+        rows.append({k: d.get(k) for k in ("pid", "sessionId", "cwd", "name", "updatedAt")})
+    rows.sort(key=lambda r: r["cwd"] or "")
+    OUT.mkdir(parents=True, exist_ok=True)
+    snap = {"savedAt": time.strftime("%Y-%m-%d %H:%M:%S"), "sessions": rows}
+    if not rows and (OUT / "latest.json").exists():
+        print("no live sessions — keeping previous latest.json untouched")
+        return
+    text = json.dumps(snap, indent=1)
+    (OUT / "latest.json").write_text(text)
+    (OUT / time.strftime("%Y%m%d-%H%M%S.json")).write_text(text)
+    for old in sorted(OUT.glob("2*.json"))[:-50]:
+        old.unlink()
+    print(f"saved {len(rows)} sessions → {OUT/'latest.json'}")
+
+
+def load():
+    return json.loads((OUT / "latest.json").read_text())
+
+
+def show():
+    s = load()
+    print("snapshot", s["savedAt"])
+    for r in s["sessions"]:
+        print(f'  {r["sessionId"]}  {r["name"] or "":<20} {r["cwd"]}')
+
+
+def restore(dry):
+    s = load()
+    live = set()
+    for f in SESS.glob("*.json"):
+        try:
+            d = json.loads(f.read_text())
+            if alive(int(d["pid"])):
+                live.add(d["sessionId"])
+        except Exception:
+            pass
+    todo, seen = [], set(live)
+    for r in s["sessions"]:  # same session can be open in 2 tabs; resume once
+        if r["sessionId"] not in seen:
+            seen.add(r["sessionId"])
+            todo.append(r)
+    print(f'snapshot {s["savedAt"]}: {len(todo)} to restore ({len(s["sessions"])-len(todo)} already running)')
+    for r in todo:
+        cmd = f'cd {json.dumps(r["cwd"])} && claude --resume {r["sessionId"]}'
+        print("  ", cmd)
+        if dry:
+            continue
+        osa = (
+            'tell application "iTerm2"\n'
+            '  if (count of windows) = 0 then create window with default profile\n'
+            '  tell current window to create tab with default profile\n'
+            f'  tell current session of current window to write text {json.dumps(cmd)}\n'
+            'end tell'
+        )
+        os.spawnlp(os.P_WAIT, "osascript", "osascript", "-e", osa)
+        time.sleep(1.5)  # stagger so 14+ sessions don't all boot at once
+
+
+if __name__ == "__main__":
+    a = sys.argv[1:]
+    if not a:
+        save()
+    elif a[0] == "list":
+        show()
+    elif a[0] == "restore":
+        restore("--dry-run" in a)
+    else:
+        print(__doc__)
