@@ -6,7 +6,7 @@ description: Long-uptime Cmd-Tab cursor freezes and black-screen logouts are one
 **Name:** call it **"the HID Stall"** (from the `com.apple.WindowServer.HIDEvents` queue that the watchdog names). Early warning: **HID wobble** (10 s Cmd-Tab freeze). Fatal: **HID Stall** (40 s → kill). Recovery: `claude-checkpoint restore`. Feedback draft: ~/Desktop/WindowServer-Feedback-2026-12-02/.
 
 Esa has experienced this pattern **since about 2009**, across Mac hardware and macOS releases
-(his own account). On RayMac (Mac15,6, 18 GB, macOS 15.6.1) it is documented with system reports:
+(Esa's own account). On RayMac (Mac15,6, 18 GB, macOS 15.6.1) it is documented with system reports:
 
 ## One failure, three symptoms
 1. **10 s cursor freeze after Cmd-Tab.** WindowServer's main thread stalls, often while it
