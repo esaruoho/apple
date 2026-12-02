@@ -32,7 +32,7 @@ Project-specific instructions for sessions in `/Users/esaruoho/work/apple/`. **S
 
 When Esa boots the apple skill in this repo after a restart / freeze and says **"restore"**:
 run `bin/claude-checkpoint restore --dry-run`, then `bin/claude-checkpoint restore`, then verify with
-`--dry-run` that it says "0 to restore". It reopens every session from the last snapshot taken BEFORE this
+`--dry-run` that it says "0 to restore". It reopens every session (Claude, Codex, Gemini, Copilot, aider, opencode) from the last snapshot taken BEFORE this
 boot (Terminal.app or iTerm2). Snapshots are saved automatically by a Stop hook in `~/.claude/settings.json`
 after every Claude reply. Background: `wiki/concepts/windowserver-watchdog-logout.md` ("the HID Stall").
 

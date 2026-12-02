@@ -42,7 +42,10 @@ def save():
         if d.get("kind", "interactive") != "interactive" or not alive(int(d["pid"])):
             continue
         rows.append({k: d.get(k) for k in ("pid", "sessionId", "cwd", "name", "updatedAt")})
-    rows.sort(key=lambda r: r["cwd"] or "")
+    for r in rows:
+        r["agent"] = "claude"
+    rows += other_agents()
+    rows.sort(key=lambda r: (r["agent"], r["cwd"] or ""))
     OUT.mkdir(parents=True, exist_ok=True)
     snap = {"savedAt": time.strftime("%Y-%m-%d %H:%M:%S"), "epoch": time.time(), "sessions": rows}
     if not rows and (OUT / "latest.json").exists():
@@ -54,6 +57,85 @@ def save():
     for old in sorted(OUT.glob("2*.json"))[:-300]:
         old.unlink()
     print(f"saved {len(rows)} sessions → {OUT/'latest.json'}")
+
+
+# ---- other agent CLIs (Codex, Gemini, Copilot, aider, opencode, cursor-agent) ----
+AGENTS = ("codex", "gemini", "copilot", "aider", "opencode", "cursor-agent")
+
+
+def _sh(*a):
+    import subprocess
+    return subprocess.run(a, capture_output=True, text=True).stdout
+
+
+def _cwd(pid):
+    for line in _sh("lsof", "-a", "-p", str(pid), "-d", "cwd", "-Fn").splitlines():
+        if line.startswith("n"):
+            return line[1:]
+
+
+def _newest(glob_root, pattern, cwd, cwd_of):
+    """newest session file under glob_root whose recorded cwd == cwd"""
+    files = sorted(Path(glob_root).expanduser().glob(pattern), key=lambda f: -f.stat().st_mtime)
+    for f in files[:200]:
+        try:
+            if cwd_of(f) == cwd:
+                return f
+        except Exception:
+            pass
+
+
+def _codex_id(cwd):
+    def c(f):
+        return json.loads(f.open().readline())["payload"]["cwd"]
+    f = _newest("~/.codex/sessions", "*/*/*/rollout-*.jsonl", cwd, c)
+    return f and json.loads(f.open().readline())["payload"]["session_id"]
+
+
+def _copilot_id(cwd):
+    def c(f):
+        return json.loads(f.open().readline())["data"]["context"]["cwd"]
+    f = _newest("~/.copilot/session-state", "*/events.jsonl", cwd, c)
+    return f and f.parent.name
+
+
+def other_agents():
+    import re
+    rows = []
+    for line in _sh("ps", "-Ao", "pid=,ppid=,tty=,args=").splitlines():
+        pid, ppid, tty, args = line.split(None, 3)
+        words = args.split()[:3]
+        agent = next((a for a in AGENTS for w in words if Path(w).name == a), None)
+        if not agent or tty == "??":
+            continue
+        rows.append(dict(pid=int(pid), ppid=int(ppid), tty=tty, agent=agent, args=args))
+    pids = {r["pid"] for r in rows}
+    out = []
+    for r in rows:
+        if r["ppid"] in pids:  # child of another agent process (node wrapper) - skip
+            continue
+        cwd = _cwd(r["pid"])
+        m = re.search(r"(?:--resume|-r|resume)[ =]([0-9a-fA-F-]{8,})", r["args"])
+        sid = m.group(1) if m else None
+        if not sid and r["agent"] == "codex":
+            sid = _codex_id(cwd)
+        if not sid and r["agent"] == "copilot":
+            sid = _copilot_id(cwd)
+        out.append(dict(agent=r["agent"], pid=r["pid"], tty=r["tty"], cwd=cwd, sessionId=sid, args=r["args"]))
+    return out
+
+
+def resume_cmd(r):
+    a, sid = r.get("agent", "claude"), r.get("sessionId")
+    if a == "claude":
+        return f"claude --resume {sid}"
+    if a == "codex":
+        return f"codex resume {sid}" if sid else "codex resume --last"
+    if a == "gemini":
+        return f"gemini --resume {sid or 'latest'}"
+    if a == "copilot":
+        return f"copilot --resume {sid}" if sid else "copilot --continue"
+    return r["args"]  # aider/opencode/...: rerun the same command line
 
 
 def boot_epoch():
@@ -80,7 +162,7 @@ def show():
     s = load()
     print("snapshot", s["savedAt"])
     for r in s["sessions"]:
-        print(f'  {r["sessionId"]}  {r["name"] or "":<20} {r["cwd"]}')
+        print(f'  {r.get("agent","claude"):<8} {r.get("sessionId") or "-":<38} {r.get("name") or "":<20} {r["cwd"]}')
 
 
 def pending():
@@ -93,7 +175,9 @@ def pending():
                 live.add(d["sessionId"])
         except Exception:
             pass
-    return [r for r in s["sessions"] if r["sessionId"] not in live]
+    live |= {(o["agent"], o["sessionId"] or o["cwd"]) for o in other_agents()}
+    return [r for r in s["sessions"] if r["sessionId"] not in live
+            and (r.get("agent", "claude"), r.get("sessionId") or r["cwd"]) not in live]
 
 
 def stalled():
@@ -110,22 +194,15 @@ def stalled():
 
 def restore(dry):
     s = load(before_boot=True)
-    live = set()
-    for f in SESS.glob("*.json"):
-        try:
-            d = json.loads(f.read_text())
-            if alive(int(d["pid"])):
-                live.add(d["sessionId"])
-        except Exception:
-            pass
-    todo, seen = [], set(live)
-    for r in s["sessions"]:  # same session can be open in 2 tabs; resume once
-        if r["sessionId"] not in seen:
-            seen.add(r["sessionId"])
+    todo, seen = [], set()
+    for r in pending():  # same session can be open in 2 tabs; resume once
+        key = (r.get("agent", "claude"), r.get("sessionId") or r["cwd"])
+        if key not in seen:
+            seen.add(key)
             todo.append(r)
     print(f'snapshot {s["savedAt"]}: {len(todo)} to restore ({len(s["sessions"])-len(todo)} already running)')
     for r in todo:
-        cmd = f'cd {json.dumps(r["cwd"])} && claude --resume {r["sessionId"]}'
+        cmd = f'cd {json.dumps(r["cwd"])} && {resume_cmd(r)}'
         print("  ", cmd)
         if dry:
             continue
