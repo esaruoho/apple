@@ -87,7 +87,10 @@ def restore(dry):
         print("  ", cmd)
         if dry:
             continue
+        iterm = os.system("pgrep -q iTerm2") == 0
         osa = (
+            f'tell application "Terminal"\n  activate\n  do script {json.dumps(cmd)}\nend tell'
+        ) if not iterm else (
             'tell application "iTerm2"\n'
             '  if (count of windows) = 0 then create window with default profile\n'
             '  tell current window to create tab with default profile\n'
