@@ -7,6 +7,7 @@ We snapshot the LIVE ones to ~/.claude/checkpoints/latest.json (+ a timestamped 
 
 Usage:
   claude-checkpoint            save snapshot of live sessions
+  claude-checkpoint stalled    'mac stalled again': restore if sessions are missing, else save
   claude-checkpoint list       show the last snapshot
   claude-checkpoint restore    reopen each saved session in its own iTerm2 tab
                                (cd <cwd> && claude --resume <id>)
@@ -82,6 +83,31 @@ def show():
         print(f'  {r["sessionId"]}  {r["name"] or "":<20} {r["cwd"]}')
 
 
+def pending():
+    s = load(before_boot=True)
+    live = set()
+    for f in SESS.glob("*.json"):
+        try:
+            d = json.loads(f.read_text())
+            if alive(int(d["pid"])):
+                live.add(d["sessionId"])
+        except Exception:
+            pass
+    return [r for r in s["sessions"] if r["sessionId"] not in live]
+
+
+def stalled():
+    """'mac stalled again': sessions missing since boot -> restore them;
+    otherwise (still in the wobble, before a crash) -> record them now."""
+    if pending():
+        print("STALL RECOVERY: sessions from before the restart are missing -> restoring")
+        restore(False)
+    else:
+        print("STALL WARNING: everything is still running -> recording all terminals now")
+        save()
+        os.system("ls -t /Library/Logs/DiagnosticReports/WindowServer_*watchdog* 2>/dev/null | head -1")
+
+
 def restore(dry):
     s = load(before_boot=True)
     live = set()
@@ -121,6 +147,8 @@ if __name__ == "__main__":
     a = sys.argv[1:]
     if not a or a == ["--quiet"]:
         save()
+    elif a[0] == "stalled":
+        stalled()
     elif a[0] == "list":
         show()
     elif a[0] == "restore":

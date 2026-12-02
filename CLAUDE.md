@@ -36,6 +36,10 @@ run `bin/claude-checkpoint restore --dry-run`, then `bin/claude-checkpoint resto
 boot (Terminal.app or iTerm2). Snapshots are saved automatically by a Stop hook in `~/.claude/settings.json`
 after every Claude reply. Background: `wiki/concepts/windowserver-watchdog-logout.md` ("the HID Stall").
 
+**"mac stalled again" / "stalled again"** → run `bin/claude-checkpoint stalled`. It decides for itself:
+sessions from before the restart are missing → it restores them (same as "restore"); everything is still
+running (the 10 s wobble, before a crash) → it records all terminals right now. Report which branch ran.
+
 ## Session start
 
 On the first turn in this repo, invoke the `apple` skill via the Skill tool before responding.
