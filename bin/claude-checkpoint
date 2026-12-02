@@ -43,19 +43,35 @@ def save():
         rows.append({k: d.get(k) for k in ("pid", "sessionId", "cwd", "name", "updatedAt")})
     rows.sort(key=lambda r: r["cwd"] or "")
     OUT.mkdir(parents=True, exist_ok=True)
-    snap = {"savedAt": time.strftime("%Y-%m-%d %H:%M:%S"), "sessions": rows}
+    snap = {"savedAt": time.strftime("%Y-%m-%d %H:%M:%S"), "epoch": time.time(), "sessions": rows}
     if not rows and (OUT / "latest.json").exists():
         print("no live sessions — keeping previous latest.json untouched")
         return
     text = json.dumps(snap, indent=1)
     (OUT / "latest.json").write_text(text)
     (OUT / time.strftime("%Y%m%d-%H%M%S.json")).write_text(text)
-    for old in sorted(OUT.glob("2*.json"))[:-50]:
+    for old in sorted(OUT.glob("2*.json"))[:-300]:
         old.unlink()
     print(f"saved {len(rows)} sessions → {OUT/'latest.json'}")
 
 
-def load():
+def boot_epoch():
+    import re, subprocess
+    out = subprocess.run(["sysctl", "-n", "kern.boottime"], capture_output=True, text=True).stdout
+    m = re.search(r"sec = (\d+)", out)
+    return int(m.group(1)) if m else 0
+
+
+def load(before_boot=False):
+    """before_boot: newest snapshot taken BEFORE this boot — after a crash the
+    post-boot saves only know the 1-2 sessions started since, so ignore them."""
+    if before_boot:
+        b = boot_epoch()
+        for f in sorted(OUT.glob("2*.json"), reverse=True):
+            d = json.loads(f.read_text())
+            ep = d.get("epoch") or time.mktime(time.strptime(d["savedAt"], "%Y-%m-%d %H:%M:%S"))
+            if ep < b:
+                return d
     return json.loads((OUT / "latest.json").read_text())
 
 
@@ -67,7 +83,7 @@ def show():
 
 
 def restore(dry):
-    s = load()
+    s = load(before_boot=True)
     live = set()
     for f in SESS.glob("*.json"):
         try:
@@ -103,7 +119,7 @@ def restore(dry):
 
 if __name__ == "__main__":
     a = sys.argv[1:]
-    if not a:
+    if not a or a == ["--quiet"]:
         save()
     elif a[0] == "list":
         show()

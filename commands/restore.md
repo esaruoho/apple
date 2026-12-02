@@ -1,0 +1,6 @@
+---
+description: After a restart / HID Stall — reopen every Claude session that was running before the crash (Terminal or iTerm), via claude-checkpoint. Usage `/restore`.
+allowed-tools: Bash
+---
+
+Run `/Users/esaruoho/work/apple/bin/claude-checkpoint restore --dry-run`, show the list, then run `/Users/esaruoho/work/apple/bin/claude-checkpoint restore` and confirm "0 to restore" with another `--dry-run`.

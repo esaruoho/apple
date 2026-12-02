@@ -28,6 +28,14 @@ Project-specific instructions for sessions in `/Users/esaruoho/work/apple/`. **S
 - **Reference implementations:** `guidance/Guidance.swift` and `fleet/Fleet.swift` (both wired 2026-07-05).
 - Established 2026-07-05 at Esa's instruction: *"make this a global Help. from now on, every app we make … they all have the same Help → i.e. same method of donating."*
 
+## 🔴 "restore" = bring back the Claude sessions after a restart (HID Stall)
+
+When Esa boots the apple skill in this repo after a restart / freeze and says **"restore"**:
+run `bin/claude-checkpoint restore --dry-run`, then `bin/claude-checkpoint restore`, then verify with
+`--dry-run` that it says "0 to restore". It reopens every session from the last snapshot taken BEFORE this
+boot (Terminal.app or iTerm2). Snapshots are saved automatically by a Stop hook in `~/.claude/settings.json`
+after every Claude reply. Background: `wiki/concepts/windowserver-watchdog-logout.md` ("the HID Stall").
+
 ## Session start
 
 On the first turn in this repo, invoke the `apple` skill via the Skill tool before responding.
