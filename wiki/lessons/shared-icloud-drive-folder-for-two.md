@@ -42,4 +42,4 @@ The problem: one person keeps asking where specific images are. The fix is one i
 
 ## Moving existing files INTO the shared folder shows "Uploading" (verified 2026-12-03)
 Moving files into a shared folder is **not** an instant rename: the shared folder is its own iCloud share space (the folder gets a kMDItemCollaborationIdentifier, role Owner), so each item is added to the share on the server. That happens even for files that are cloud-only on this Mac ("dataless" under Optimize Mac Storage). Check with
-brctl status com.apple.CloudDocs | grep -F -c needs-sync-up  (0 means done). Real case: 1,203 files / 12 folders moved from Pampula, about 8 minutes, no errors.
+brctl status com.apple.CloudDocs | grep -F -c needs-sync-up  (0 means done). Real case: 1,203 files / 12 folders moved from <a folder>, about 8 minutes, no errors.
