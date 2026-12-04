@@ -22,7 +22,11 @@ USAGE:
 import argparse, datetime, json, os, sys, time, urllib.parse, urllib.request, urllib.error, webbrowser, http.server, threading, socket
 
 CFG_DIR   = os.path.expanduser("~/.config/recburn")
+CONVEY    = os.path.expanduser("~/work/convey")
+# One Google login for both tools: fall back to convey's OAuth client + refresh token (2026-12-04).
 CLIENT    = os.environ.get("RECBURN_YT_CLIENT", os.path.join(CFG_DIR, "youtube_client.json"))
+if not os.path.exists(CLIENT) and os.path.exists(os.path.join(CONVEY, ".youtube-client-secret.json")):
+    CLIENT = os.path.join(CONVEY, ".youtube-client-secret.json")
 TOKEN     = os.path.join(CFG_DIR, "youtube_token.json")
 # youtube.upload uploads the video; youtube.force-ssl is required to attach a caption track
 # (captions.insert). Adding force-ssl means any token cached under the old upload-only scope must
@@ -94,11 +98,25 @@ def _authorize():
     return tok
 
 
+def _convey_refresh_token():
+    try:
+        for line in open(os.path.join(CONVEY, ".env")):
+            if line.startswith("YT_REFRESH_TOKEN="):
+                return line.split("=", 1)[1].strip()
+    except OSError:
+        pass
+    return None
+
+
 def _access_token():
     """Return a fresh access token, refreshing or running the full flow as needed."""
     if not os.path.exists(TOKEN):
-        return _authorize()["access_token"]
-    tok = json.load(open(TOKEN))
+        rt = _convey_refresh_token()
+        if not rt:
+            return _authorize()["access_token"]
+        tok = {"refresh_token": rt, "obtained": 0}
+    else:
+        tok = json.load(open(TOKEN))
     # refresh if older than ~55 min
     if time.time() - tok.get("obtained", 0) < 3300 and tok.get("access_token"):
         return tok["access_token"]
@@ -112,7 +130,8 @@ def _access_token():
     except urllib.error.HTTPError:
         return _authorize()["access_token"]
     tok["access_token"] = new["access_token"]; tok["obtained"] = time.time()
-    json.dump(tok, open(TOKEN, "w"))
+    os.makedirs(CFG_DIR, exist_ok=True)
+    json.dump(tok, open(TOKEN, "w")); os.chmod(TOKEN, 0o600)
     return tok["access_token"]
 
 
@@ -193,7 +212,7 @@ def _default_title(path):
 def main():
     ap = argparse.ArgumentParser(description="Upload a RecBurn recording to YouTube.")
     ap.add_argument("--file"); ap.add_argument("--latest", action="store_true")
-    ap.add_argument("--title"); ap.add_argument("--description", default="Recorded with RecBurn.")
+    ap.add_argument("--title"); ap.add_argument("--description", default=None)
     ap.add_argument("--privacy", default="unlisted", choices=["unlisted", "private", "public"])
     ap.add_argument("--category", default="28", help="YouTube categoryId (default 28 = Science & Technology)")
     ap.add_argument("--tags", default="")
@@ -216,6 +235,30 @@ def main():
         captions = captions or m.get("srt")          # attach the manifest's subtitle track if present
     if not path or not os.path.exists(path):
         die("file not found: %s" % path)
+    srt = captions or os.path.splitext(path)[0] + ".srt"
+    if not os.path.exists(srt):                      # X-flat-subtitled.mov ↔ X-flat.srt
+        srt = os.path.splitext(path)[0].replace("-subtitled", "") + ".srt"
+    captions = captions or (srt if os.path.exists(srt) else None)
+    if (a.description is None or not title) and os.path.exists(srt):
+        # draft title/description/tags from the transcript (convey youtube --recburn writes <video>.youtube.md)
+        md = os.path.splitext(path)[0] + ".youtube.md"
+        if not os.path.exists(md):
+            import subprocess
+            subprocess.run([os.path.join(CONVEY, "bin/convey"), "youtube", "--recburn", path], check=False)
+        if os.path.exists(md):
+            parts, cur = {}, None
+            for line in open(md, encoding="utf-8"):
+                if line.startswith("# ") and line[2:].strip() in ("TITLE", "TAGS", "DESCRIPTION"):
+                    cur = line[2:].strip(); parts[cur] = []
+                elif cur:
+                    parts[cur].append(line.rstrip("\n"))
+            title = title or "\n".join(parts.get("TITLE", [])).strip()
+            if a.description is None:
+                a.description = "\n".join(parts.get("DESCRIPTION", [])).strip()
+            if not a.tags:
+                a.tags = ",".join(t.strip() for t in "\n".join(parts.get("TAGS", [])).split(",") if t.strip())
+    if a.description is None:
+        a.description = "Recorded with RecBurn."
     title = title or _default_title(path)             # readable timestamp title, not the filename stem
 
     meta = {"snippet": {"title": title, "description": a.description, "categoryId": a.category,
