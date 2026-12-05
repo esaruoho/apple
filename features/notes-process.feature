@@ -18,8 +18,11 @@ Feature: a #process tag in a note gets an LLM reply added as rich text, never by
     Then the reply is created as "Re: <title>" via bin/notes-new (markdown → rich text)
     And the original note is not modified at all
 
-  @todo
-  # generated Shortcut FAILED (dialogs) 2026-11-08; disabled. Hand-built variant documented, unverified.
+  @built @hw-verified
+  # 2026-11-08 generated Shortcut FAILED (dialogs). 2026-12-05 hand-built on the Mini by Esa as
+  # "notes-process-append 2" (Find Note: Name CONTAINS title, Limit 1 → Append Rich Text from Markdown).
+  # Probe: appended "ok #done" + "second run #done" to append-probe-7731 over SSH, zero dialogs.
+  # Runs ONLY for the separate tag #rest (boot pane "Notes Rest"); #process keeps the linked-note reply.
   Scenario: True append via Shortcut (wiki/concepts/notes-process-append-shortcut.md)
     Given the Shortcut is installed and the note title is unique (title_count() == 1)
     Then the markdown reply is appended with Make Rich Text from Markdown + Append to Note

@@ -1066,7 +1066,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 
 - A real orange Notes tag is found (2026-11-08, note p13544) — `@built @hw-verified`
 - Fallback — reply as a linked rich-text note (note p13583) — `@built @hw-verified`
-- True append via Shortcut (wiki/concepts/notes-process-append-shortcut.md) — `@todo`
+- True append via Shortcut (wiki/concepts/notes-process-append-shortcut.md) — `@built @hw-verified`
 - No feedback loop — `@built @hw-verified`
 - Never rewrites a note (test_notes_process.py) — `@built @sim-verified`
 - Guards — `@built @designed`
@@ -1090,7 +1090,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 
 **How it does it:** **Source files:** `test_notes_process.py`, `bin/notes_input.py`
 
-**Grade:** @built ×20 · @designed ×1 · @hw-verified ×4 · @sim-verified ×9 · @todo ×1 · @untested ×4
+**Grade:** @built ×21 · @designed ×1 · @hw-verified ×5 · @sim-verified ×9 · @untested ×4
 
 
 <a id="notes-variants"></a>

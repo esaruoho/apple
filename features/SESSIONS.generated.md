@@ -8,13 +8,7 @@
 > Metadata only -- no conversation content is copied into the repo. The list
 > reflects the machine it was generated on (transcripts are local).
 
-**24 card conversations** plugged in:
-
-### `cfa8c45f-fde4-49b4-8c7d-f7ecf2b3acf0`  (2026-10-26 → 2026-10-29)
-- Resume: `claude --resume cfa8c45f-fde4-49b4-8c7d-f7ecf2b3acf0`
-- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/cfa8c45f-fde4-49b4-8c7d-f7ecf2b3acf0.jsonl
-- Tooling touched: INDEX.md, STATUS.md, cards.conf, gen-sessions.py, gen-status.py, print-card.py
-- Cards touched (5): aimeat-email-pdf.feature, aimeat-roundtable.feature, aimeat-whiteboard.feature, converse-to-obsidian.feature, fm-converse.feature
+**29 card conversations** plugged in:
 
 ### `86265a9a-f9a3-4edf-9750-98c4a6179061`  (2026-11-08 → 2026-11-09)
 - Resume: `claude --resume 86265a9a-f9a3-4edf-9750-98c4a6179061`
@@ -135,13 +129,44 @@
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/dfff2796-bdc4-4f28-b4d5-de24105500a9.jsonl
 - Tooling touched: INDEX.md
 
-### `8e489c04-0f53-4c8c-877a-b36fc1407f95`  (2026-11-24 → 2026-11-26)
+### `8e489c04-0f53-4c8c-877a-b36fc1407f95`  (2026-11-24 → 2026-11-27)
 - Resume: `claude --resume 8e489c04-0f53-4c8c-877a-b36fc1407f95`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/8e489c04-0f53-4c8c-877a-b36fc1407f95.jsonl
 - Tooling touched: INDEX.md, STATUS.md, cards.conf, gen-sessions.py, gen-status.py, print-card.py
 - Cards touched (15): aimeat-email-pdf.feature, aimeat-roundtable.feature, aimeat-whiteboard.feature, app-audio-record.feature, apple-energy.feature, apple-harness.feature, applebar-karaoke.feature, converse-to-obsidian.feature, fm-converse.feature, image-playground.feature, iphone-clip.feature, iphone-compass.feature, iphone-latest.feature, iphonemirror-rotated-live-mirror.feature … (+1)
 
-### `538de23b-1f81-4599-b9e4-54087cbf255f`  (2026-11-26)
+### `538de23b-1f81-4599-b9e4-54087cbf255f`  (2026-11-26 → 2026-11-27)
 - Resume: `claude --resume 538de23b-1f81-4599-b9e4-54087cbf255f`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/538de23b-1f81-4599-b9e4-54087cbf255f.jsonl
+- Tooling touched: INDEX.md, STATUS.md, cards.conf, gen-sessions.py, gen-status.py, print-card.py
+- Cards touched (15): aimeat-email-pdf.feature, aimeat-roundtable.feature, aimeat-whiteboard.feature, app-audio-record.feature, apple-energy.feature, apple-harness.feature, applebar-karaoke.feature, converse-to-obsidian.feature, fm-converse.feature, image-playground.feature, iphone-clip.feature, iphone-compass.feature, iphone-latest.feature, iphonemirror-rotated-live-mirror.feature … (+1)
+
+### `b7c4e427-f178-4468-bcb3-533d875ba0c7`  (2026-11-27)
+- Resume: `claude --resume b7c4e427-f178-4468-bcb3-533d875ba0c7`
+- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/b7c4e427-f178-4468-bcb3-533d875ba0c7.jsonl
+- Tooling touched: INDEX.md
+
+### `43ae1728-acaa-4326-8b10-e9825474a294`  (2026-12-01 → 2026-12-03)
+- Resume: `claude --resume 43ae1728-acaa-4326-8b10-e9825474a294`
+- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/43ae1728-acaa-4326-8b10-e9825474a294.jsonl
+- Tooling touched: INDEX.md
+
+### `daa566da-3413-42fd-859e-a17bc2a19c46`  (2026-12-01)
+- Resume: `claude --resume daa566da-3413-42fd-859e-a17bc2a19c46`
+- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/daa566da-3413-42fd-859e-a17bc2a19c46.jsonl
+- Tooling touched: INDEX.md
+
+### `66b5bfae-5017-4ae9-adbc-c4b08cb25fcc`  (2026-12-03)
+- Resume: `claude --resume 66b5bfae-5017-4ae9-adbc-c4b08cb25fcc`
+- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/66b5bfae-5017-4ae9-adbc-c4b08cb25fcc.jsonl
+- Tooling touched: INDEX.md
+
+### `44f6da4e-3f8a-475f-8ab2-75adce4f8931`  (2026-12-04)
+- Resume: `claude --resume 44f6da4e-3f8a-475f-8ab2-75adce4f8931`
+- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/44f6da4e-3f8a-475f-8ab2-75adce4f8931.jsonl
+- Tooling touched: INDEX.md
+
+### `82e336a2-cef9-4056-b0c9-a0d0010e943a`  (2026-12-05)
+- Resume: `claude --resume 82e336a2-cef9-4056-b0c9-a0d0010e943a`
+- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/82e336a2-cef9-4056-b0c9-a0d0010e943a.jsonl
 - Tooling touched: INDEX.md
