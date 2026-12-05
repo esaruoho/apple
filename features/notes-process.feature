@@ -178,3 +178,10 @@ Feature: a #process tag in a note gets an LLM reply added as rich text, never by
     Then it logs "another <tag> watcher is running" and exits 0
     And pane-wrapper.sh sees the live owner and steps aside
     And a lock whose owner pid is dead is taken over
+
+  @built @untested
+  # 2026-12-05: proof that any model can sit behind a Notes tag. fm answered on the Mini ("Hello, how can I help?").
+  Scenario: #applefm — Apple on-device Foundation Models answer in the same note
+    Given the boot pane "Notes AppleFM" runs notes-process --tag '#applefm' --llm bin/fm --shortcut 'notes-process-append 2'
+    When a note contains the tag #applefm
+    Then the reply from Apple FM is appended into that note and the tag becomes #done
