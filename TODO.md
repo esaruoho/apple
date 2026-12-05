@@ -12,6 +12,21 @@ Working state. Cross items off as they land. Updated 2026-05-11.
 blocked on physical action (UI clicks, voice tests, sending an email) or
 is a focused next deliverable I can pick up unattended.
 
+### 2026-12-05 — Hashtag brains: any model / any device behind a tag (Notes + Obsidian)
+
+**Proven** (Mini, 2026-12-05, all appended INTO the same note via Shortcut "notes-process-append 2"):
+`#applefm` Apple on-device FM 4 s · `#rest` Qwen2.5-7B 13 s · `#zb` qwen3:8b on the ZBook 36 s.
+Design: `wiki/concepts/rest-anywhere-design.md`. Card: `features/notes-process.feature`.
+
+- [ ] **One registry** `~/.config/rest/brains.yaml`: tag → brain command / device, fallback chain ending in `fm`.
+      New device = one line, no code (whitelabel at will).
+- [ ] `bin/rest-brain` — runs the chain for a tag (`echo hi | rest-brain '#zb'`).
+- [ ] notes-process: ONE watcher for all registry tags (today: one boot pane per tag).
+- [ ] `bin/rest-vault <vault>` — Obsidian/markdown watcher: tag → brain → Markdown answer appended under the
+      paragraph, tag → `#done`; hash own writes; one lock per vault. Generalise merlib-dump `experiments/bb3d/esa-chat.sh`.
+- [ ] Multi-tag in one note (`#zb #applefm`) = one answer per tag, each labelled — test + document.
+- [ ] Named sessions on any computer (`#rest @exp001`) over a Syncthing queue folder (in/ → out/).
+
 ### 2026-06-05 — sensor-snapshot + companion iOS app
 
 **Shipped** (committed `d6031ca` → `ce4cb6b`): `sensor-snapshot/` package + `bin/snapshot`
