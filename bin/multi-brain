@@ -1,0 +1,36 @@
+#!/usr/bin/env python3
+"""multi-brain — ask SEVERAL brains the same question in parallel; one answer, a labelled section each.
+prompt on stdin → markdown on stdout ("### <label>" + answer per brain), route=multi:<labels> on stderr.
+A brain that fails gets a one-line note; exit 0 if at least one answered.
+Usage: echo "q" | multi-brain "Flubuild=notes-brain --only flubuild" "MLX Qwen=notes-brain --only mlx" ...
+Built 2026-12-05 for the #rfz tag (Esa: "i want both quality answers"). Card: features/notes-process.feature
+"""
+import concurrent.futures as cf, os, shlex, subprocess, sys
+from pathlib import Path
+HERE = Path(__file__).resolve().parent
+args = [x for x in sys.argv[1:] if not x.startswith('--system')]
+system = next((sys.argv[i + 1] for i, x in enumerate(sys.argv[:-1]) if x == '--system'), '')
+specs = [a.split('=', 1) for a in args if '=' in a]
+prompt = sys.stdin.read().strip()
+if not specs or not prompt:
+    sys.exit('usage: echo q | multi-brain "Label=command" ...')
+
+def ask(label, cmd):
+    argv = shlex.split(cmd)
+    if not os.path.isabs(argv[0]) and (HERE / argv[0]).exists():
+        argv[0] = str(HERE / argv[0])
+    if system and Path(argv[0]).name in ('notes-brain', 'zbook-brain', 'fmremote'):
+        argv[1:1] = ['--system', system]
+    try:
+        r = subprocess.run(argv, input=prompt, capture_output=True, text=True, timeout=600)
+        if r.returncode == 0 and r.stdout.strip():
+            return label, r.stdout.strip(), True
+        return label, f'_(no answer: rc={r.returncode} {r.stderr.strip()[-150:]})_', False
+    except Exception as e:
+        return label, f'_(no answer: {type(e).__name__})_', False
+
+with cf.ThreadPoolExecutor(len(specs)) as ex:
+    res = list(ex.map(lambda s: ask(*s), specs))
+print('\n\n'.join(f'### {l}\n\n{t}' for l, t, _ in res))
+print('route=multi:' + ','.join(l for l, _, ok in res if ok), file=sys.stderr)
+sys.exit(0 if any(ok for *_, ok in res) else 1)
