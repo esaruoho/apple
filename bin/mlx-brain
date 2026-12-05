@@ -1,0 +1,4 @@
+#!/bin/bash
+# mlx-brain — #mlx: only the MLX Qwen on the Mini (2026-12-05).
+H="$(cd "$(dirname "$0")" && pwd)"
+exec "$H/notes-brain" --only mlx "$@"

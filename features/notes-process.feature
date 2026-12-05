@@ -198,3 +198,12 @@ Feature: a #process tag in a note gets an LLM reply added as rich text, never by
     Given a note tagged #deepseek
     Then cloud-brain asks DeepSeek V4 Pro on Puter (convey_bridge.complete "deepseek")
     And when Puter's credits are used up the answer begins "deepseek on Puter credits are used up, rerouting to Groq (gpt-oss-120b)"
+
+  @built @hw-verified
+  # 2026-12-05: Esa "i want both quality answers". multi-brain asked all four in parallel on the Mini in 23 s.
+  Scenario: #mlx and #rfz — MLX Qwen alone, or four models side by side in one note
+    Given notes-brain --only flubuild|mlx|apple-fm asks exactly one backend, no fallback
+    And bin/multi-brain runs several brains in parallel and returns "### <label>" sections
+    When a note contains #mlx, the MLX Qwen answer is appended (bin/mlx-brain)
+    When a note contains #rfz, Flubuild Qwen + MLX Qwen + ZBook qwen3 + Apple FM answers are appended, labelled (bin/rfz-brain)
+    And a brain that fails shows a one-line "(no answer …)" while the others still arrive
