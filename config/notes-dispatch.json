@@ -1,17 +1,61 @@
 {
   "_doc": "notes-dispatch registry: hashtag -> notes-process arguments. One line per tag; a new tag or device = one entry, no boot-app edit. 'llm' paths are relative to apple/bin. Read by bin/notes-dispatch (Cloudcity-Boot tab 'Notes Dispatch'). Card: features/notes-dispatch.feature",
-  "defaults": {"watch": 15, "shortcut": "notes-process-append 2"},
+  "defaults": {
+    "watch": 15,
+    "shortcut": "notes-process-append 2"
+  },
   "tags": {
-    "#process":   {},
-    "#rest":      {},
-    "#mlx":       {"llm": "mlx-brain", "llm_timeout": 300, "label": "MLX Qwen"},
-    "#applefm":   {"llm": "fm", "label": "Apple FM"},
-    "#zb":        {"llm": "zbook-brain", "llm_timeout": 600, "label": "zbook"},
-    "#zbook":     {"llm": "zbook-brain", "llm_timeout": 600, "label": "zbook"},
-    "#groq":      {"llm": "cloud-brain --brain groq", "llm_timeout": 300, "label": "Groq gpt-oss-120b"},
-    "#deepseek":  {"llm": "cloud-brain --brain deepseek", "llm_timeout": 300, "label": "DeepSeek"},
-    "#puter":     {"llm": "cloud-brain --brain puter", "llm_timeout": 300, "label": "Puter"},
-    "#rfz":       {"llm": "rfz-brain", "llm_timeout": 700, "label": "RFZ: Flubuild (#rest) + MLX + ZBook + Apple FM"},
-    "#consensus": {"watch": 20, "samples": 25, "refresh": 0, "shortcut": ""}
+    "#process": {},
+    "#rest": {},
+    "#mlx": {
+      "llm": "mlx-brain",
+      "llm_timeout": 300,
+      "label": "MLX Qwen"
+    },
+    "#applefm": {
+      "llm": "fm",
+      "label": "Apple FM"
+    },
+    "#zb": {
+      "llm": "zbook-brain",
+      "llm_timeout": 600,
+      "label": "zbook"
+    },
+    "#zbook": {
+      "llm": "zbook-brain",
+      "llm_timeout": 600,
+      "label": "zbook"
+    },
+    "#groq": {
+      "llm": "cloud-brain --brain groq",
+      "llm_timeout": 300,
+      "label": "Groq gpt-oss-120b"
+    },
+    "#deepseek": {
+      "llm": "cloud-brain --brain deepseek",
+      "llm_timeout": 300,
+      "label": "DeepSeek"
+    },
+    "#puter": {
+      "llm": "cloud-brain --brain puter",
+      "llm_timeout": 300,
+      "label": "Puter"
+    },
+    "#rfz": {
+      "llm": "rfz-brain",
+      "llm_timeout": 700,
+      "label": "RFZ: Flubuild (#rest) + MLX + ZBook + Apple FM"
+    },
+    "#consensus": {
+      "watch": 20,
+      "samples": 25,
+      "refresh": 0,
+      "shortcut": ""
+    },
+    "#all": {
+      "llm": "all-brain",
+      "llm_timeout": 700,
+      "label": "ALL: MLX + Flubuild + ZBook + DeepSeek + Groq + Nemotron + Qwen3.8 + Gemini Pro"
+    }
   }
 }

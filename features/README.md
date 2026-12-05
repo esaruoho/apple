@@ -1049,13 +1049,13 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 **Behaviour (6 scenarios):**
 
 - One registry, one process, one thread per tag — `@built @sim-verified`
-- Never two answers for one tag — `@built @hw-verified`
+- Never two answers for one tag — `@built @untested`
 - A new tag or device is one line — `@built @untested`
 - Cloudcity-Boot starts the dispatcher — `@built @untested`
-- #puter — Puter frontier models, no reroute — `@built @hw-verified`
+- #puter — Puter frontier models, no reroute — `@built @untested`
 - #rfz — Flubuild (#rest) + MLX Qwen + ZBook + Apple FM in one note — `@built @hw-verified`
 
-**Grade:** @built ×6 · @hw-verified ×3 · @sim-verified ×1 · @untested ×2
+**Grade:** @built ×6 · @hw-verified ×1 · @sim-verified ×1 · @untested ×4
 
 
 <a id="notes-new"></a>

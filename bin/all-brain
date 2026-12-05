@@ -1,0 +1,14 @@
+#!/bin/bash
+# all-brain — #all: every brain Esa picked (2026-12-06), in parallel, one labelled + timed section each.
+# MLX Qwen3-4B · Flubuild Qwen2.5-7B · ZBook qwen3:8b · Puter DeepSeek V4 Pro · Groq GPT-OSS 120B ·
+# Nemotron 3 Ultra 550B · qwen3.8-27b · Gemini 2.5 Pro (the last three via FreeLLMAPI :3001). Card: features/notes-dispatch.feature
+H="$(cd "$(dirname "$0")" && pwd)"
+exec "$H/multi-brain" "$@" \
+  "MLX Qwen3-4B=notes-brain --only mlx" \
+  "Flubuild Qwen2.5-7B=notes-brain --only flubuild" \
+  "ZBook qwen3:8b=zbook-brain" \
+  "Puter DeepSeek V4 Pro=cloud-brain --brain deepseek" \
+  "Groq GPT-OSS 120B=cloud-brain --brain groq" \
+  "Nemotron 3 Ultra=cloud-brain --brain gateway --model nemotron-3-ultra-550b" \
+  "Qwen 3.8 27B=cloud-brain --brain gateway --model qwen3.8-27b" \
+  "Gemini 2.5 Pro=cloud-brain --brain gateway --model modelsgemini-2.5-pro"

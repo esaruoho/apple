@@ -164,6 +164,15 @@ def sanitize(reply, tag):
     return tag_re(tag).sub(lambda m: '#⁠' + m.group(0)[1:], reply)
 
 
+def took_str(sec):
+    s = int(round(sec))
+    if s < 60:
+        return f'{s} s'
+    if s < 3600:
+        return f'{s // 60} min {s % 60} s'
+    return f'{s // 3600} h {s % 3600 // 60} min'
+
+
 def reply_markdown(reply, llm_name, done_tag):
     stamp = datetime.datetime.now().strftime('%Y-%m-%d %H:%M')
     return f'\n---\n\n**🤖 {llm_name} · {stamp}**\n\n{reply.strip()}\n\n{done_tag}\n'
@@ -408,6 +417,7 @@ def handle(occ, a, seen, use_shortcut):
         if voices:
             log(f'{run.name}: voices requested: {", ".join(voices)}')
             notes_input.save_json(run / 'status.json', dict(status, state='generating', voices=voices))
+        t0 = time.time()
         if a.samples > 1:
             reply, route = consensus_reply(a, prompt, '', occ, audit_dir=run)
         else:
@@ -415,7 +425,8 @@ def handle(occ, a, seen, use_shortcut):
                                     extra_env={'FREELLMASK_ONLY_VOICES': ','.join(voices)} if voices else None)
         (run / 'reply.raw.txt').write_text(reply, encoding='utf-8')
         reply = sanitize(reply, a.tag)
-        md = reply_markdown(reply, f'{a.label} · {route.split("/")[-1]}' if route else a.label, a.done_tag)
+        took = took_str(time.time() - t0)  # thinking time on every answer (Esa 2026-12-06)
+        md = reply_markdown(reply, (f'{a.label} · {route.split("/")[-1]}' if route else a.label) + f' · {took}', a.done_tag)
         source_text = tag_re(a.tag).sub('', source['text']).strip()
         md = (f'**Processing ID: {run.name}**\n\n'
               f'## Source note\n\n' + '\n'.join('> ' + l for l in source_text.split('\n'))

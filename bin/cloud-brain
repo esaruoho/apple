@@ -22,7 +22,8 @@ CONVEY = Path.home() / 'work/convey'
 sys.path[:0] = [str(CONVEY), str(CONVEY / 'projects/cloudcity')]
 
 ap = argparse.ArgumentParser()
-ap.add_argument('--brain', choices=('groq', 'deepseek', 'puter'), required=True)
+ap.add_argument('--brain', choices=('groq', 'deepseek', 'puter', 'gateway'), required=True)
+ap.add_argument('--model', default='', help='--brain gateway: the FreeLLMAPI model id to pin (2026-12-06, #all)')
 ap.add_argument('--system', default='')
 ap.add_argument('--timeout', type=int, default=240)
 a = ap.parse_args()
@@ -37,6 +38,10 @@ msgs = [{'role': 'system', 'content': system}, {'role': 'user', 'content': quest
 try:
     if a.brain == 'groq':
         text, model = b.gateway(b._fit(msgs), model='gpt-oss-120b', timeout=a.timeout, max_tokens=1200)
+    elif a.brain == 'gateway':
+        if not a.model:
+            sys.exit('cloud-brain gateway: --model is required')
+        text, model = b.gateway(b._fit(msgs), model=a.model, timeout=a.timeout, max_tokens=1200)
     elif a.brain == 'puter':
         try:
             text, model = b.puter(msgs, timeout=a.timeout)

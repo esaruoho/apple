@@ -5,7 +5,7 @@ A brain that fails gets a one-line note; exit 0 if at least one answered.
 Usage: echo "q" | multi-brain "Flubuild=notes-brain --only flubuild" "MLX Qwen=notes-brain --only mlx" ...
 Built 2026-12-05 for the #rfz tag (Esa: "i want both quality answers"). Card: features/notes-process.feature
 """
-import concurrent.futures as cf, os, shlex, subprocess, sys
+import concurrent.futures as cf, os, shlex, subprocess, sys, time
 from pathlib import Path
 HERE = Path(__file__).resolve().parent
 args = [x for x in sys.argv[1:] if not x.startswith('--system')]
@@ -21,16 +21,27 @@ def ask(label, cmd):
         argv[0] = str(HERE / argv[0])
     if system and Path(argv[0]).name in ('notes-brain', 'zbook-brain', 'fmremote'):
         argv[1:1] = ['--system', system]
+    t0 = time.time()
     try:
         r = subprocess.run(argv, input=prompt, capture_output=True, text=True, timeout=600)
         if r.returncode == 0 and r.stdout.strip():
-            return label, r.stdout.strip(), True
-        return label, f'_(no answer: rc={r.returncode} {r.stderr.strip()[-150:]})_', False
+            return label, r.stdout.strip(), True, time.time() - t0
+        return label, f'_(no answer: rc={r.returncode} {r.stderr.strip()[-150:]})_', False, time.time() - t0
     except Exception as e:
-        return label, f'_(no answer: {type(e).__name__})_', False
+        return label, f'_(no answer: {type(e).__name__})_', False, time.time() - t0
+
+
+def took(sec):
+    """Thinking time, human-sized: 55 s · 4 min 10 s · 2 h 3 min (Esa 2026-12-06)."""
+    s = int(round(sec))
+    if s < 60:
+        return f'{s} s'
+    if s < 3600:
+        return f'{s // 60} min {s % 60} s'
+    return f'{s // 3600} h {s % 3600 // 60} min'
 
 with cf.ThreadPoolExecutor(len(specs)) as ex:
     res = list(ex.map(lambda s: ask(*s), specs))
-print('\n\n'.join(f'### {l}\n\n{t}' for l, t, _ in res))
-print('route=multi:' + ','.join(l for l, _, ok in res if ok), file=sys.stderr)
-sys.exit(0 if any(ok for *_, ok in res) else 1)
+print('\n\n'.join(f'### {l} · {took(d)}\n\n{t}' for l, t, _, d in res))
+print('route=multi:' + ','.join(l for l, _, ok, _d in res if ok), file=sys.stderr)
+sys.exit(0 if any(r[2] for r in res) else 1)
