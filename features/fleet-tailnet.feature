@@ -31,5 +31,6 @@ Feature: Fleet finds every machine through Tailscale and probes it, whatever OS 
   @hw-verified
   Scenario: A Mac's card lists the models it serves
     When machine-card runs on the Mini
-    Then shape.models lists ollama qwen2.5vl:7b, glm-ocr (loaded), MLX Qwen3-4B on :8080, and GLM-OCR / Qwen3-4B / Qwen3-14B on :8081
+    Then shape.models lists ollama qwen2.5vl:7b, glm-ocr (loaded), MLX Qwen3-4B on :8080 (loaded, 4.6 GB), GLM-OCR on :8081 (loaded, 2.4 GB)
+    And models that are only in the HF cache (Qwen3-14B, Qwen3.6-27B) are NOT listed as served
     And Fleet.app shows a Models row for every OS
