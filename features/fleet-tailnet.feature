@@ -34,3 +34,9 @@ Feature: Fleet finds every machine through Tailscale and probes it, whatever OS 
     Then shape.models lists ollama qwen2.5vl:7b, glm-ocr (loaded), MLX Qwen3-4B on :8080 (loaded, 4.6 GB), GLM-OCR on :8081 (loaded, 2.4 GB)
     And models that are only in the HF cache (Qwen3-14B, Qwen3.6-27B) are NOT listed as served
     And Fleet.app shows a Models row for every OS
+
+  @hw-verified
+  Scenario: Installed is not running
+    When fleet-tailnet probes Linux/Windows
+    Then every model is marked "(loaded)" (ollama ps / vLLM serving) or "(installed)" (on disk only)
+    And on 2026-12-06 00:3x the ZBook showed both qwen3 models "(installed)" and Bluefield's vLLM Qwen2.5-7B-AWQ "(loaded)"

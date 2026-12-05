@@ -29,7 +29,7 @@
 | find-my | 5 | ✗ | — | — | @note @verified |
 | finder-settings | 7 | ✗ | — | — | @built @note |
 | fleet-identity-and-view | 10 | ✓ | ✓ | — | @build-verified @ops-verified @runtime-verified |
-| fleet-tailnet | 5 | ✗ | — | ✓ | @built @hw-verified |
+| fleet-tailnet | 6 | ✗ | — | ✓ | @built @hw-verified |
 | fm-converse | 13 | ✓ | ✓ | — | @build-verified @built @caveat @runtime-verified @self-test @untested @verified-live |
 | fm-knowledgebank | 5 | ✗ | — | — | @built @note @verified |
 | fm-mlx-dry | 8 | ✗ | — | — | @self-test @verified-live |

@@ -82,12 +82,12 @@ awk '/MemTotal/{printf "ram_gb=%.1f\n",$2/1048576} /MemAvailable/{printf "ram_fr
 echo "load=$(cut -d' ' -f1-3 /proc/loadavg)"; echo "uptime=$(uptime -p 2>/dev/null)"
 df -BG / | awk 'NR==2{gsub("G","");print "disk_total_gb="$2; print "disk_free_gb="$4}'
 command -v nvidia-smi >/dev/null && nvidia-smi --query-gpu=name,memory.total,memory.used,utilization.gpu --format=csv,noheader,nounits | sed 's/^/gpu=/'
-command -v ollama >/dev/null && ollama list 2>/dev/null | awk 'NR>1{print "llm=ollama:"$1}'
-curl -s -m 3 http://127.0.0.1:8000/v1/models 2>/dev/null | python3 -c "import sys,json;[print('llm=vllm:'+m['id']) for m in json.load(sys.stdin)['data']]" 2>/dev/null
+command -v ollama >/dev/null && ollama list 2>/dev/null | awk 'NR>1{print "llm=ollama:"$1}' && ollama ps 2>/dev/null | awk 'NR>1{print "loaded=ollama:"$1}'
+curl -s -m 3 http://127.0.0.1:8000/v1/models 2>/dev/null | python3 -c "import sys,json;[print('llm=vllm:'+m['id']+chr(10)+'loaded=vllm:'+m['id']) for m in json.load(sys.stdin)['data']]" 2>/dev/null
 true
 '''
 
-WINDOWS = r'''powershell -NoProfile -Command "$c=Get-CimInstance Win32_ComputerSystem; $o=Get-CimInstance Win32_OperatingSystem; $p=Get-CimInstance Win32_Processor | Select -First 1; 'host=' + $env:COMPUTERNAME; 'model=' + $c.Manufacturer + ' ' + $c.Model; 'os=' + $o.Caption + ' ' + $o.Version; 'cpu=' + $p.Name; 'cores=' + $p.NumberOfCores; 'threads=' + $p.NumberOfLogicalProcessors; 'ram_gb={0:N1}' -f ($c.TotalPhysicalMemory/1GB); 'ram_free_gb={0:N1}' -f ($o.FreePhysicalMemory/1MB); 'load=' + $p.LoadPercentage; 'uptime_h={0:N0}' -f ((Get-Date)-$o.LastBootUpTime).TotalHours; Get-CimInstance Win32_VideoController | %% { 'gpu_name=' + $_.Name }; Get-PSDrive -PSProvider FileSystem | ? { $_.Used -ne $null } | %% { 'disk=' + $_.Name + ',' + [math]::Round(($_.Used+$_.Free)/1GB) + ',' + [math]::Round($_.Free/1GB) }; if (Get-Command nvidia-smi -EA 0) { nvidia-smi --query-gpu=name,memory.total,memory.used,utilization.gpu --format=csv,noheader,nounits | %% { 'gpu=' + $_ } }; if (Get-Command ollama -EA 0) { ollama list | Select -Skip 1 | %% { 'llm=ollama:' + ($_ -split '\s+')[0] } }"'''.replace('%%', '%')
+WINDOWS = r'''powershell -NoProfile -Command "$c=Get-CimInstance Win32_ComputerSystem; $o=Get-CimInstance Win32_OperatingSystem; $p=Get-CimInstance Win32_Processor | Select -First 1; 'host=' + $env:COMPUTERNAME; 'model=' + $c.Manufacturer + ' ' + $c.Model; 'os=' + $o.Caption + ' ' + $o.Version; 'cpu=' + $p.Name; 'cores=' + $p.NumberOfCores; 'threads=' + $p.NumberOfLogicalProcessors; 'ram_gb={0:N1}' -f ($c.TotalPhysicalMemory/1GB); 'ram_free_gb={0:N1}' -f ($o.FreePhysicalMemory/1MB); 'load=' + $p.LoadPercentage; 'uptime_h={0:N0}' -f ((Get-Date)-$o.LastBootUpTime).TotalHours; Get-CimInstance Win32_VideoController | %% { 'gpu_name=' + $_.Name }; Get-PSDrive -PSProvider FileSystem | ? { $_.Used -ne $null } | %% { 'disk=' + $_.Name + ',' + [math]::Round(($_.Used+$_.Free)/1GB) + ',' + [math]::Round($_.Free/1GB) }; if (Get-Command nvidia-smi -EA 0) { nvidia-smi --query-gpu=name,memory.total,memory.used,utilization.gpu --format=csv,noheader,nounits | %% { 'gpu=' + $_ } }; if (Get-Command ollama -EA 0) { ollama list | Select -Skip 1 | %% { 'llm=ollama:' + ($_ -split '\s+')[0] }; ollama ps | Select -Skip 1 | %% { 'loaded=ollama:' + ($_ -split '\s+')[0] } }"'''.replace('%%', '%')
 
 
 def kv(text):
@@ -138,7 +138,7 @@ def card_from(p, d, target):
                       ai=dict(vram_gb=vram or None,
                               note=(f'{vram:g} GB GPU: models up to ~{vram * 1.6:.0f}B q4 fit fully on the GPU; '
                                     f'larger ones spill to {ram:.0f} GB RAM and slow down') if vram else None),
-                      models=[m for m in d.get('llm', []) if m]),
+                      models=[m + (' (loaded)' if m in d.get('loaded', []) else ' (installed)') for m in d.get('llm', []) if m]),
         'running': dict(load=g('load'), uptime=g('uptime') or (g('uptime_h') + ' h' if g('uptime_h') else None),
                         mem_free_gb=num(g('ram_free_gb')),
                         mem_used_gb=round(ram - num(g('ram_free_gb')), 1) if ram and num(g('ram_free_gb')) else None),
