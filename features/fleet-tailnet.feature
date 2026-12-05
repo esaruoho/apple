@@ -40,3 +40,15 @@ Feature: Fleet finds every machine through Tailscale and probes it, whatever OS 
     When fleet-tailnet probes Linux/Windows
     Then every model is marked "(loaded)" (ollama ps / vLLM serving) or "(installed)" (on disk only)
     And on 2026-12-06 00:3x the ZBook showed both qwen3 models "(installed)" and Bluefield's vLLM Qwen2.5-7B-AWQ "(loaded)"
+
+  @hw-verified
+  Scenario: "Loaded" carries its proof, read live from the machine
+    Then a loaded Ollama model shows its bytes, GPU share and unload time (from ollama ps / /api/ps)
+    And a loaded MLX model shows the serving pid and its real phys_footprint (Mini 2026-12-06: Qwen3-4B 4638 MB, GLM-OCR 2424 MB)
+    And a loaded vLLM model shows the GPU process and its VRAM (Bluefield: VLLM::EngineCore 7422 MiB)
+    And the ZBook, after one question, showed qwen3:4b loaded 3.8 GB 36%/64% CPU/GPU, qwen3:8b installed
+
+  @built
+  Scenario: Offline machines go to the end
+    Then Fleet.app sorts live machines first and stale/offline ones (e.g. HertsiMacPro) last
+    And a tailnet-probed card counts as fresh for 15 min (it is re-probed every 10)

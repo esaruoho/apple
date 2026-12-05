@@ -721,23 +721,33 @@ def compute_models() -> list[str]:
             return None
     out = []
     tags, ps = get("http://127.0.0.1:11434/api/tags"), get("http://127.0.0.1:11434/api/ps")
-    loaded = {m.get("name") for m in (ps or {}).get("models", [])}
+    loaded = {m.get("name"): m for m in (ps or {}).get("models", [])}
     for m in (tags or {}).get("models", []):
-        out.append(f"ollama:{m['name']}" + (" (loaded)" if m["name"] in loaded else ""))
+        l = loaded.get(m["name"])
+        if l:  # proof = Ollama's own report: bytes held, how much on the GPU, when it unloads
+            gb, vram = l.get("size", 0) / 1e9, l.get("size_vram", 0) / 1e9
+            out.append(f"ollama:{m['name']} (loaded · {gb:.1f} GB, {vram:.1f} GB on GPU · until {str(l.get('expires_at', ''))[11:16]})")
+        else:
+            out.append(f"ollama:{m['name']} (installed)")
     # An MLX server's /v1/models lists every model in the HF cache, not what it runs (2026-12-06: the
     # Mini "served" Qwen3-14B on :8081 that was only on disk). The truth is the server's own --model.
     for port, kind in ((8080, "mlx"), (8081, "mlx-vision"), (8000, "vllm")):
         listed = [m.get("id") for m in ((get(f"http://127.0.0.1:{port}/v1/models") or {}).get("data") or [])]
         if not listed:
             continue
-        running = ""
+        running, proof = "", ""
         pid = sh(["lsof", "-nP", f"-iTCP:{port}", "-sTCP:LISTEN", "-t"]).split()[:1]
         if pid:
             argv = sh(["ps", "-o", "command=", "-p", pid[0]]).split()
             if "--model" in argv and argv.index("--model") + 1 < len(argv):
                 running = argv[argv.index("--model") + 1]
-        out.append(f"{kind}:{running or listed[0]} (:{port}, loaded)" if running or len(listed) == 1
-                   else f"{kind}:{listed[0]} (:{port})")
+            # proof = the server process's real memory (MLX weights live in Metal memory, invisible to RSS)
+            fp = next((l.split(":", 1)[1].strip() for l in sh(["footprint", "-p", pid[0]], timeout=15).splitlines()
+                       if "phys_footprint:" in l), "")
+            proof = f" · pid {pid[0]} holds {fp}" if fp else f" · pid {pid[0]}"
+        name = running or (listed[0] if len(listed) == 1 else "")
+        out.append(f"{kind}:{name} (loaded · serving on :{port}{proof})" if name
+                   else f"{kind}:? (:{port} up; lists {len(listed)} cached models, running one unknown)")
     return out
 
 

@@ -48,6 +48,19 @@ struct Identity: Codable {
     var computer_name: String?
     var user: String?
     var platform: String?      // "macOS" · "Linux" · "Windows" (fleet-tailnet cards)
+    var probed_by: String?     // "fleet-tailnet" when Fleet probed it (refreshed every 10 min, not every minute)
+}
+
+extension Card {
+    /// Fresh = seen recently. A tailnet-probed card is refreshed every 10 min, so it gets 15 min of grace.
+    var isLive: Bool {
+        switch origin {
+        case .local, .bonjour: return true
+        case .syncthing:
+            let grace: TimeInterval = identity?.probed_by == "fleet-tailnet" ? 900 : 120
+            return Date().timeIntervalSince(lastSeen) < grace
+        }
+    }
 }
 
 struct AIInfo: Codable {
@@ -547,7 +560,7 @@ final class FleetModel: ObservableObject {
     var cards: [Card] {
         var all: [Card] = []
         if let l = local { all.append(l) }
-        all.append(contentsOf: peers.values.sorted { $0.id < $1.id })
+        all.append(contentsOf: peers.values.sorted { ($0.isLive ? 0 : 1, $0.id.lowercased()) < ($1.isLive ? 0 : 1, $1.id.lowercased()) })  // offline last (Esa 2026-12-06)
         return all
     }
 
@@ -875,12 +888,7 @@ struct CardView: View {
     @EnvironmentObject var model: FleetModel
     let card: Card
 
-    private var live: Bool {
-        switch card.origin {
-        case .local, .bonjour: return true
-        case .syncthing: return Date().timeIntervalSince(card.lastSeen) < 120
-        }
-    }
+    private var live: Bool { card.isLive }
     private var originLabel: String {
         switch card.origin {
         case .local: return "this Mac"
