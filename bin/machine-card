@@ -747,7 +747,18 @@ def public_card(card: dict) -> dict:
     # the other machine actually working, not just "up". The genuinely-private
     # fields (serial, MACs, IPs, security posture) live in _private quadrants
     # and are stripped by strip_private; running was never one of them. Keep it.
-    return strip_private(card)
+    return _drop_serials(strip_private(card))
+
+
+def _drop_serials(x):
+    """Device serial numbers (USB sticks, hubs, adapters) ride inside shape.usb and
+    escaped strip_private. A serial identifies one physical device: never public.
+    (2026-12-05, found while making the card publish every minute.)"""
+    if isinstance(x, dict):
+        return {k: _drop_serials(v) for k, v in x.items() if k.lower() not in ("serial", "serial_number")}
+    if isinstance(x, list):
+        return [_drop_serials(v) for v in x]
+    return x
 
 
 def main() -> int:
