@@ -974,8 +974,8 @@ struct CardView: View {
                 kv("macOS", "\(s?.macos_version ?? "—") (\(s?.macos_build ?? "—"))")
             } else {
                 kv(card.identity?.platform ?? "OS", s?.os_version ?? "—")
-                if let m = s?.models, !m.isEmpty { kv("Models", m.joined(separator: ", ")) }
             }
+            if let m = s?.models, !m.isEmpty { kv("Models", m.joined(separator: ", ")) }
             if let ai = s?.ai, let q4 = ai.max_model_b_q4 {
                 kv("AI", String(format: "≤%.0fB q4 · %.0f TOPS", q4, ai.neural_engine_tops ?? 0))
             }

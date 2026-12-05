@@ -27,3 +27,9 @@ Feature: Fleet finds every machine through Tailscale and probes it, whatever OS 
   Scenario: No personal device names in the public repo
     Then SSH users per host live in ~/.config/fleet/config.json "tailnet_users" (local, uncommitted)
     And bin/fleet's LAN-only Macs moved to "lan_hosts" in the same local file
+
+  @hw-verified
+  Scenario: A Mac's card lists the models it serves
+    When machine-card runs on the Mini
+    Then shape.models lists ollama qwen2.5vl:7b, glm-ocr (loaded), MLX Qwen3-4B on :8080, and GLM-OCR / Qwen3-4B / Qwen3-14B on :8081
+    And Fleet.app shows a Models row for every OS

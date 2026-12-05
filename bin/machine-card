@@ -708,8 +708,31 @@ def load_or_build_shape(force: bool) -> dict:
     return data
 
 
+def compute_models() -> list[str]:
+    """Local LLMs this machine serves right now (Esa 2026-12-06: "the mini runs a model, too? how come it
+    doesn't know it"). Ollama :11434 (tags; "(loaded)" when in memory) and OpenAI-style servers on
+    :8080/:8081/:8000 (MLX, vLLM). Live, ~0.1 s; a port that isn't listening costs nothing."""
+    import urllib.request
+    def get(url):
+        try:
+            with urllib.request.urlopen(url, timeout=1.5) as r:
+                return json.loads(r.read(2_000_000))
+        except Exception:
+            return None
+    out = []
+    tags, ps = get("http://127.0.0.1:11434/api/tags"), get("http://127.0.0.1:11434/api/ps")
+    loaded = {m.get("name") for m in (ps or {}).get("models", [])}
+    for m in (tags or {}).get("models", []):
+        out.append(f"ollama:{m['name']}" + (" (loaded)" if m["name"] in loaded else ""))
+    for port, kind in ((8080, "mlx"), (8081, "mlx-vision"), (8000, "vllm")):
+        for m in (get(f"http://127.0.0.1:{port}/v1/models") or {}).get("data", []) or []:
+            out.append(f"{kind}:{m.get('id')} (:{port})")
+    return out
+
+
 def build_card(force_cache: bool = False) -> dict:
     stable = load_or_build_shape(force_cache)
+    stable["shape"] = dict(stable["shape"], models=compute_models())
     now = time.time()
     return {
         "schema": "machine-card/1",

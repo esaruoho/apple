@@ -506,14 +506,15 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 
 `features/fleet-tailnet.feature`
 
-**Behaviour (4 scenarios):**
+**Behaviour (5 scenarios):**
 
 - Machines come from Tailscale, not from names in the repo — `@hw-verified`
 - Each OS is probed its own way over SSH — `@hw-verified`
 - Fleet.app runs the probe — `@hw-verified`
 - No personal device names in the public repo — `@built`
+- A Mac's card lists the models it serves — `@hw-verified`
 
-**Grade:** @built ×1 · @hw-verified ×3
+**Grade:** @built ×1 · @hw-verified ×4
 
 
 <a id="fm-converse"></a>
