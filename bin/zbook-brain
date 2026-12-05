@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+"""zbook-brain — a notes-process brain: the question on stdin, the zbook's answer on stdout.
+
+The zbook = the HP ZBook 15 G4 at the workspace, running Ollama (qwen3:8b) on Tailscale.
+Contract (notes-process --llm): prompt on stdin -> answer on stdout, exit 0;
+exit 75 = the zbook is unreachable/busy, notes-process parks the note and retries later.
+Optional: --system TEXT (earlier note text, passed by notes-process as context).
+Env: ZBOOK_HOST (default http://100.74.150.109:11434), ZBOOK_MODEL (default qwen3:8b).
+
+REPORT-CARD >> ~/work/convey/projects/cloudcity/features/zbook-brain.feature
+"""
+import argparse
+import json
+import os
+import re
+import sys
+import urllib.error
+import urllib.request
+
+HOST = os.environ.get('ZBOOK_HOST', 'http://100.74.150.109:11434').rstrip('/')
+MODEL = os.environ.get('ZBOOK_MODEL', 'qwen3:8b')
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--system', default='')
+    ap.add_argument('--max-tokens', type=int, default=900)
+    ap.add_argument('--timeout', type=int, default=540)
+    a = ap.parse_args()
+    question = sys.stdin.read().strip()
+    if not question:
+        print('zbook-brain: empty question', file=sys.stderr)
+        return 2
+    system = (a.system[-3000:] + '\n\n' if a.system else '') + 'Answer in at most 200 words, plainly.'
+    body = {'model': MODEL, 'think': False, 'stream': False,
+            'messages': [{'role': 'system', 'content': system}, {'role': 'user', 'content': question[-6000:]}],
+            'options': {'num_predict': a.max_tokens, 'temperature': .3, 'num_ctx': 4096}}
+    req = urllib.request.Request(HOST + '/api/chat', data=json.dumps(body).encode(),
+                                 headers={'Content-Type': 'application/json'})
+    try:
+        with urllib.request.urlopen(req, timeout=a.timeout) as r:
+            raw = json.loads(r.read())
+    except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as e:
+        print(f'zbook unreachable or busy: {type(e).__name__}', file=sys.stderr)
+        return 75
+    text = re.sub(r'<think>.*?</think>', '', (raw.get('message') or {}).get('content') or '', flags=re.S).strip()
+    if not text:
+        print('zbook-brain: empty answer', file=sys.stderr)
+        return 1
+    if raw.get('done_reason') == 'length':
+        text += ' …'
+    print(text)
+    print(f'route=zbook/{MODEL}', file=sys.stderr)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
