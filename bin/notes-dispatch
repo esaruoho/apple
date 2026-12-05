@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""notes-dispatch — ONE watcher for every Notes hashtag brain (Esa 2026-12-05: "make it a dispatch that just
+reads for #process #mlx #rest #applefm #zbook #groq #puter and all of them").
+
+Reads config/notes-dispatch.json (tag -> notes-process arguments) and runs each tag's notes-process loop in its own
+thread inside this one process, so a slow brain (#rfz, #zb) never delays a fast one (#applefm).
+Per tag it takes the same lock a standalone `notes-process --watch --tag X` takes
+(/private/tmp/cloudcity-notes-<tag>.lock): a tag whose lock is held by a live old pane is skipped and re-tried every
+60 s, so switching over from per-tag panes never double-answers. The registry is re-read every 60 s: a new tag starts
+without a restart.
+
+Usage:  notes-dispatch            (Cloudcity-Boot tab "Notes Dispatch"; never nohup)
+        notes-dispatch --list     (print tags, brains and who holds each lock)
+Card: features/notes-dispatch.feature
+"""
+import json, os, re, shlex, shutil, sys, threading, time
+from importlib.machinery import SourceFileLoader
+from pathlib import Path
+
+BIN = Path(__file__).resolve().parent
+REG = Path(os.environ.get('NOTES_DISPATCH_REGISTRY', BIN.parent / 'config/notes-dispatch.json'))
+NP = SourceFileLoader('notes_process', str(BIN / 'notes-process')).load_module()
+
+
+def lock_dir(tag):
+    name = 'notes-process' if tag == '#process' else 'notes-' + re.sub(r'[^a-z0-9]+', '-', tag.lower()).strip('-')
+    return Path(f'/private/tmp/cloudcity-{name}.lock')
+
+
+def lock_owner(tag):
+    try:
+        pid = int((lock_dir(tag) / 'pid').read_text().split()[0])
+        os.kill(pid, 0)
+        return pid
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def take_lock(tag):
+    d = lock_dir(tag)
+    for _ in range(2):
+        try:
+            d.mkdir()
+            (d / 'pid').write_text(str(os.getpid()))
+            return True
+        except FileExistsError:
+            pid = lock_owner(tag)
+            if pid == os.getpid():
+                return True
+            if pid:
+                return False
+            shutil.rmtree(d, ignore_errors=True)  # stale: owner gone
+    return False
+
+
+def args_for(tag, spec, defaults):
+    s = dict(defaults, **spec)
+    argv = ['--watch', str(s.get('watch', 15)), '--tag', tag]
+    if s.get('llm'):
+        llm = shlex.split(s['llm'])
+        if not os.path.isabs(llm[0]):
+            llm[0] = str(BIN / llm[0])
+        argv += ['--llm', shlex.join(llm)]
+    for k in ('llm_timeout', 'label', 'samples', 'refresh', 'shortcut', 'done_tag', 'settle'):
+        if k in s and s[k] not in (None, ''):
+            argv += ['--' + k.replace('_', '-'), str(s[k])]
+    return NP.build_parser().parse_args(argv)
+
+
+def run_tag(tag, a):
+    NP.log(f'dispatch: {tag} → {a.llm or "notes-brain"} ({a.label})')
+    while True:
+        try:
+            NP.one_pass(a)
+        except Exception as e:
+            NP.log(f'{tag}: pass failed ({type(e).__name__}): {e}; retrying in {a.watch}s')
+        time.sleep(a.watch)
+
+
+def load():
+    r = json.loads(REG.read_text())
+    return r.get('defaults', {}), r['tags']
+
+
+def main():
+    defaults, tags = load()
+    if '--list' in sys.argv:
+        for t, spec in tags.items():
+            a = args_for(t, spec, defaults)
+            print(f'{t:12} {a.llm or "notes-brain (default)":60} lock={lock_owner(t) or "-"}')
+        return
+    running = {}
+    while True:
+        try:
+            defaults, tags = load()
+        except Exception as e:
+            NP.log(f'dispatch: registry unreadable ({e}); keeping the running tags')
+        for t, spec in tags.items():
+            if t in running:
+                continue
+            try:
+                a = args_for(t, spec, defaults)
+            except SystemExit:
+                NP.log(f'dispatch: bad registry entry {t}; skipped')
+                continue
+            if not take_lock(t):
+                NP.log(f'dispatch: {t} is served by another watcher (pid {lock_owner(t)}); will take over when it stops')
+                continue
+            th = threading.Thread(target=run_tag, args=(t, a), name=t, daemon=True)
+            th.start()
+            running[t] = th
+        time.sleep(60)
+
+
+if __name__ == '__main__':
+    main()

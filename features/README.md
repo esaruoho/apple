@@ -49,6 +49,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - [Local message counts per contact](#messages-counts) — `messages-counts.feature`
 - [The on-device agentic tool-calling loop on the Mini's MLX brain](#mlx-agent-tool-loop) — `mlx-agent-tool-loop.feature`
 - [notes-append-images — append images to an Apple Note, rendered once each](#notes-append-images) — `notes-append-images.feature`
+- [notes-dispatch](#notes-dispatch) — `notes-dispatch.feature`
 - [notes-new creates exactly one new Apple Note without touching anything else](#notes-new) — `notes-new.feature`
 - [a #process tag in a note gets an LLM reply added as rich text, never by rewriting the note](#notes-process) — `notes-process.feature`
 - [notes-variants — N near-duplicate notes → MASTER consensus + branches](#notes-variants) — `notes-variants.feature`
@@ -1038,6 +1039,23 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - rejected methods are documented, not used — `@designed`
 
 **Grade:** @built ×1 · @designed ×1 · @hw-verified ×1 · @untested ×1
+
+
+<a id="notes-dispatch"></a>
+## notes-dispatch
+
+`features/notes-dispatch.feature`
+
+**Behaviour (6 scenarios):**
+
+- One registry, one process, one thread per tag — `@built @sim-verified`
+- Never two answers for one tag — `@built @untested`
+- A new tag or device is one line — `@built @untested`
+- Cloudcity-Boot starts the dispatcher — `@built @untested`
+- #puter — Puter frontier models, no reroute — `@built @untested`
+- #rfz — Flubuild (#rest) + MLX Qwen + ZBook + Apple FM in one note — `@built @hw-verified`
+
+**Grade:** @built ×6 · @hw-verified ×1 · @sim-verified ×1 · @untested ×4
 
 
 <a id="notes-new"></a>

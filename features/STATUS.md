@@ -53,6 +53,7 @@
 | messages-counts | 2 | ✗ | ✓ | — | @built @runtime-verified |
 | mlx-agent-tool-loop | 10 | ✗ | — | ✓ | @built @hw-verified @sim-verified |
 | notes-append-images | 3 | ✗ | — | ✓ | @built @designed @hw-verified @untested |
+| notes-dispatch | 6 | ✗ | — | ✓ | @built @hw-verified @sim-verified @untested |
 | notes-new | 6 | ✗ | — | ✓ | @built @designed @hw-verified @untested |
 | notes-process | 28 | ✗ | — | ✓ | @built @designed @hw-verified @sim-verified @untested |
 | notes-variants | 8 | ✗ | — | — | @built @sim-verified @todo @untested |
@@ -79,8 +80,8 @@
 | voicememo-audio-tag-to-wav | 4 | ✗ | — | ✓ | @built @hw-verified @untested-on-real-tag |
 
 ## Tally (computed)
-- Cards: 67
+- Cards: 68
 - Build-verified: 9
 - Runtime-verified: 10 full + 5 partial
-- **Hardware-verified: 26**  ·  hardware-untested: 0
+- **Hardware-verified: 27**  ·  hardware-untested: 0
 

@@ -540,7 +540,7 @@ def single_instance(tag):
             sys.exit(0)
 
 
-def main():
+def build_parser():
     ap = argparse.ArgumentParser(description='#process tag in Notes → LLM reply, append-only.')
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument('--once', action='store_true')
@@ -568,6 +568,11 @@ def main():
     ap.add_argument('--consensus-dir', default=str(HERE.parent / 'analysis/notes-variants/consensus'))
     ap.add_argument('--dry-run', action='store_true')
     ap.add_argument('--reprocess', metavar='NOTE_ID', help='deliberately create one new audited reply for this note (--once only)')
+    return ap
+
+
+def main():
+    ap = build_parser()
     a = ap.parse_args()
     # The brain is chosen PER NOTE in handle(): notes-brain, or notes-voices with only the voices
     # tagged on that note (#process #bearden). Esa 2026-11-19; supersedes "voices on every #process".

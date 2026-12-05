@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
-"""cloud-brain — a notes-process brain for the #groq and #deepseek hashtags.
+"""cloud-brain — a notes-process brain for the #groq, #deepseek and #puter hashtags.
 
 Contract (notes-process --llm): question on stdin -> answer on stdout, exit 0;
 exit 75 = busy/unreachable, notes-process parks the note and retries later.
   --brain groq      Groq gpt-oss-120b through FreeLLMAPI (Mini :3001)
   --brain deepseek  DeepSeek V4 Pro on Puter; when Puter's credits are out the answer
                     starts "deepseek on Puter credits are used up, rerouting to Groq …"
+  --brain puter     Puter frontier models (Qwen 3.8 Max / DeepSeek V4 Pro / GPT-OSS 120B, random order),
+                    NO reroute: when Puter can't answer, exit 75 (parked, retried) — #puter means Puter.
+                    Token ~/.puter.key on the Mini. Added 2026-12-05.
 Same code path as the Telegram /deepseek pick: convey/projects/cloudcity/convey_bridge.py.
 Optional: --system TEXT (earlier note text, passed by notes-process as context).
 
@@ -19,7 +22,7 @@ CONVEY = Path.home() / 'work/convey'
 sys.path[:0] = [str(CONVEY), str(CONVEY / 'projects/cloudcity')]
 
 ap = argparse.ArgumentParser()
-ap.add_argument('--brain', choices=('groq', 'deepseek'), required=True)
+ap.add_argument('--brain', choices=('groq', 'deepseek', 'puter'), required=True)
 ap.add_argument('--system', default='')
 ap.add_argument('--timeout', type=int, default=240)
 a = ap.parse_args()
@@ -34,6 +37,13 @@ msgs = [{'role': 'system', 'content': system}, {'role': 'user', 'content': quest
 try:
     if a.brain == 'groq':
         text, model = b.gateway(b._fit(msgs), model='gpt-oss-120b', timeout=a.timeout, max_tokens=1200)
+    elif a.brain == 'puter':
+        try:
+            text, model = b.puter(msgs, timeout=a.timeout)
+        except Exception as e:  # out of credits / no token / all models failed: park and retry, never reroute
+            print(f'cloud-brain puter: {e}', file=sys.stderr)
+            sys.exit(75)
+        model = 'puter/' + model
     else:
         text, model = b.complete('deepseek', msgs, timeout=a.timeout)
 except Exception as e:
