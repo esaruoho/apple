@@ -222,7 +222,13 @@ def discover_targets():
                 continue
         return None
 
-    for extra in ("esaRMBP", "esaruoho@HertsiMacPro", "esaruoho@olgas-mbp"):
+    # LAN-only machines (not on Tailscale) come from the LOCAL config, never this public repo:
+    # ~/.config/fleet/config.json  {"lan_hosts": ["user@host", ...]}  (2026-12-06)
+    try:
+        lan_hosts = json.loads((Path(os.environ.get("FLEET_CONFIG", Path.home() / ".config/fleet/config.json"))).read_text()).get("lan_hosts", [])
+    except Exception:
+        lan_hosts = []
+    for extra in lan_hosts:
         user = extra.split("@")[0] if "@" in extra else ""
         base = extra.split("@")[-1].split(".")[0]
         if base.lower() in seen:

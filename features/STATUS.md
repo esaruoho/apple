@@ -29,6 +29,7 @@
 | find-my | 5 | ✗ | — | — | @note @verified |
 | finder-settings | 7 | ✗ | — | — | @built @note |
 | fleet-identity-and-view | 10 | ✓ | ✓ | — | @build-verified @ops-verified @runtime-verified |
+| fleet-tailnet | 4 | ✗ | — | ✓ | @built @hw-verified |
 | fm-converse | 13 | ✓ | ✓ | — | @build-verified @built @caveat @runtime-verified @self-test @untested @verified-live |
 | fm-knowledgebank | 5 | ✗ | — | — | @built @note @verified |
 | fm-mlx-dry | 8 | ✗ | — | — | @self-test @verified-live |
@@ -50,6 +51,7 @@
 | markdown-attributed | 4 | ✗ | — | — | @built @note @verified |
 | me-address | 6 | ✗ | — | — | @built @note @verified |
 | me-location | 9 | ✗ | — | — | @built @note @verified |
+| merlib-brain | 5 | ✗ | — | ✓ | @built @hw-verified @untested |
 | messages-counts | 2 | ✗ | ✓ | — | @built @runtime-verified |
 | mlx-agent-tool-loop | 10 | ✗ | — | ✓ | @built @hw-verified @sim-verified |
 | notes-append-images | 3 | ✗ | — | ✓ | @built @designed @hw-verified @untested |
@@ -81,8 +83,8 @@
 | voicememo-audio-tag-to-wav | 4 | ✗ | — | ✓ | @built @hw-verified @untested-on-real-tag |
 
 ## Tally (computed)
-- Cards: 69
+- Cards: 71
 - Build-verified: 9
 - Runtime-verified: 10 full + 5 partial
-- **Hardware-verified: 28**  ·  hardware-untested: 0
+- **Hardware-verified: 30**  ·  hardware-untested: 0
 

@@ -25,6 +25,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - [Find My — open the right tab and surface the right person/device](#find-my) — `find-my.feature`
 - [Read & control Finder Settings from the command line](#finder-settings) — `finder-settings.feature`
 - [Fleet shows each Mac once, correctly named, and one click screen-shares to it](#fleet-identity-and-view) — `fleet-identity-and-view.feature`
+- [Fleet finds every machine through Tailscale and probes it, whatever OS it runs](#fleet-tailnet) — `fleet-tailnet.feature`
 - [fm-converse — a remembering conversation with the on-device LLM](#fm-converse) — `fm-converse.feature`
 - [chat/ask answers are banked to a FoundationModels Knowledgebank](#fm-knowledgebank) — `fm-knowledgebank.feature`
 - [fm-mlx reuses Say, Karaoke, and Markdown (DRY)](#fm-mlx-dry) — `fm-mlx-dry.feature`
@@ -46,6 +47,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - [AppleBar parses markdown in its result pane](#markdown-attributed) — `markdown-attributed.feature`
 - [Home address from the Contacts me-card](#me-address) — `me-address.feature`
 - [Where am I right now — device-presence geolocation for a desktop Mac](#me-location) — `me-location.feature`
+- [static, named, persistent Claude session for merlib-dump](#merlib-brain) — `merlib-brain.feature`
 - [Local message counts per contact](#messages-counts) — `messages-counts.feature`
 - [The on-device agentic tool-calling loop on the Mini's MLX brain](#mlx-agent-tool-loop) — `mlx-agent-tool-loop.feature`
 - [notes-append-images — append images to an Apple Note, rendered once each](#notes-append-images) — `notes-append-images.feature`
@@ -497,6 +499,21 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 **Grade:** @build-verified ×1 · @runtime-verified ×7
 
 **Commits:** `c7cfcfd` machine-card: canonical name immune to Bonjour storms · `ba7df63` fleet: refresh evicts Syncthing peers whose card file vanished · `fbdce17` wiki: rename a Mac via SSH · `3dc5e4d` bin/build-screen-app: clickable "Screen <peer>.app" · `5512dde` Fleet + AppleToolbox: one-click VIEW (Screen Sharing) to any peer · `aeca2cc` machine-card-probe: resolve Hertsi via static IP from peers.json · `8fce465` machine-card-probe: TEMP debug logging (reverted by 717554d) · `717554d` machine-card-probe: drop temp debug; force canonical name HertsiMacPro
+
+
+<a id="fleet-tailnet"></a>
+## Fleet finds every machine through Tailscale and probes it, whatever OS it runs
+
+`features/fleet-tailnet.feature`
+
+**Behaviour (4 scenarios):**
+
+- Machines come from Tailscale, not from names in the repo — `@hw-verified`
+- Each OS is probed its own way over SSH — `@hw-verified`
+- Fleet.app runs the probe — `@hw-verified`
+- No personal device names in the public repo — `@built`
+
+**Grade:** @built ×1 · @hw-verified ×3
 
 
 <a id="fm-converse"></a>
@@ -988,6 +1005,22 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - home is a constant, here is a variable — they are different questions
 
 **Grade:** @built ×3
+
+
+<a id="merlib-brain"></a>
+## static, named, persistent Claude session for merlib-dump
+
+`features/merlib-brain.feature`
+
+**Behaviour (5 scenarios):**
+
+- second question appends to the same running session — `@built @hw-verified`
+- server died → restarted with --resume <same id>, memory intact — `@built @hw-verified`
+- --list probe does not crash the server — `@built @hw-verified`
+- #merlib in Apple Notes via notes-dispatch (registry entry added; dispatcher not restarted) — `@untested`
+- server survives laptop reboot (no launchd agent yet) — `@untested`
+
+**Grade:** @built ×3 · @hw-verified ×3 · @untested ×2
 
 
 <a id="messages-counts"></a>

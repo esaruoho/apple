@@ -1,0 +1,212 @@
+#!/usr/bin/env python3
+"""fleet-tailnet — find every machine through Tailscale and probe it, whatever it runs.
+
+No device names in this repo. The list of machines comes from `tailscale status --json`; each
+online peer is probed over SSH by its OS and written to the Syncthing queue as a standard
+machine-card-<host>.json, which Fleet.app and `fleet` already show (Esa 2026-12-06: "instead of
+hardcoding the names, we use tailscale ... teach fleet.app to run the probe-work").
+
+  macOS    pipe bin/machine-card over SSH stdin (full card, same as `fleet --handshake`)
+  linux    /proc + lscpu + df + nvidia-smi + ollama/vllm model lists
+  windows  PowerShell CIM (model, CPU, RAM, GPUs, disks) + nvidia-smi + ollama
+
+Which SSH user to use: your ~/.ssh/config first (Host <name> / <DNSName>), then the per-machine
+users in ~/.config/fleet/config.json  {"tailnet_users": {"<host>": "<user>"}}  (local, never
+committed), then your own login name.
+
+Usage:
+  fleet-tailnet            probe all online peers, write cards
+  fleet-tailnet --list     just print what Tailscale sees
+  fleet-tailnet --only H   probe one host
+  fleet-tailnet --json     print the cards instead of writing them
+Card: features/fleet-tailnet.feature
+"""
+import argparse, getpass, json, os, shutil, subprocess, sys, time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+CFG = Path(os.environ.get('FLEET_CONFIG', Path.home() / '.config/fleet/config.json'))
+SSH = ['ssh', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=8', '-o', 'StrictHostKeyChecking=accept-new']
+
+
+def cfg():
+    try:
+        return json.loads(CFG.read_text())
+    except Exception:
+        return {}
+
+
+def queue_dir():
+    q = os.environ.get('FLEET_QUEUE_DIR') or cfg().get('queue_dir') or '~/work/comms/queue'
+    return Path(os.path.expanduser(q))
+
+
+def tailscale_bin():
+    for c in (shutil.which('tailscale'), '/Applications/Tailscale.app/Contents/MacOS/Tailscale',
+              '/usr/local/bin/tailscale', '/opt/homebrew/bin/tailscale'):
+        if c and os.path.exists(c):
+            return c
+    sys.exit('fleet-tailnet: tailscale not found')
+
+
+def peers():
+    d = json.loads(subprocess.run([tailscale_bin(), 'status', '--json'], capture_output=True,
+                                  text=True, timeout=20).stdout)
+    out = []
+    for p in (d.get('Peer') or {}).values():
+        out.append(dict(host=p.get('HostName', ''), dns=(p.get('DNSName') or '').rstrip('.'),
+                        os=(p.get('OS') or '').lower(), online=bool(p.get('Online')),
+                        ip=(p.get('TailscaleIPs') or [''])[0]))
+    return sorted(out, key=lambda p: p['host'].lower())
+
+
+def ssh_targets(p):
+    """Candidates in order; the first that answers wins."""
+    users = cfg().get('tailnet_users', {})
+    t = []
+    if p['host'] in users:
+        t.append(f"{users[p['host']]}@{p['ip']}")
+    t += [p['host'], p['dns'], f"{getpass.getuser()}@{p['ip']}"]
+    return [x for i, x in enumerate(t) if x and x not in t[:i]]
+
+
+def run(target, remote, stdin=None, timeout=60):
+    return subprocess.run(SSH + [target, remote], input=stdin, capture_output=True, text=True, timeout=timeout)
+
+
+LINUX = r'''
+h=$(hostname); echo "host=$h"; . /etc/os-release 2>/dev/null; echo "os=$PRETTY_NAME"; echo "kernel=$(uname -r)"
+echo "cpu=$(lscpu 2>/dev/null | sed -n 's/^Model name: *//p' | head -1)"; echo "threads=$(nproc)"
+awk '/MemTotal/{printf "ram_gb=%.1f\n",$2/1048576} /MemAvailable/{printf "ram_free_gb=%.1f\n",$2/1048576}' /proc/meminfo
+echo "load=$(cut -d' ' -f1-3 /proc/loadavg)"; echo "uptime=$(uptime -p 2>/dev/null)"
+df -BG / | awk 'NR==2{gsub("G","");print "disk_total_gb="$2; print "disk_free_gb="$4}'
+command -v nvidia-smi >/dev/null && nvidia-smi --query-gpu=name,memory.total,memory.used,utilization.gpu --format=csv,noheader,nounits | sed 's/^/gpu=/'
+command -v ollama >/dev/null && ollama list 2>/dev/null | awk 'NR>1{print "llm=ollama:"$1}'
+curl -s -m 3 http://127.0.0.1:8000/v1/models 2>/dev/null | python3 -c "import sys,json;[print('llm=vllm:'+m['id']) for m in json.load(sys.stdin)['data']]" 2>/dev/null
+true
+'''
+
+WINDOWS = r'''powershell -NoProfile -Command "$c=Get-CimInstance Win32_ComputerSystem; $o=Get-CimInstance Win32_OperatingSystem; $p=Get-CimInstance Win32_Processor | Select -First 1; 'host=' + $env:COMPUTERNAME; 'model=' + $c.Manufacturer + ' ' + $c.Model; 'os=' + $o.Caption + ' ' + $o.Version; 'cpu=' + $p.Name; 'cores=' + $p.NumberOfCores; 'threads=' + $p.NumberOfLogicalProcessors; 'ram_gb={0:N1}' -f ($c.TotalPhysicalMemory/1GB); 'ram_free_gb={0:N1}' -f ($o.FreePhysicalMemory/1MB); 'load=' + $p.LoadPercentage; 'uptime_h={0:N0}' -f ((Get-Date)-$o.LastBootUpTime).TotalHours; Get-CimInstance Win32_VideoController | %% { 'gpu_name=' + $_.Name }; Get-PSDrive -PSProvider FileSystem | ? { $_.Used -ne $null } | %% { 'disk=' + $_.Name + ',' + [math]::Round(($_.Used+$_.Free)/1GB) + ',' + [math]::Round($_.Free/1GB) }; if (Get-Command nvidia-smi -EA 0) { nvidia-smi --query-gpu=name,memory.total,memory.used,utilization.gpu --format=csv,noheader,nounits | %% { 'gpu=' + $_ } }; if (Get-Command ollama -EA 0) { ollama list | Select -Skip 1 | %% { 'llm=ollama:' + ($_ -split '\s+')[0] } }"'''.replace('%%', '%')
+
+
+def kv(text):
+    d = {}
+    for line in text.splitlines():
+        if '=' in line:
+            k, v = line.split('=', 1)
+            d.setdefault(k.strip(), []).append(v.strip())
+    return d
+
+
+def num(v, kind=float):
+    try:
+        return kind(str(v).replace(',', '.').replace('\xa0', ''))
+    except Exception:
+        return None
+
+
+def card_from(p, d, target):
+    g = lambda k: (d.get(k) or [''])[0]
+    gpus = []
+    for line in d.get('gpu', []):
+        f = [x.strip() for x in line.split(',')]
+        if len(f) >= 4:
+            gpus.append(dict(name=f[0], vram_gb=round(num(f[1]) / 1024, 1) if num(f[1]) else None,
+                             vram_used_gb=round(num(f[2]) / 1024, 1) if num(f[2]) else None, util_pct=num(f[3], int)))
+    names = [x['name'] for x in gpus] + [n for n in d.get('gpu_name', []) if not any(x['name'] in n or n in x['name'] for x in gpus)]
+    disks = []
+    if d.get('disk_total_gb'):
+        disks.append(dict(name='/', total_gb=num(g('disk_total_gb'), int), free_gb=num(g('disk_free_gb'), int)))
+    for line in d.get('disk', []):
+        n, tot, free = (line.split(',') + ['', '', ''])[:3]
+        disks.append(dict(name=n + ':', total_gb=num(tot, int), free_gb=num(free, int)))
+    vram = max([x['vram_gb'] or 0 for x in gpus] or [0])
+    ram = num(g('ram_gb')) or 0
+    threads = num(g('threads'), int)
+    now = int(time.time())
+    return {
+        'schema': 'machine-card/1', 'id': p['host'], 'ts': now,
+        'ts_iso': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(now)),
+        'identity': dict(hostname=p['host'], computer_name=p['host'], os_hostname=g('host') or None, user=target.split('@')[0] if '@' in target else None,
+                         platform={'windows': 'Windows', 'linux': 'Linux'}.get(p['os'], p['os']),
+                         tailscale_ip=p['ip'], tailscale_dns=p['dns'], ssh=target, probed_by='fleet-tailnet'),
+        'shape': dict(chip=g('cpu'), model_name=g('model') or (p['os'].capitalize() + ' machine'), cores_total=num(g('cores'), int) or threads,
+                      threads=threads, ram_gb=int(round(ram)) if ram else None, ram_gb_exact=ram or None,
+                      gpu_name=' + '.join(names) or None, gpus=gpus, ssd_gb=sum(x['total_gb'] or 0 for x in disks) or None,
+                      disks=disks, os_version=g('os'), kernel=g('kernel') or None,
+                      ai=dict(vram_gb=vram or None,
+                              note=(f'{vram:g} GB GPU: models up to ~{vram * 1.6:.0f}B q4 fit fully on the GPU; '
+                                    f'larger ones spill to {ram:.0f} GB RAM and slow down') if vram else None),
+                      models=[m for m in d.get('llm', []) if m]),
+        'running': dict(load=g('load'), uptime=g('uptime') or (g('uptime_h') + ' h' if g('uptime_h') else None),
+                        mem_free_gb=num(g('ram_free_gb')),
+                        mem_used_gb=round(ram - num(g('ram_free_gb')), 1) if ram and num(g('ram_free_gb')) else None),
+    }
+
+
+def probe(p):
+    if not p['online']:
+        return p['host'], None, 'offline'
+    if p['os'] in ('ios', 'android'):
+        return p['host'], None, f"{p['os']}: no shell"
+    last = ''
+    for t in ssh_targets(p):
+        try:
+            if p['os'] == 'macos':
+                r = run(t, '/usr/bin/python3 - --json', stdin=(HERE / 'machine-card').read_text(), timeout=90)
+                if r.returncode == 0 and r.stdout.strip().startswith('{'):
+                    c = json.loads(r.stdout)
+                    c.setdefault('identity', {}).update(tailscale_ip=p['ip'], ssh=t, probed_by='fleet-tailnet')
+                    c['id'] = c.get('id') or p['host']
+                    return p['host'], c, 'ok'
+            else:
+                r = run(t, WINDOWS if p['os'] == 'windows' else LINUX)
+                if r.returncode == 0 and 'host=' in r.stdout:
+                    return p['host'], card_from(p, kv(r.stdout), t), 'ok'
+            last = (r.stderr.strip().splitlines() or [f'rc={r.returncode}'])[-1][:120]
+        except subprocess.TimeoutExpired:
+            last = 'timed out'
+    return p['host'], None, f'no ssh ({last})'
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--list', action='store_true')
+    ap.add_argument('--only')
+    ap.add_argument('--json', action='store_true')
+    a = ap.parse_args()
+    ps = peers()
+    if a.only:
+        ps = [p for p in ps if a.only.lower() in (p['host'].lower(), p['dns'].lower())]
+    if a.list:
+        for p in ps:
+            print(f"{p['host']:24} {p['os']:8} {'online' if p['online'] else 'offline':8} {p['ip']:16} {p['dns']}")
+        return
+    q = queue_dir()
+    with ThreadPoolExecutor(8) as ex:
+        res = list(ex.map(probe, ps))
+    cards = []
+    out = sys.stderr if a.json else sys.stdout
+    for host, card, why in res:
+        if card:
+            cards.append(card)
+            dest = q / f'machine-card-{card["id"]}.json'
+            fresh_own = False
+            try:  # a Mac that publishes its own card keeps it (richer: skills, activity); don't clobber
+                old = json.loads(dest.read_text())
+                fresh_own = old.get('identity', {}).get('probed_by') != 'fleet-tailnet' and time.time() - old.get('ts', 0) < 900
+            except Exception:
+                pass
+            if not a.json and not fresh_own:
+                dest.write_text(json.dumps(card, indent=2))
+            s = card.get('shape', {})
+            print(f"{host:24} ok   {s.get('model_name') or ''} · {s.get('chip') or ''} · RAM {s.get('ram_gb')} GB · GPU {s.get('gpu_name')}", file=out)
+        else:
+            print(f'{host:24} --   {why}', file=out)
+    if a.json:
+        print(json.dumps(cards, indent=2))
+
+
+if __name__ == '__main__':
+    main()

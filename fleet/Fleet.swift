@@ -47,10 +47,12 @@ struct Identity: Codable {
     var hostname: String?
     var computer_name: String?
     var user: String?
+    var platform: String?      // "macOS" · "Linux" · "Windows" (fleet-tailnet cards)
 }
 
 struct AIInfo: Codable {
     var neural_engine_tops: Double?
+    var vram_gb: Double?
     var memory_bandwidth_gbs: Double?
     var max_model_b_q4: Double?
     var max_model_b_q8: Double?
@@ -72,6 +74,8 @@ struct Shape: Codable {
     var ssd_gb: Int?
     var displays: [Display]?
     var macos_version: String?
+    var os_version: String?    // Linux/Windows cards from fleet-tailnet
+    var models: [String]?      // local LLMs found on the machine (ollama / vllm)
     var macos_build: String?
     var ai: AIInfo?
 }
@@ -563,6 +567,8 @@ final class FleetModel: ObservableObject {
         }
         net.start()
         refreshSyncthing()
+        probeTailnet(quiet: true)
+        Timer.scheduledTimer(withTimeInterval: 600, repeats: true) { [weak self] _ in self?.probeTailnet(quiet: true) }
         // Periodic refresh: local running stats + syncthing card freshness.
         timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
             self?.refreshLocal()
@@ -642,6 +648,35 @@ final class FleetModel: ObservableObject {
             flash("→ Routed \(url.lastPathComponent) to \(card.id) · \(skill.name)")
         case .failure(let e):
             flash("⚠️ Route failed: \(e.localizedDescription)")
+        }
+    }
+
+    /// TAILNET — find every machine through Tailscale (no names in the repo) and probe it over SSH by
+    /// its OS (macOS / Linux / Windows) via bin/fleet-tailnet; cards land in the queue and show up here.
+    /// Also runs on launch and every 10 min. (Esa 2026-12-06: "teach fleet.app to run the probe-work".)
+    @Published var probing = false
+    func probeTailnet(quiet: Bool = false) {
+        if probing { return }
+        probing = true
+        if !quiet { flash("🛰 Probing every Tailscale machine…") }
+        DispatchQueue.global(qos: .utility).async {
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+            p.arguments = ["python3", "\(FleetConfig.binDir)/fleet-tailnet"]
+            let pipe = Pipe(); p.standardOutput = pipe; p.standardError = pipe
+            var summary = "tailnet probe failed to start"
+            if (try? p.run()) != nil {
+                let data = pipe.fileHandleForReading.readDataToEndOfFile()
+                p.waitUntilExit()
+                let lines = (String(data: data, encoding: .utf8) ?? "").split(separator: "\n")
+                let ok = lines.filter { $0.contains(" ok ") }.count
+                summary = "🛰 Tailnet: \(ok) of \(lines.count) machines probed"
+            }
+            DispatchQueue.main.async {
+                self.probing = false
+                self.refreshSyncthing()
+                if !quiet { self.flash(summary) }
+            }
         }
     }
 
@@ -778,6 +813,9 @@ struct FleetView: View {
             Button { model.refreshLocal(); model.refreshSyncthing() } label: {
                 Image(systemName: "arrow.clockwise")
             }.buttonStyle(.borderless)
+            Button { model.probeTailnet() } label: {
+                Image(systemName: model.probing ? "antenna.radiowaves.left.and.right.circle.fill" : "antenna.radiowaves.left.and.right")
+            }.buttonStyle(.borderless).help("Probe every Tailscale machine (macOS, Linux, Windows)")
             Button { showHelp.toggle() } label: { Image(systemName: "questionmark.circle") }
                 .buttonStyle(.borderless)
                 .help("What is Fleet?")
@@ -789,6 +827,7 @@ struct FleetView: View {
                             ("display", "Click VIEW on a peer to open Screen Sharing (wakes it first if asleep)."),
                             ("paperplane.fill", "Click a skill chip (ocr, whisp, voicebox…) to route a file to that machine."),
                             ("arrow.clockwise", "↻ refreshes local status + Syncthing peers."),
+                            ("antenna.radiowaves.left.and.right", "Antenna probes every Tailscale machine — macOS, Linux, Windows — and adds its card."),
                         ])
                 }
         }
@@ -894,7 +933,7 @@ struct CardView: View {
             // APPS · eppc — drive a peer's real apps over Remote Application
             // Scripting. Peer cards only (you don't eppc to yourself), needs an
             // identity to address and reachability at click time.
-            if card.origin != .local, card.identity?.hostname != nil, !model.eppcProbes.isEmpty {
+            if card.origin != .local, card.identity?.hostname != nil, (card.identity?.platform ?? "macOS") == "macOS", !model.eppcProbes.isEmpty {
                 face("APPS · eppc", icon: "macwindow.on.rectangle") { eppcFace }
             }
         }
@@ -921,12 +960,22 @@ struct CardView: View {
         let s = card.shape
         VStack(alignment: .leading, spacing: 2) {
             row(s?.chip ?? "—", bold: true)
-            row("\(s?.model_name ?? "Mac")  ·  \(s?.model_identifier ?? "")")
+            let mac = (card.identity?.platform ?? "macOS") == "macOS"
+            row(mac ? "\(s?.model_name ?? "Mac")  ·  \(s?.model_identifier ?? "")" : (s?.model_name ?? "—"))
             kv("Cores", coresText(s))
             kv("Memory", s?.ram_gb.map { "\($0) GB" } ?? "—")
-            kv("GPU", "\(s?.gpu_cores ?? "?")-core")
-            kv("SSD", s?.ssd_gb.map { "\($0) GB" } ?? "—")
-            kv("macOS", "\(s?.macos_version ?? "—") (\(s?.macos_build ?? "—"))")
+            if mac {
+                kv("GPU", "\(s?.gpu_cores ?? "?")-core")
+            } else {
+                kv("GPU", (s?.gpu_name ?? "—") + ((s?.ai?.vram_gb).map { String(format: " · %.0f GB", $0) } ?? ""))
+            }
+            kv(mac ? "SSD" : "Disk", s?.ssd_gb.map { "\($0) GB" } ?? "—")
+            if mac {
+                kv("macOS", "\(s?.macos_version ?? "—") (\(s?.macos_build ?? "—"))")
+            } else {
+                kv(card.identity?.platform ?? "OS", s?.os_version ?? "—")
+                if let m = s?.models, !m.isEmpty { kv("Models", m.joined(separator: ", ")) }
+            }
             if let ai = s?.ai, let q4 = ai.max_model_b_q4 {
                 kv("AI", String(format: "≤%.0fB q4 · %.0f TOPS", q4, ai.neural_engine_tops ?? 0))
             }
