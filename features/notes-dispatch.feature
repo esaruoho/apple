@@ -13,7 +13,8 @@ Feature: notes-dispatch
     Then every tag runs its own notes-process loop in a thread, so a slow brain never delays a fast one
     And `notes-dispatch --list` prints each tag, its brain and who holds its lock
 
-  @built @untested
+  @built @hw-verified
+  # 2026-12-05 22:5x on the Mini: dispatcher pid took only the free #zbook + #puter; the 9 tags held by old panes were left alone.
   Scenario: Never two answers for one tag
     Given a tag's lock /private/tmp/cloudcity-notes-<tag>.lock is held by a live per-tag pane
     Then the dispatcher skips that tag and retries every 60 s, taking over when the pane stops
@@ -27,7 +28,8 @@ Feature: notes-dispatch
   Scenario: Cloudcity-Boot starts the dispatcher
     Then the boot app opens ONE tab "Notes Dispatch" instead of the nine per-tag tabs
 
-  @built @untested
+  @built @hw-verified
+  # 2026-12-05: Puter said 'credits used up' -> exit 75 (parked), as designed. A real Puter answer awaits new credits.
   Scenario: #puter — Puter frontier models, no reroute
     Then bin/cloud-brain --brain puter asks Puter (Qwen 3.8 Max / DeepSeek V4 Pro / GPT-OSS 120B)
     And when Puter cannot answer (no credits / no token) it exits 75: the note is parked and retried, never answered by another model
