@@ -169,3 +169,12 @@ Feature: a #process tag in a note gets an LLM reply added as rich text, never by
   Scenario: a once-deferred note does not loop
     Given a note deferred by a timeout that later fails with a non-Deferred error
     Then its deferral is cleared and it is not re-answered every pass
+
+  @built @sim-verified
+  # 2026-12-05: boot pane + a hand-started ~/rest.sh would BOTH answer (no lock existed).
+  Scenario: One --watch per tag (bin/notes-process single_instance)
+    Given a --watch for a tag holds /private/tmp/cloudcity-notes-<tag>.lock/pid
+    When a second --watch for the same tag starts
+    Then it logs "another <tag> watcher is running" and exits 0
+    And pane-wrapper.sh sees the live owner and steps aside
+    And a lock whose owner pid is dead is taken over

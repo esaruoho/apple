@@ -516,6 +516,30 @@ def one_pass(a):
     return 1 if errors else 0
 
 
+def single_instance(tag):
+    """One --watch per tag (2026-12-05: boot pane + a hand-started ~/rest.sh would both answer).
+    Lock = /private/tmp/cloudcity-notes-<tag>.lock/pid, the layout pane-wrapper.sh reads: a second
+    copy exits 0 at once, and its wrapper sees the live owner and steps aside. A stale lock
+    (owner pid dead) is taken over."""
+    name = 'notes-process' if tag == '#process' else 'notes-' + re.sub(r'[^a-z0-9]+', '-', tag.lower()).strip('-')
+    d = Path(f'/private/tmp/cloudcity-{name}.lock')
+    for _ in range(2):
+        try:
+            d.mkdir()
+            (d / 'pid').write_text(str(os.getpid()))
+            return
+        except FileExistsError:
+            try:
+                pid = int((d / 'pid').read_text().split()[0])
+                os.kill(pid, 0)
+            except (OSError, ValueError, IndexError):
+                import shutil
+                shutil.rmtree(d, ignore_errors=True)   # stale: owner gone
+                continue
+            log(f'another {tag} watcher is running (pid {pid}); exiting')
+            sys.exit(0)
+
+
 def main():
     ap = argparse.ArgumentParser(description='#process tag in Notes → LLM reply, append-only.')
     g = ap.add_mutually_exclusive_group(required=True)
@@ -563,6 +587,7 @@ def main():
         ap.error('--reprocess requires --once')
     if a.once:
         return sys.exit(one_pass(a) or 0)
+    single_instance(a.tag)
     while True:
         try:
             one_pass(a)
