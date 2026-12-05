@@ -185,3 +185,16 @@ Feature: a #process tag in a note gets an LLM reply added as rich text, never by
     Given the boot pane "Notes AppleFM" runs notes-process --tag '#applefm' --llm bin/fm --shortcut 'notes-process-append 2'
     When a note contains the tag #applefm
     Then the reply from Apple FM is appended into that note and the tag becomes #done
+
+  # 2026-12-05 — #groq and #deepseek hashtags (bin/cloud-brain, boot panes "Notes Groq" / "Notes DeepSeek")
+  @built
+  Scenario: #groq answers a note through Groq
+    Given a note tagged #groq
+    Then notes-process runs "cloud-brain --brain groq" (gpt-oss-120b via FreeLLMAPI on the Mini)
+    And the answer is appended into the same note
+
+  @built
+  Scenario: #deepseek answers through Puter, or says it rerouted to Groq
+    Given a note tagged #deepseek
+    Then cloud-brain asks DeepSeek V4 Pro on Puter (convey_bridge.complete "deepseek")
+    And when Puter's credits are used up the answer begins "deepseek on Puter credits are used up, rerouting to Groq (gpt-oss-120b)"

@@ -1062,7 +1062,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 
 `features/notes-process.feature` · [session](notes-process.session.md)
 
-**Behaviour (25 scenarios):**
+**Behaviour (27 scenarios):**
 
 - A real orange Notes tag is found (2026-11-08, note p13544) — `@built @hw-verified`
 - Fallback — reply as a linked rich-text note (note p13583) — `@built @hw-verified`
@@ -1088,11 +1088,13 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - a truncated reply title is not a failure — `@built @sim-verified`
 - a once-deferred note does not loop — `@built @untested`
 - One --watch per tag (bin/notes-process single_instance) — `@built @sim-verified`
-- #applefm — Apple on-device Foundation Models answer in the same note — `@built @untested`
+- #applefm — Apple on-device Foundation Models answer in the same note — `@built @hw-verified`
+- #groq answers a note through Groq — `@built`
+- #deepseek answers through Puter, or says it rerouted to Groq — `@built`
 
 **How it does it:** **Source files:** `test_notes_process.py`, `bin/notes_input.py`
 
-**Grade:** @built ×23 · @designed ×1 · @hw-verified ×5 · @sim-verified ×10 · @untested ×5
+**Grade:** @built ×25 · @designed ×1 · @hw-verified ×6 · @sim-verified ×10 · @untested ×4
 
 
 <a id="notes-variants"></a>

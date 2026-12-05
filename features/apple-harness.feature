@@ -35,6 +35,7 @@
 #
 # RESULT-LOG >> (auto-maintained by the report-card hooks — newest below)
 #   2026-12-05  direct-commit  touched: fmremote
+#   2026-12-05  direct-commit  touched: fmremote
 #   2026-11-26  direct-commit  touched: resolve
 #   2026-11-24  direct-commit  touched: embed
 #   2026-11-24  direct-commit  touched: Ledger commit extract embed resolve

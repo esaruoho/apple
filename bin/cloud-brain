@@ -1,0 +1,46 @@
+#!/usr/bin/env python3
+"""cloud-brain — a notes-process brain for the #groq and #deepseek hashtags.
+
+Contract (notes-process --llm): question on stdin -> answer on stdout, exit 0;
+exit 75 = busy/unreachable, notes-process parks the note and retries later.
+  --brain groq      Groq gpt-oss-120b through FreeLLMAPI (Mini :3001)
+  --brain deepseek  DeepSeek V4 Pro on Puter; when Puter's credits are out the answer
+                    starts "deepseek on Puter credits are used up, rerouting to Groq …"
+Same code path as the Telegram /deepseek pick: convey/projects/cloudcity/convey_bridge.py.
+Optional: --system TEXT (earlier note text, passed by notes-process as context).
+
+REPORT-CARD >> features/notes-process.feature
+"""
+import argparse
+import sys
+from pathlib import Path
+
+CONVEY = Path.home() / 'work/convey'
+sys.path[:0] = [str(CONVEY), str(CONVEY / 'projects/cloudcity')]
+
+ap = argparse.ArgumentParser()
+ap.add_argument('--brain', choices=('groq', 'deepseek'), required=True)
+ap.add_argument('--system', default='')
+ap.add_argument('--timeout', type=int, default=240)
+a = ap.parse_args()
+question = sys.stdin.read().strip()
+if not question:
+    sys.exit('cloud-brain: empty question')
+
+import convey_bridge as b  # noqa: E402
+
+system = (a.system[-3000:] + '\n\n' if a.system else '') + 'Answer plainly, in at most 300 words.'
+msgs = [{'role': 'system', 'content': system}, {'role': 'user', 'content': question[-6000:]}]
+try:
+    if a.brain == 'groq':
+        text, model = b.gateway(b._fit(msgs), model='gpt-oss-120b', timeout=a.timeout, max_tokens=1200)
+    else:
+        text, model = b.complete('deepseek', msgs, timeout=a.timeout)
+except Exception as e:
+    print(f'cloud-brain {a.brain}: {e}', file=sys.stderr)
+    sys.exit(75 if any(s in str(e) for s in ('429', 'URLError', 'timed out', 'unavailable')) else 1)
+text = (text or '').strip()
+if not text:
+    sys.exit(f'cloud-brain {a.brain}: empty answer')
+print(text)
+print(f'route={model}', file=sys.stderr)

@@ -266,7 +266,7 @@ def ledger_add(rec):
 # ---------- LLM + writers ----------
 def call_llm(cmd, prompt, timeout, context='', audit_dir=None, extra_env=None):
     argv = shlex.split(cmd)
-    if context and Path(argv[0]).name in ('fmremote', 'notes-brain', 'zbook-brain'):  # verbatim prompt; earlier note text as context
+    if context and Path(argv[0]).name in ('fmremote', 'notes-brain', 'zbook-brain', 'cloud-brain'):  # verbatim prompt; earlier note text as context
         argv[1:1] = ['--system', 'Earlier in this note (context for the question):\n' + context]
     env = os.environ.copy()
     env.update(extra_env or {})
