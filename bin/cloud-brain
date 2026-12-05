@@ -16,13 +16,14 @@ REPORT-CARD >> features/notes-process.feature
 """
 import argparse
 import sys
+import os
 from pathlib import Path
 
 CONVEY = Path.home() / 'work/convey'
 sys.path[:0] = [str(CONVEY), str(CONVEY / 'projects/cloudcity')]
 
 ap = argparse.ArgumentParser()
-ap.add_argument('--brain', choices=('groq', 'deepseek', 'puter', 'gateway'), required=True)
+ap.add_argument('--brain', choices=('groq', 'deepseek', 'puter', 'gateway', 'gemini'), required=True)
 ap.add_argument('--model', default='', help='--brain gateway: the FreeLLMAPI model id to pin (2026-12-06, #all)')
 ap.add_argument('--system', default='')
 ap.add_argument('--timeout', type=int, default=240)
@@ -38,6 +39,19 @@ msgs = [{'role': 'system', 'content': system}, {'role': 'user', 'content': quest
 try:
     if a.brain == 'groq':
         text, model = b.gateway(b._fit(msgs), model='gpt-oss-120b', timeout=a.timeout, max_tokens=1200)
+    elif a.brain == 'gemini':
+        # Google directly with the whiteboard key (~/.gemini-api.key or GEMINI_API_KEY), not via FreeLLMAPI
+        # (gateway Gemini routes all 429 on 2026-12-06). gemini-2.5-pro is closed to new users -> 3.1 Pro.
+        import json as _j, urllib.request as _u
+        key = os.environ.get('GEMINI_API_KEY') or (Path.home() / '.gemini-api.key').read_text().strip()
+        model = a.model or 'gemini-3.1-pro-preview'
+        body = {'systemInstruction': {'parts': [{'text': system}]},
+                'contents': [{'role': 'user', 'parts': [{'text': question[-6000:]}]}]}
+        req = _u.Request(f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent',
+                         data=_j.dumps(body).encode(), headers={'x-goog-api-key': key, 'Content-Type': 'application/json'})
+        d = _j.load(_u.urlopen(req, timeout=a.timeout))
+        text = ''.join(p.get('text', '') for p in d['candidates'][0]['content']['parts'] if not p.get('thought'))
+        model = 'google/' + model
     elif a.brain == 'gateway':
         if not a.model:
             sys.exit('cloud-brain gateway: --model is required')

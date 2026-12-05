@@ -53,6 +53,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - [notes-new creates exactly one new Apple Note without touching anything else](#notes-new) — `notes-new.feature`
 - [a #process tag in a note gets an LLM reply added as rich text, never by rewriting the note](#notes-process) — `notes-process.feature`
 - [notes-variants — N near-duplicate notes → MASTER consensus + branches](#notes-variants) — `notes-variants.feature`
+- [notes-process mechanism for an Obsidian folder](#obsidian-process) — `obsidian-process.feature`
 - [Post-process a screen recording's audio (split / flatten)](#rec-audio) — `rec-audio.feature`
 - [Subtitle a screen recording (.srt sidecar + burn-in)](#rec-subtitle) — `rec-subtitle.feature`
 - [Two presses of the same key always get the shell back](#recburn-abort) — `recburn-abort.feature`
@@ -1049,13 +1050,13 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 **Behaviour (6 scenarios):**
 
 - One registry, one process, one thread per tag — `@built @sim-verified`
-- Never two answers for one tag — `@built @untested`
+- Never two answers for one tag — `@built @hw-verified`
 - A new tag or device is one line — `@built @untested`
 - Cloudcity-Boot starts the dispatcher — `@built @untested`
-- #puter — Puter frontier models, no reroute — `@built @untested`
+- #puter — Puter frontier models, no reroute — `@built @hw-verified`
 - #rfz — Flubuild (#rest) + MLX Qwen + ZBook + Apple FM in one note — `@built @hw-verified`
 
-**Grade:** @built ×6 · @hw-verified ×1 · @sim-verified ×1 · @untested ×4
+**Grade:** @built ×6 · @hw-verified ×3 · @sim-verified ×1 · @untested ×2
 
 
 <a id="notes-new"></a>
@@ -1133,6 +1134,20 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - hysteresis duplicates — 292 variants → 41 MASTER claims (analysis/notes-variants/hysteresis) — `@sim-verified`
 
 **Grade:** @built ×1 · @sim-verified ×4 · @todo ×2 · @untested ×1
+
+
+<a id="obsidian-process"></a>
+## notes-process mechanism for an Obsidian folder
+
+`features/obsidian-process.feature`
+
+**Behaviour (3 scenarios):**
+
+- a registered tag at the end of a line gets an appended reply — `@built @hw-verified`
+- #claude feeds one persistent named session — `@built @hw-verified`
+- Cloudcity-Boot / launchd keeps the watcher running — `@untested`
+
+**Grade:** @built ×2 · @hw-verified ×2 · @untested ×1
 
 
 <a id="rec-audio"></a>

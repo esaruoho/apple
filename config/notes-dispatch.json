@@ -55,7 +55,12 @@
     "#all": {
       "llm": "all-brain",
       "llm_timeout": 700,
-      "label": "ALL: MLX + Flubuild + ZBook + DeepSeek + Groq + Nemotron + Qwen3.8 + Gemini Pro"
+      "label": "ALL: MLX + Flubuild + ZBook + DeepSeek + Groq + Nemotron + Qwen3.8 + Gemini 3.1 Pro"
+    },
+    "#gemini": {
+      "llm": "cloud-brain --brain gemini",
+      "llm_timeout": 300,
+      "label": "Gemini 3.1 Pro"
     }
   }
 }

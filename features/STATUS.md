@@ -57,6 +57,7 @@
 | notes-new | 6 | ✗ | — | ✓ | @built @designed @hw-verified @untested |
 | notes-process | 28 | ✗ | — | ✓ | @built @designed @hw-verified @sim-verified @untested |
 | notes-variants | 8 | ✗ | — | — | @built @sim-verified @todo @untested |
+| obsidian-process | 3 | ✗ | — | ✓ | @built @hw-verified @untested |
 | rec-audio | 4 | ✗ | — | ✓ | @hw-verified |
 | rec-subtitle | 18 | ✗ | — | ✓ | @built @hw-verified |
 | recburn-abort | 9 | ✗ | — | ✓ | @built @hw-verified @note |
@@ -80,8 +81,8 @@
 | voicememo-audio-tag-to-wav | 4 | ✗ | — | ✓ | @built @hw-verified @untested-on-real-tag |
 
 ## Tally (computed)
-- Cards: 68
+- Cards: 69
 - Build-verified: 9
 - Runtime-verified: 10 full + 5 partial
-- **Hardware-verified: 27**  ·  hardware-untested: 0
+- **Hardware-verified: 28**  ·  hardware-untested: 0
 
