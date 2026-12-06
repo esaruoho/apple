@@ -175,7 +175,9 @@ def took_str(sec):
 
 def reply_markdown(reply, llm_name, done_tag):
     stamp = datetime.datetime.now().strftime('%Y-%m-%d %H:%M')
-    return f'\n---\n\n**🤖 {llm_name} · {stamp}**\n\n{reply.strip()}\n\n{done_tag}\n'
+    # Notes has no <hr>: '---' vanished and answers ran together (Esa 2026-12-06). A drawn rule + heading survives.
+    rule = '━' * 24
+    return f'\n\n{rule}\n\n## 🤖 {llm_name}\n\n_{stamp}_\n\n{reply.strip()}\n\n{done_tag}\n'
 
 
 # ---------- ledger ----------
