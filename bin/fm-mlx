@@ -35,7 +35,7 @@ MLX_TIMEOUT="${FM_MLX_TIMEOUT:-180}"
 # 2026-11-18: name NO model — 'default_model' is whatever mlx_lm.server was started with. Naming any
 # other id makes the server LOAD it beside the resident one (a 14B on a 32 GB Mini → swap death spiral).
 MODEL_ID="${FM_MLX_MODEL:-default_model}"
-MODEL_LABEL="${FM_MLX_MODEL_LABEL:-MLX/Qwen3-4B-8bit}"
+MODEL_LABEL="${FM_MLX_MODEL_LABEL:-MLX/Qwen3-14B-4bit}"
 
 say="auto"                      # auto = talk on an interactive terminal; --say forces, --quiet disables
 raw=0                           # --raw = reply text ONLY (no fm-chat framing, no speech) — the brain interface

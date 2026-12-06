@@ -313,7 +313,7 @@ def _publish_capture_session(session_dir: Path, state: dict):
 # Unlike fm-submit (one flat prompt to FoundationModels), the MLX server takes a real
 # messages[] array — so multi-turn is native: we just hand it the whole dialogue.
 MLX_HOST = os.environ.get("FM_MLX_HOST", "http://cloudcitymacmini.taild55c11.ts.net:8080")
-MLX_MODEL = os.environ.get("FM_MLX_MODEL", "mlx-community/Qwen3-4B-Instruct-2507-8bit")
+MLX_MODEL = os.environ.get("FM_MLX_MODEL", "default_model")
 MLX_RESOLVE_IP = os.environ.get("FM_MLX_RESOLVE_IP", "100.117.30.102")
 MLX_SSH_HOST = os.environ.get("FM_MLX_SSH_HOST", "100.117.30.102")
 MLX_PREFER_SSH = os.environ.get("FM_MLX_PREFER_SSH", "1") != "0"
