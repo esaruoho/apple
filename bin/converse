@@ -393,7 +393,7 @@ def main():
     os.utime(dirpath, None)
     launch(dirpath)
 
-    brain = "flubuild" if use_flubuild else ("MLX (Qwen3-4B)" if use_mlx else "FoundationModels")
+    brain = "flubuild" if use_flubuild else ("MLX (Qwen3-14B)" if use_mlx else "FoundationModels")
     verb = "resuming" if resuming else "new"
     print(f"converse: {verb} discussion '{stamp[4:]}'  ·  {label} armed  ·  brain: {brain}")
     print(f"     session: {dirpath}")
