@@ -36,7 +36,15 @@ OLLAMA = "http://127.0.0.1:11434"
 
 def ollama_chat(body, timeout):
     """gemma4 etc. live in Ollama: native /api/chat so num_ctx is honoured (no silent cropping)."""
-    payload = {"model": body["model"], "messages": body["messages"], "stream": False, "think": False,
+    model = body["model"]
+    try:  # gemma4:26b only exists after bluefield-gemma-gpu.sh; until then use the installed 8B
+        with urllib.request.urlopen(OLLAMA + "/api/tags", timeout=10) as t:
+            have = {m["name"] for m in json.load(t)["models"]}
+        if model not in have and "gemma4:latest" in have:
+            model = "gemma4:latest"
+    except Exception:
+        pass
+    payload = {"model": model, "messages": body["messages"], "stream": False, "think": False,
                "options": {"num_ctx": 16384, "num_predict": int(body["max_tokens"]),
                            "temperature": body.get("temperature", .3)}}
     request = urllib.request.Request(OLLAMA + "/api/chat", data=json.dumps(payload).encode(),
