@@ -61,6 +61,26 @@
       "llm": "cloud-brain --brain gemini",
       "llm_timeout": 300,
       "label": "Gemini 3.1 Pro"
+    },
+    "#variablereactance": {
+      "llm": "filechat brain --session variablereactance",
+      "llm_timeout": 900,
+      "label": "variablereactance (filechat)"
+    },
+    "#merlib": {
+      "llm": "filechat brain --session merlib",
+      "llm_timeout": 900,
+      "label": "merlib (filechat)"
+    },
+    "#ink": {
+      "llm": "ink-brain",
+      "llm_timeout": 600,
+      "label": "Inkling-2-Mini (Flubuild)"
+    },
+    "#gemma": {
+      "llm": "notes-brain --only flubuild",
+      "llm_timeout": 700,
+      "label": "Flubuild gemma4 (bluefield)"
     }
   }
 }
