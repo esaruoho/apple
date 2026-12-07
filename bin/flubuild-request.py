@@ -31,6 +31,26 @@ def prepare(body, rpc):
     return body, ""
 
 
+OLLAMA = "http://127.0.0.1:11434"
+
+
+def ollama_chat(body, timeout):
+    """gemma4 etc. live in Ollama: native /api/chat so num_ctx is honoured (no silent cropping)."""
+    payload = {"model": body["model"], "messages": body["messages"], "stream": False, "think": False,
+               "options": {"num_ctx": 16384, "num_predict": int(body["max_tokens"]),
+                           "temperature": body.get("temperature", .3)}}
+    request = urllib.request.Request(OLLAMA + "/api/chat", data=json.dumps(payload).encode(),
+                                     headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        r = json.load(response)
+    done = r.get("done_reason")
+    return {"model": r.get("model", body["model"]),
+            "choices": [{"message": {"role": "assistant", "content": r["message"]["content"]},
+                         "finish_reason": "length" if done == "length" else "stop"}],
+            "usage": {"prompt_tokens": r.get("prompt_eval_count"),
+                      "completion_tokens": r.get("eval_count")}}
+
+
 def main():
     timeout = float(sys.argv[1])
 
@@ -42,7 +62,11 @@ def main():
             return json.load(response)
 
     try:
-        body, note = prepare(json.load(sys.stdin), rpc)
+        body = json.load(sys.stdin)
+        if not body["model"].startswith("inkling"):
+            print(json.dumps(ollama_chat(body, timeout)))
+            return 0
+        body, note = prepare(body, rpc)
         reply = rpc("/v1/chat/completions", body)
         if note:
             reply["fm_context_note"] = note

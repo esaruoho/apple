@@ -22,6 +22,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - [Directions home via Apple Maps](#directions-home) — `directions-home.feature`
 - [Front and rear iPhone cameras in one picture](#dualcam) — `dualcam.feature`
 - [Research emails share one renderer and retain equation source](#email-math-renderer) — `email-math-renderer.feature`
+- [FileChat: one named live Claude session, talked to through a file](#filechat) — `filechat.feature`
 - [Find My — open the right tab and surface the right person/device](#find-my) — `find-my.feature`
 - [Read & control Finder Settings from the command line](#finder-settings) — `finder-settings.feature`
 - [Fleet shows each Mac once, correctly named, and one click screen-shares to it](#fleet-identity-and-view) — `fleet-identity-and-view.feature`
@@ -47,7 +48,6 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - [AppleBar parses markdown in its result pane](#markdown-attributed) — `markdown-attributed.feature`
 - [Home address from the Contacts me-card](#me-address) — `me-address.feature`
 - [Where am I right now — device-presence geolocation for a desktop Mac](#me-location) — `me-location.feature`
-- [static, named, persistent Claude session for merlib-dump](#merlib-brain) — `merlib-brain.feature`
 - [Local message counts per contact](#messages-counts) — `messages-counts.feature`
 - [The on-device agentic tool-calling loop on the Mini's MLX brain](#mlx-agent-tool-loop) — `mlx-agent-tool-loop.feature`
 - [notes-append-images — append images to an Apple Note, rendered once each](#notes-append-images) — `notes-append-images.feature`
@@ -440,6 +440,24 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 **How it does it:** **Key procs:** `shared/format_email.py`, `shared/email_renderer_install.py`, `test_email_renderer.py`
 
 **Grade:** @built ×3 · @sim-verified ×3
+
+
+<a id="filechat"></a>
+## FileChat: one named live Claude session, talked to through a file
+
+`features/filechat.feature`
+
+**Behaviour (7 scenarios):**
+
+- terminal turn mirrored into conversations/NAME.md (variablereactance, 00:41) — `@built @hw-verified`
+- "question #variablereactance" in the note is typed into the same terminal, answer back under the line (00:45) — `@built @hw-verified`
+- web: an edit to EXP-001 saved by exact match; a paragraph ending #merlib made the merlib session insert a paragraph into the page and strip the tag (01:03, then reverted) — `@built @hw-verified`
+- the real Safari editing UI (contenteditable + Cmd-S): exercised only through the same HTTP endpoint, not by hand — `@built @untested`
+- Apple Notes #NAME via notes-dispatch — `@untested`
+- survives reboot (tmux + watcher + web server need launchd / Cloudcity-Boot) — `@untested`
+- #applefm on a Mac below macOS 26 → bin/fm hands the question to fmremote (Apple FM on cloudcitymacmini) — `@built @hw-verified`
+
+**Grade:** @built ×5 · @hw-verified ×4 · @untested ×3
 
 
 <a id="find-my"></a>
@@ -1009,22 +1027,6 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - home is a constant, here is a variable — they are different questions
 
 **Grade:** @built ×3
-
-
-<a id="merlib-brain"></a>
-## static, named, persistent Claude session for merlib-dump
-
-`features/merlib-brain.feature`
-
-**Behaviour (5 scenarios):**
-
-- second question appends to the same running session — `@built @hw-verified`
-- server died → restarted with --resume <same id>, memory intact — `@built @hw-verified`
-- --list probe does not crash the server — `@built @hw-verified`
-- #merlib in Apple Notes via notes-dispatch (registry entry added; dispatcher not restarted) — `@untested`
-- server survives laptop reboot (no launchd agent yet) — `@untested`
-
-**Grade:** @built ×3 · @hw-verified ×3 · @untested ×2
 
 
 <a id="messages-counts"></a>

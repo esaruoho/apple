@@ -26,6 +26,7 @@
 | directions-home | 6 | ✗ | — | — | @built @note @verified |
 | dualcam | 6 | ✗ | — | ✓ | @built @hw-verified @note |
 | email-math-renderer | 3 | ✗ | — | — | @built @sim-verified |
+| filechat | 7 | ✗ | — | ✓ | @built @hw-verified @untested |
 | find-my | 5 | ✗ | — | — | @note @verified |
 | finder-settings | 7 | ✗ | — | — | @built @note |
 | fleet-identity-and-view | 10 | ✓ | ✓ | — | @build-verified @ops-verified @runtime-verified |
@@ -51,7 +52,6 @@
 | markdown-attributed | 4 | ✗ | — | — | @built @note @verified |
 | me-address | 6 | ✗ | — | — | @built @note @verified |
 | me-location | 9 | ✗ | — | — | @built @note @verified |
-| merlib-brain | 5 | ✗ | — | ✓ | @built @hw-verified @untested |
 | messages-counts | 2 | ✗ | ✓ | — | @built @runtime-verified |
 | mlx-agent-tool-loop | 10 | ✗ | — | ✓ | @built @hw-verified @sim-verified |
 | notes-append-images | 3 | ✗ | — | ✓ | @built @designed @hw-verified @untested |

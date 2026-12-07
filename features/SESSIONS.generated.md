@@ -8,7 +8,7 @@
 > Metadata only -- no conversation content is copied into the repo. The list
 > reflects the machine it was generated on (transcripts are local).
 
-**29 card conversations** plugged in:
+**32 card conversations** plugged in:
 
 ### `86265a9a-f9a3-4edf-9750-98c4a6179061`  (2026-11-08 → 2026-11-09)
 - Resume: `claude --resume 86265a9a-f9a3-4edf-9750-98c4a6179061`
@@ -170,3 +170,21 @@
 - Resume: `claude --resume 82e336a2-cef9-4056-b0c9-a0d0010e943a`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/82e336a2-cef9-4056-b0c9-a0d0010e943a.jsonl
 - Tooling touched: INDEX.md
+
+### `1ff3c47f-d8f0-4bd5-aa68-5eb881dfd47b`  (2026-12-06)
+- Resume: `claude --resume 1ff3c47f-d8f0-4bd5-aa68-5eb881dfd47b`
+- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/1ff3c47f-d8f0-4bd5-aa68-5eb881dfd47b.jsonl
+- Tooling touched: INDEX.md
+- Cards touched (2): filechat.feature, obsidian-process.feature
+
+### `3dc1f0af-9074-4a40-bc20-822e590af31a`  (2026-12-06)
+- Resume: `claude --resume 3dc1f0af-9074-4a40-bc20-822e590af31a`
+- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/3dc1f0af-9074-4a40-bc20-822e590af31a.jsonl
+- Tooling touched: INDEX.md
+- Cards touched (2): filechat.feature, obsidian-process.feature
+
+### `df335c90-22ed-4f7f-83b9-48aade18de1b`  (2026-12-06 → 2026-12-07)
+- Resume: `claude --resume df335c90-22ed-4f7f-83b9-48aade18de1b`
+- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/df335c90-22ed-4f7f-83b9-48aade18de1b.jsonl
+- Tooling touched: INDEX.md
+- Cards touched (2): filechat.feature, obsidian-process.feature
