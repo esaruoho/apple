@@ -7,6 +7,9 @@
   findterm partco radioduo    only tabs that mention ALL the words
 
 Skips the tab you run it from. Ignores URLs and the bash "use zsh" banner.
+A Claude session whose /rename name matches lists first. Words match at a
+word start ("vedic" won't hit "Ayurvedic"); Claude's hidden system text
+(skill list, system-reminders) is never searched.
 Shows each tab's working directory; a word matching the directory counts as a
 hit and those tabs list first (so `findterm apple` finds sessions in ~/work/apple). Searches each tab's full scrollback (Terminal's `history`), case-insensitive,
 including minimized windows; for tabs running Claude Code it also searches the
@@ -40,6 +43,22 @@ def tab_cwd(tty):
     return best or "?"
 
 
+def claude_name(tty):
+    """User-given /rename name of the Claude session(s) on this tty, lowercased."""
+    pids = subprocess.run(["ps", "-t", tty.replace("/dev/", ""), "-o", "pid="],
+                          capture_output=True, text=True).stdout.split()
+    names = []
+    for pid in pids:
+        try:
+            names.append((json.load(open(os.path.expanduser(f"~/.claude/sessions/{pid}.json"))).get("name") or "").lower())
+        except Exception:
+            pass
+    return " ".join(n for n in names if n)
+
+
+SYSREM = re.compile(r"<system-reminder>.*?</system-reminder>", re.S)
+
+
 def claude_transcript(tty):
     """Full conversation text of a Claude Code session running on this tty.
 
@@ -58,16 +77,21 @@ def claude_transcript(tty):
         for f in glob.glob(os.path.expanduser(f"~/.claude/projects/*/{sid}.jsonl")):
             for raw in open(f, errors="replace"):
                 try:
-                    msg = json.loads(raw).get("message") or {}
+                    rec = json.loads(raw)
                 except ValueError:
                     continue
+                # only real conversation: skip api-request-blob (system prompt,
+                # skill list), meta records, and injected <system-reminder>s
+                if rec.get("type") not in ("user", "assistant") or rec.get("isMeta"):
+                    continue
+                msg = rec.get("message") or {}
                 c = msg.get("content")
                 if isinstance(c, str):
                     out.append(c)
                 elif isinstance(c, list):
                     out += [b.get("text", "") for b in c
                             if isinstance(b, dict) and b.get("type") == "text"]
-    return "\n".join(out)
+    return SYSREM.sub(" ", "\n".join(out))
 
 
 def clean(line):
@@ -149,6 +173,8 @@ def main():
     pick = int(args.pop()) if len(args) > 1 and args[-1].isdigit() else 1
     words = [a.lower() for a in args]   # several words = tab must contain ALL
     word = words[0]
+    # word-start match: "vedic" hits "vedic-physics" but not "Ayurvedic"
+    pats = [re.compile(r"(?<![a-z0-9])" + re.escape(w)) for w in words]
 
     me = own_tty()
     hits = []
@@ -159,29 +185,34 @@ def main():
         wid, idx, tty, procs, busy, hist = parts
         if tty == me:
             continue
+        name = ""
         if "claude" in procs.lower():
-            hist += "\n" + claude_transcript(tty)
+            hist = SYSREM.sub(" ", hist) + "\n" + claude_transcript(tty)
+            name = claude_name(tty)
+        in_name = bool(name) and all(p.search(name) for p in pats)
         low = [clean(l).lower() for l in hist.splitlines()]
         blob = "\n".join(low)
         cwd = tab_cwd(tty)
         in_cwd = len(words) == 1 and word in cwd.lower()
-        if not in_cwd and not all(w in blob for w in words):
+        if not (in_cwd or in_name) and not all(p.search(blob) for p in pats):
             continue
-        lines = [l for l, c in zip(hist.splitlines(), low) if any(w in c for w in words)]
-        if lines or in_cwd:
-            last = lines[-1].strip() if lines else "(directory match)"
-            hits.append((wid, idx.strip(), tty, procs, busy, len(lines), last, cwd, in_cwd))
-    hits.sort(key=lambda h: not h[8])  # directory matches first, stable otherwise
+        lines = [l for l, c in zip(hist.splitlines(), low) if any(p.search(c) for p in pats)]
+        if lines or in_cwd or in_name:
+            last = lines[-1].strip() if lines else "(name/directory match)"
+            hits.append((wid, idx.strip(), tty, procs, busy, len(lines), last, cwd, in_cwd, name, in_name))
+    # session-name matches first, then directory matches, then most hits
+    hits.sort(key=lambda h: (not h[10], not h[8], -h[5]))
 
     if not hits:
         print(f'No open Terminal tab mentions "{" + ".join(args)}".'); sys.exit(1)
 
     home = os.path.expanduser("~")
-    for n, (wid, idx, tty, procs, busy, cnt, last, cwd, in_cwd) in enumerate(hits, 1):
+    for n, (wid, idx, tty, procs, busy, cnt, last, cwd, in_cwd, name, in_name) in enumerate(hits, 1):
         state = "BUSY" if busy == "true" else "idle"
         app = next((p for p in ("claude", "vim", "nvim", "python", "ssh")
                     if p in procs.lower().split(",")), procs.split(",")[-1])
-        where = cwd.replace(home, "~", 1) + ("  ◀ dir match" if in_cwd else "")
+        where = cwd.replace(home, "~", 1) + (f'  "{name}"' if name else "") \
+            + ("  ◀ NAME match" if in_name else "") + ("  ◀ dir match" if in_cwd else "")
         print(f"#{n}  {where}   [{state}: {app}]  {tty}  {cnt} hit(s)")
         i = last.lower().find(word)
         snip = last[max(0, i - 60):i + 100] if i > 60 else last[:160]

@@ -8,7 +8,7 @@
 > Metadata only -- no conversation content is copied into the repo. The list
 > reflects the machine it was generated on (transcripts are local).
 
-**32 card conversations** plugged in:
+**33 card conversations** plugged in:
 
 ### `86265a9a-f9a3-4edf-9750-98c4a6179061`  (2026-11-08 → 2026-11-09)
 - Resume: `claude --resume 86265a9a-f9a3-4edf-9750-98c4a6179061`
@@ -188,3 +188,9 @@
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/df335c90-22ed-4f7f-83b9-48aade18de1b.jsonl
 - Tooling touched: INDEX.md
 - Cards touched (2): filechat.feature, obsidian-process.feature
+
+### `5fe5dc7f-3f88-463f-b850-1d8bc282c2ca`  (2026-12-07)
+- Resume: `claude --resume 5fe5dc7f-3f88-463f-b850-1d8bc282c2ca`
+- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/5fe5dc7f-3f88-463f-b850-1d8bc282c2ca.jsonl
+- Tooling touched: INDEX.md, STATUS.md
+- Cards touched (3): filechat.feature, obsidian-process.feature, transcript-vault-email-analysis.feature
