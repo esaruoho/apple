@@ -14,7 +14,7 @@ On the next pass:
           Find Notes (Name is title) → Append to Note) — only when the note's
           title is unique, so it cannot append to the wrong note;
        b) otherwise a NEW linked note "Re: <title>" via bin/notes-new.
-  3. the reply includes the Processing ID and the complete original text, then
+  3. the reply is: a rule, one row "🤖 model · time · date · Processing ID", the answer, then
      ends with a "#done" line, and the tag occurrence is logged in a
      ledger keyed by the tag object's own identifier → it never fires twice.
      The reply is sanitised so it can never contain the trigger tag.
@@ -173,11 +173,22 @@ def took_str(sec):
     return f'{s // 3600} h {s % 3600 // 60} min'
 
 
-def reply_markdown(reply, llm_name, done_tag):
+def model_label(label, route):
+    """'gemma4 26B-A4B (remote machine)' + route 'gemma4:26b' said the model twice (Esa 2026-12-08).
+    Add the routed model only when the label doesn't already name it (e.g. 'zbook · qwen3:8b')."""
+    model = (route or '').split('/')[-1]
+    norm = lambda x: re.sub(r'[^a-z0-9]', '', x.lower())
+    return f'{label} · {model}' if model and norm(model) not in norm(label) else label
+
+
+def reply_markdown(reply, llm_name, done_tag, pid=''):
     stamp = datetime.datetime.now().strftime('%Y-%m-%d %H:%M')
     # Notes has no <hr>: '---' vanished and answers ran together (Esa 2026-12-06). A drawn rule + heading survives.
+    # Layout (Esa 2026-12-08): the rule separates question from answer; model · time · date · Processing ID
+    # on ONE row; answer; #done. No repeated "Source note" — the question is already at the top of the note.
     rule = '━' * 24
-    return f'\n\n{rule}\n\n## 🤖 {llm_name}\n\n_{stamp}_\n\n{reply.strip()}\n\n{done_tag}\n'
+    head = ' · '.join(x for x in (f'🤖 {llm_name}', stamp, pid) if x)
+    return f'\n\n{rule}\n\n## {head}\n\n{reply.strip()}\n\n{done_tag}\n'
 
 
 # ---------- ledger ----------
@@ -428,11 +439,8 @@ def handle(occ, a, seen, use_shortcut):
         (run / 'reply.raw.txt').write_text(reply, encoding='utf-8')
         reply = sanitize(reply, a.tag)
         took = took_str(time.time() - t0)  # thinking time on every answer (Esa 2026-12-06)
-        md = reply_markdown(reply, (f'{a.label} · {route.split("/")[-1]}' if route else a.label) + f' · {took}', a.done_tag)
-        source_text = tag_re(a.tag).sub('', source['text']).strip()
-        md = (f'**Processing ID: {run.name}**\n\n'
-              f'## Source note\n\n' + '\n'.join('> ' + l for l in source_text.split('\n'))
-              + '\n' + md)
+        md = reply_markdown(reply, f'{model_label(a.label, route)} · {took}',
+                            a.done_tag, pid=run.name)
         (run / 'reply.md').write_text(md, encoding='utf-8')
         notes_input.save_json(run / 'status.json', dict(status, state='delivering', route=route))
         delivery_started = True
@@ -441,7 +449,10 @@ def handle(occ, a, seen, use_shortcut):
             after = osa(INFO, occ['nid']).split('\x1f', 1)[1]
             where = 'appended in note' if run.name in after else 'APPEND NOT VERIFIED (logged, not retried)'
         else:
-            where = 'linked note ' + linked_note(occ['title'], md, a.reply_account, a.reply_folder)
+            # a separate "Re:" note has no question above it: quote the source there (only there)
+            src = tag_re(a.tag).sub('', source['text']).strip()
+            where = 'linked note ' + linked_note(occ['title'], '\n'.join('> ' + l for l in src.split('\n')) + md,
+                                                 a.reply_account, a.reply_folder)
         ledger_add(dict(record, at=datetime.datetime.now().isoformat(timespec='seconds'), where=where))
         notes_input.save_json(run / 'status.json', dict(status, state='delivered' if not where.startswith('APPEND NOT') else 'delivery_uncertain', route=route, where=where))
         log(f'{run.name}: {where}')
