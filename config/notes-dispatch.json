@@ -72,11 +72,6 @@
       "llm_timeout": 900,
       "label": "merlib (filechat)"
     },
-    "#ink": {
-      "llm": "ink-brain",
-      "llm_timeout": 600,
-      "label": "Inkling-2-Mini (gemma4 26B-A4B (remote))"
-    },
     "#gemma": {
       "llm": "notes-brain --only flubuild",
       "llm_timeout": 700,
