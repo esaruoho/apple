@@ -21,6 +21,31 @@ BIN = Path(__file__).resolve().parent
 REG = Path(os.environ.get('NOTES_DISPATCH_REGISTRY', BIN.parent / 'config/notes-dispatch.json'))
 NP = SourceFileLoader('notes_process', str(BIN / 'notes-process')).load_module()
 
+# SELF-RELOAD (Esa 2026-12-08: "when we modify it, it starts working immediately"). The code is loaded once at
+# start, so a pulled fix did nothing until someone restarted this process (the puller only knew the old
+# 'notes-process --watch' name). Now: when any of these files changes on disk, wait until no tag is mid-pass
+# (never cut a delivery in half), release our locks and exec a fresh copy of ourselves. No puller, no cycle.
+CODE = [BIN / f for f in ('notes-dispatch', 'notes-process', 'notes_input.py')]
+BUSY = 0
+BUSY_LOCK = threading.Lock()
+
+
+def code_stamp():
+    return tuple(p.stat().st_mtime if p.exists() else 0 for p in CODE)
+
+
+def reload_if_changed(stamp, running):
+    if code_stamp() == stamp:
+        return
+    with BUSY_LOCK:
+        if BUSY:
+            return                                   # a tag is answering/delivering: try again shortly
+        NP.log('dispatch: code changed on disk — reloading into the new code')
+        for t in running:
+            if lock_owner(t) == os.getpid():
+                shutil.rmtree(lock_dir(t), ignore_errors=True)
+        os.execv(sys.executable, [sys.executable] + sys.argv)
+
 
 def lock_dir(tag):
     name = 'notes-process' if tag == '#process' else 'notes-' + re.sub(r'[^a-z0-9]+', '-', tag.lower()).strip('-')
@@ -76,10 +101,16 @@ def run_tag(tag, a):
                 a = args_for(tag, tags[tag], defaults)
         except (Exception, SystemExit) as e:
             NP.log(f'{tag}: registry re-read failed ({e}); keeping previous settings')
+        global BUSY
+        with BUSY_LOCK:
+            BUSY += 1
         try:
             NP.one_pass(a)
         except Exception as e:
             NP.log(f'{tag}: pass failed ({type(e).__name__}): {e}; retrying in {a.watch}s')
+        finally:
+            with BUSY_LOCK:
+                BUSY -= 1
         time.sleep(a.watch)
 
 
@@ -96,6 +127,7 @@ def main():
             print(f'{t:12} {a.llm or "notes-brain (default)":60} lock={lock_owner(t) or "-"}')
         return
     running = {}
+    stamp = code_stamp()
     while True:
         try:
             defaults, tags = load()
@@ -115,7 +147,9 @@ def main():
             th = threading.Thread(target=run_tag, args=(t, a), name=t, daemon=True)
             th.start()
             running[t] = th
-        time.sleep(60)
+        for _ in range(12):                          # registry every 60 s; code checked every 5 s
+            time.sleep(5)
+            reload_if_changed(stamp, running)
 
 
 if __name__ == '__main__':
