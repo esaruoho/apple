@@ -30,6 +30,27 @@ BUSY = 0
 BUSY_LOCK = threading.Lock()
 
 
+def recover_interrupted(tag):
+    """A run left 'claimed'/'generating' when this tag starts was cut off by a restart (Esa 2026-12-08: #zbook and
+    #gemma went silent after a reload). Its ledger claim would hide it forever; park it as deferred-due-now so the
+    next pass answers it again."""
+    root = NP.notes_input.runs_root(NP.STATE)
+    if not root.exists():
+        return
+    cutoff = 'NP-' + time.strftime('%Y%m%d', time.gmtime(time.time() - 3 * 86400))
+    for d in sorted(root.glob('NP-*')):
+        if d.name < cutoff:
+            continue
+        try:
+            st = json.loads((d / 'status.json').read_text())
+        except (OSError, ValueError):
+            continue
+        if st.get('tag') == tag and st.get('state') in ('claimed', 'generating') and st.get('key'):
+            NP.set_deferred(st['key'], time.time())
+            NP.notes_input.save_json(d / 'status.json', dict(st, state='interrupted', retried_at=time.time()))
+            NP.log(f'dispatch: {tag} {d.name} was interrupted mid-answer — retrying it now')
+
+
 def code_stamp():
     return tuple(p.stat().st_mtime if p.exists() else 0 for p in CODE)
 
@@ -144,6 +165,10 @@ def main():
             if not take_lock(t):
                 NP.log(f'dispatch: {t} is served by another watcher (pid {lock_owner(t)}); will take over when it stops')
                 continue
+            try:
+                recover_interrupted(t)
+            except Exception as e:
+                NP.log(f'dispatch: {t} interrupted-run recovery failed ({e})')
             th = threading.Thread(target=run_tag, args=(t, a), name=t, daemon=True)
             th.start()
             running[t] = th
