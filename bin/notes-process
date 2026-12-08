@@ -173,6 +173,11 @@ def took_str(sec):
     return f'{s // 3600} h {s % 3600 // 60} min'
 
 
+def question_only(text):
+    """The note's own question: drop every appended answer block (each starts with the '━' rule)."""
+    return text.split('━' * 24, 1)[0].rstrip()
+
+
 def model_label(label, route):
     """'gemma4 26B-A4B (remote machine)' + route 'gemma4:26b' said the model twice (Esa 2026-12-08).
     Add the routed model only when the label doesn't already name it (e.g. 'zbook · qwen3:8b')."""
@@ -447,7 +452,9 @@ def handle(occ, a, seen, use_shortcut):
     delivery_started = False
     try:
         vision = notes_input.vision_images(source, run)
-        prompt = notes_input.make_prompt(source['text'], a.tag, vision)
+        # Only the QUESTION goes to the brain: everything from the first answer rule down is earlier answers
+        # (Esa 2026-12-08: #gemma replied "Both of the AI responses you provided..."; #zbook paraphrased #mlx).
+        prompt = notes_input.make_prompt(question_only(source['text']), a.tag, vision)
         (run / 'prompt.txt').write_text(prompt, encoding='utf-8')
         notes_input.save_json(run / 'status.json', dict(status, state='request_ready'))
         # Claim only after the complete input is durably saved, before model/delivery side effects.

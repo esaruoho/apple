@@ -43,6 +43,25 @@ except Exception as e:
         audit('flubuild', 'error', error=str(e))
         errors.append(f'flubuild: {e}')
 
+def served_model(name):
+    """'mlx' told the note nothing (Esa 2026-12-08: "it isn't just qwen, it's something"). Name the model the
+    :8080 server is actually serving, e.g. mlx/Qwen3-4B-Instruct-2507-8bit."""
+    if name != 'mlx':
+        return name
+    import json, urllib.request
+    for host in (os.environ.get('FM_MLX_HOST', ''), 'http://127.0.0.1:8080', 'http://cloudcitymacmini.taild55c11.ts.net:8080'):
+        if not host:
+            continue
+        try:
+            with urllib.request.urlopen(host.rstrip('/') + '/v1/models', timeout=5) as r:
+                ids = [m['id'] for m in json.load(r).get('data', []) if m.get('id') != 'default_model']
+            if ids:
+                return 'mlx/' + ids[0].split('/')[-1]
+        except Exception:
+            pass
+    return name
+
+
 for name, argv in (('mlx', [str(HERE / 'fm-mlx'), '--raw', '--quiet'] + (['--system', a.system] if a.system else []) + [prompt]),
                    ('apple-fm', [str(HERE / 'fmremote'), '--timeout', str(a.timeout)] + (['--system', a.system] if a.system else []) + ['-'])):
     if a.only and a.only != name:
@@ -53,7 +72,7 @@ for name, argv in (('mlx', [str(HERE / 'fm-mlx'), '--raw', '--quiet'] + (['--sys
                            text=True, timeout=a.timeout + 30)
         audit(name, 'response', stdout=r.stdout, stderr=r.stderr, returncode=r.returncode)
         if r.returncode == 0 and r.stdout.strip():
-            print(r.stdout.strip()); print(f'route={name}', file=sys.stderr); sys.exit(0)
+            print(r.stdout.strip()); print(f'route={served_model(name)}', file=sys.stderr); sys.exit(0)
         errors.append(f'{name}: rc={r.returncode} {r.stderr.strip()[-200:]}')
     except Exception as e:
         audit(name, 'error', error=str(e))

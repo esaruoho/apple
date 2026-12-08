@@ -10,7 +10,7 @@
     "#mlx": {
       "llm": "mlx-brain",
       "llm_timeout": 300,
-      "label": "MLX Qwen"
+      "label": "MLX (Mini)"
     },
     "#applefm": {
       "llm": "fm",
