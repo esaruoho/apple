@@ -1,0 +1,7 @@
+{
+ "_doc": "THE one place Flubuild's model lives. Read by convey/convey/brain_routes.py (FLUBUILD_*), which fm-converse, Converse.app (via fm-converse), notes-brain (#rest/#process), all-brain, rfz-brain and `convey bluefield` all use. Swap the model here, nowhere else. Env FM_FLUBUILD_MODEL etc. still overrides for one run.",
+ "host": "bg-archivist",
+ "model": "gemma4:26b",
+ "fallback_model": "gemma4:latest",
+ "num_ctx": 16384
+}

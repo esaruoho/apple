@@ -34,18 +34,19 @@ def prepare(body, rpc):
 OLLAMA = "http://127.0.0.1:11434"
 
 
+def ollama_models():
+    try:
+        with urllib.request.urlopen(OLLAMA + "/api/tags", timeout=10) as r:
+            return {m["name"] for m in json.load(r)["models"]}
+    except Exception:
+        return set()
+
+
 def ollama_chat(body, timeout):
     """gemma4 etc. live in Ollama: native /api/chat so num_ctx is honoured (no silent cropping)."""
-    model = body["model"]
-    try:  # gemma4:26b only exists after bluefield-gemma-gpu.sh; until then use the installed 8B
-        with urllib.request.urlopen(OLLAMA + "/api/tags", timeout=10) as t:
-            have = {m["name"] for m in json.load(t)["models"]}
-        if model not in have and "gemma4:latest" in have:
-            model = "gemma4:latest"
-    except Exception:
-        pass
+    model = body["model"]  # chosen by the caller from config/flubuild.json; nothing hardcoded here
     payload = {"model": model, "messages": body["messages"], "stream": False, "think": False,
-               "options": {"num_ctx": 16384, "num_predict": int(body["max_tokens"]),
+               "options": {"num_ctx": int(body.get("num_ctx") or 16384), "num_predict": int(body["max_tokens"]),
                            "temperature": body.get("temperature", .3)}}
     request = urllib.request.Request(OLLAMA + "/api/chat", data=json.dumps(payload).encode(),
                                      headers={"Content-Type": "application/json"})
@@ -71,9 +72,13 @@ def main():
 
     try:
         body = json.load(sys.stdin)
-        if not body["model"].startswith("inkling"):
-            print(json.dumps(ollama_chat(body, timeout)))
-            return 0
+        # Route by WHERE the model is served, never by its name: Ollama first, then an OpenAI server on :8000.
+        ollama = ollama_models()
+        for name in (body["model"], body.get("fallback_model")):
+            if name and name in ollama:
+                print(json.dumps(ollama_chat(dict(body, model=name), timeout)))
+                return 0
+        body = {k: v for k, v in body.items() if k not in ("fallback_model", "num_ctx")}
         body, note = prepare(body, rpc)
         reply = rpc("/v1/chat/completions", body)
         if note:
