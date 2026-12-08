@@ -465,7 +465,8 @@ def handle(occ, a, seen, use_shortcut):
         return log(f'wait {label}: recently edited')
     if occ['kind'] == 'text' and not tag_re(a.tag).search(source['text']):
         return
-    if a.full_note:  # #branch answers the OTHER answers: wait until they are in
+    full = a.full_note or occ.get('branch')
+    if full:  # a branching answer responds to the OTHER answers: wait until they are in
         if other_runs_active(occ['nid'], a.tag):
             return log(f'wait {label}: other tags still answering')
         if '━' * 24 not in source['text'] and source['age'] < 120:
@@ -483,7 +484,7 @@ def handle(occ, a, seen, use_shortcut):
         vision = notes_input.vision_images(source, run)
         # Only the QUESTION goes to the brain: everything from the first answer rule down is earlier answers
         # (Esa 2026-12-08: #gemma replied "Both of the AI responses you provided..."; #zbook paraphrased #mlx).
-        prompt = notes_input.make_prompt(branch_text(source['text']) if a.full_note else question_only(source['text']),
+        prompt = notes_input.make_prompt(branch_text(source['text']) if full else question_only(source['text']),
                                          a.tag, vision)
         (run / 'prompt.txt').write_text(prompt, encoding='utf-8')
         notes_input.save_json(run / 'status.json', dict(status, state='request_ready'))
@@ -507,7 +508,7 @@ def handle(occ, a, seen, use_shortcut):
         (run / 'reply.raw.txt').write_text(reply, encoding='utf-8')
         reply = sanitize(reply, a.tag)
         took = took_str(time.time() - t0)  # thinking time on every answer (Esa 2026-12-06)
-        md = reply_markdown(reply, f'{model_label(a.label, route)} · {took}',
+        md = reply_markdown(reply, f'{model_label(a.label, route)}{" · branch" if full else ""} · {took}',
                             a.done_tag, pid=run.name)
         (run / 'reply.md').write_text(md, encoding='utf-8')
         notes_input.save_json(run / 'status.json', dict(status, state='delivering', route=route))
@@ -567,7 +568,15 @@ def one_pass(a):
     seen = ledger()
     due = {k for k, t in deferred().items() if t <= time.time()}
     seen -= due  # a deferred note was claimed; once its hour is up it is handled again
-    occs = [o for o in find_occurrences(a.tag) if o['key'] not in seen]
+    found = find_occurrences(a.tag)
+    occs = [o for o in found if o['key'] not in seen]
+    # #branch on a note = every tagged device ALSO gives a second, branching answer that reads the others'
+    # answers and responds to them (Esa 2026-12-08: "both the dry one, and the responding one"). Only after
+    # this device's own dry answer is in.
+    if a.tag != '#branch' and not a.reprocess:
+        branch_nids = {o['nid'] for o in find_occurrences('#branch')}
+        occs += [dict(o, key=o['key'] + ':branch', branch=True) for o in found
+                 if o['key'] and o['nid'] in branch_nids and o['key'] in seen and o['key'] + ':branch' not in seen]
     if a.reprocess:
         import uuid
         occs = [dict(o, key='manual:' + uuid.uuid4().hex, defer_key=o['key']) for o in find_occurrences(a.tag) if o['nid'] == a.reprocess]

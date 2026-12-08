@@ -76,12 +76,6 @@
       "llm": "notes-brain --only flubuild",
       "llm_timeout": 700,
       "label": "gemma4 26B-A4B (remote machine)"
-    },
-    "#branch": {
-      "llm": "notes-brain --only flubuild",
-      "llm_timeout": 700,
-      "label": "Branch · gemma4 26B-A4B (remote machine)",
-      "full_note": true
     }
   }
 }
