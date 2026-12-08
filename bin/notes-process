@@ -178,6 +178,30 @@ def question_only(text):
     return text.split('━' * 24, 1)[0].rstrip()
 
 
+BRANCH_FRAME = ('This note holds a question and, below each ━ rule, answers other models already gave. '
+                'Give a BRANCHING reading: respond to those answers — where they agree, what they get wrong or '
+                'flatten, what none of them said — then add your own answer. Name the answer (by its 🤖 heading) '
+                'when you respond to it.\n\n')
+
+
+def branch_text(text):
+    return BRANCH_FRAME + text
+
+
+def other_runs_active(nid, tag):
+    root = notes_input.runs_root(STATE)
+    cutoff = 'NP-' + datetime.datetime.utcnow().strftime('%Y%m%d')
+    for d in sorted(root.glob(cutoff + '*'), reverse=True)[:200]:
+        try:
+            st = json.loads((d / 'status.json').read_text())
+        except (OSError, ValueError):
+            continue
+        if st.get('note_id') == nid and st.get('tag') != tag and \
+                st.get('state') in ('request_ready', 'claimed', 'generating', 'delivering'):
+            return True
+    return False
+
+
 def model_label(label, route):
     """'gemma4 26B-A4B (remote machine)' + route 'gemma4:26b' said the model twice (Esa 2026-12-08).
     Add the routed model only when the label doesn't already name it (e.g. 'zbook · qwen3:8b')."""
@@ -441,6 +465,11 @@ def handle(occ, a, seen, use_shortcut):
         return log(f'wait {label}: recently edited')
     if occ['kind'] == 'text' and not tag_re(a.tag).search(source['text']):
         return
+    if a.full_note:  # #branch answers the OTHER answers: wait until they are in
+        if other_runs_active(occ['nid'], a.tag):
+            return log(f'wait {label}: other tags still answering')
+        if '━' * 24 not in source['text'] and source['age'] < 120:
+            return log(f'wait {label}: no answers to branch from yet')
     key = occ['key'] or f'text:{occ["nid"]}:{hashlib.sha256(source["text"].encode()).hexdigest()[:16]}'
     if key in seen:
         return
@@ -454,7 +483,8 @@ def handle(occ, a, seen, use_shortcut):
         vision = notes_input.vision_images(source, run)
         # Only the QUESTION goes to the brain: everything from the first answer rule down is earlier answers
         # (Esa 2026-12-08: #gemma replied "Both of the AI responses you provided..."; #zbook paraphrased #mlx).
-        prompt = notes_input.make_prompt(question_only(source['text']), a.tag, vision)
+        prompt = notes_input.make_prompt(branch_text(source['text']) if a.full_note else question_only(source['text']),
+                                         a.tag, vision)
         (run / 'prompt.txt').write_text(prompt, encoding='utf-8')
         notes_input.save_json(run / 'status.json', dict(status, state='request_ready'))
         # Claim only after the complete input is durably saved, before model/delivery side effects.
@@ -619,6 +649,8 @@ def build_parser():
     ap.add_argument('--plain-text', action='store_true',
                     help='also catch the tag typed as plain text (not an orange tag)')
     ap.add_argument('--settle', type=int, default=5)
+    ap.add_argument('--full-note', action='store_true',
+                    help='#branch: send the whole note, earlier answers included, and respond to them')
     ap.add_argument('--refresh', type=int, default=0,
                     help='optional Notes refresh interval; default off to avoid interrupting reply delivery')
     ap.add_argument('--samples', type=int, default=1,

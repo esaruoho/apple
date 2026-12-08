@@ -107,6 +107,8 @@ def args_for(tag, spec, defaults):
         if not os.path.isabs(llm[0]):
             llm[0] = str(BIN / llm[0])
         argv += ['--llm', shlex.join(llm)]
+    if s.get('full_note'):
+        argv.append('--full-note')
     for k in ('llm_timeout', 'label', 'samples', 'refresh', 'shortcut', 'done_tag', 'settle'):
         if k in s and s[k] not in (None, ''):
             argv += ['--' + k.replace('_', '-'), str(s[k])]
