@@ -70,6 +70,12 @@ def args_for(tag, spec, defaults):
 def run_tag(tag, a):
     NP.log(f'dispatch: {tag} → {a.llm or "notes-brain"} ({a.label})')
     while True:
+        try:  # re-read the registry every pass: a label/brain edit takes effect without a restart
+            defaults, tags = load()
+            if tag in tags:
+                a = args_for(tag, tags[tag], defaults)
+        except (Exception, SystemExit) as e:
+            NP.log(f'{tag}: registry re-read failed ({e}); keeping previous settings')
         try:
             NP.one_pass(a)
         except Exception as e:
