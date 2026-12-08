@@ -44,7 +44,7 @@
     "#rfz": {
       "llm": "rfz-brain",
       "llm_timeout": 700,
-      "label": "RFZ: Flubuild (#rest) + MLX + ZBook + Apple FM"
+      "label": "RFZ: gemma4 26B-A4B (remote) + MLX + ZBook + Apple FM"
     },
     "#consensus": {
       "watch": 20,
@@ -55,7 +55,7 @@
     "#all": {
       "llm": "all-brain",
       "llm_timeout": 700,
-      "label": "ALL: MLX + Flubuild + ZBook + DeepSeek + Groq + Nemotron + Qwen3.8 + Gemini 3.1 Pro"
+      "label": "ALL: MLX + gemma4 26B-A4B (remote) + ZBook + DeepSeek + Groq + Nemotron + Qwen3.8 + Gemini 3.1 Pro"
     },
     "#gemini": {
       "llm": "cloud-brain --brain gemini",
@@ -75,12 +75,12 @@
     "#ink": {
       "llm": "ink-brain",
       "llm_timeout": 600,
-      "label": "Inkling-2-Mini (Flubuild)"
+      "label": "Inkling-2-Mini (gemma4 26B-A4B (remote))"
     },
     "#gemma": {
       "llm": "notes-brain --only flubuild",
       "llm_timeout": 700,
-      "label": "Flubuild gemma4 (bluefield)"
+      "label": "gemma4 26B-A4B (remote machine)"
     }
   }
 }
