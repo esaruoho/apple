@@ -359,6 +359,37 @@ def linked_note(title, md, account, folder):
         raise RuntimeError(f'notes-new failed: {r.stderr.strip()}')
     return r.stdout.strip()
 
+# ONE "Re:" note per source note (Esa 2026-12-08): #mlx #zbook #applefm #gemma on a note whose title
+# was not unique made FOUR "Re:" notes. Map source note -> its reply note; later answers append there.
+REPLY_MAP = STATE / 'reply-notes.json'
+
+
+def title_of(nid):
+    pk = nid.rsplit('/p', 1)[-1]
+    with db() as c:
+        row = c.execute('select ZTITLE1 from ZICCLOUDSYNCINGOBJECT where Z_PK = ? '
+                        'and coalesce(ZMARKEDFORDELETION,0)=0', (pk,)).fetchone()
+    return row[0] if row else None
+
+
+def reply_note_deliver(a, occ, source, md):
+    STATE.mkdir(parents=True, exist_ok=True)
+    with open(STATE / 'reply-notes.lock', 'w') as lk:      # tags run in parallel threads/processes
+        fcntl.flock(lk, fcntl.LOCK_EX)
+        m = json.loads(REPLY_MAP.read_text()) if REPLY_MAP.exists() else {}
+        rid = m.get(occ['nid'])
+        t = title_of(rid) if rid else None
+        if t and title_count(t) == 1:
+            append_via_shortcut(a.shortcut, t, md)
+            return 'appended in reply note ' + rid
+        # a separate "Re:" note has no question above it: quote the source there (only there)
+        src = tag_re(a.tag).sub('', source['text']).strip()
+        rid = linked_note(occ['title'], '\n'.join('> ' + l for l in src.split('\n')) + md,
+                          a.reply_account, a.reply_folder)
+        m[occ['nid']] = rid
+        REPLY_MAP.write_text(json.dumps(m, indent=1))
+        return 'linked note ' + rid
+
 
 # ---------- voices: opt-in per note (#process #bearden) ----------
 # Esa 2026-11-19: "#process does not use the voices. instead i write #process #bearden and it only
@@ -449,10 +480,7 @@ def handle(occ, a, seen, use_shortcut):
             after = osa(INFO, occ['nid']).split('\x1f', 1)[1]
             where = 'appended in note' if run.name in after else 'APPEND NOT VERIFIED (logged, not retried)'
         else:
-            # a separate "Re:" note has no question above it: quote the source there (only there)
-            src = tag_re(a.tag).sub('', source['text']).strip()
-            where = 'linked note ' + linked_note(occ['title'], '\n'.join('> ' + l for l in src.split('\n')) + md,
-                                                 a.reply_account, a.reply_folder)
+            where = reply_note_deliver(a, occ, source, md)
         ledger_add(dict(record, at=datetime.datetime.now().isoformat(timespec='seconds'), where=where))
         notes_input.save_json(run / 'status.json', dict(status, state='delivered' if not where.startswith('APPEND NOT') else 'delivery_uncertain', route=route, where=where))
         log(f'{run.name}: {where}')
