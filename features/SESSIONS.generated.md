@@ -183,11 +183,11 @@
 - Tooling touched: INDEX.md
 - Cards touched (2): filechat.feature, obsidian-process.feature
 
-### `df335c90-22ed-4f7f-83b9-48aade18de1b`  (2026-12-06 → 2026-12-07)
+### `df335c90-22ed-4f7f-83b9-48aade18de1b`  (2026-12-06 → 2026-12-08)
 - Resume: `claude --resume df335c90-22ed-4f7f-83b9-48aade18de1b`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/df335c90-22ed-4f7f-83b9-48aade18de1b.jsonl
 - Tooling touched: INDEX.md
-- Cards touched (2): filechat.feature, obsidian-process.feature
+- Cards touched (3): filechat.feature, obsidian-process.feature, ws-snapshot.feature
 
 ### `5fe5dc7f-3f88-463f-b850-1d8bc282c2ca`  (2026-12-07)
 - Resume: `claude --resume 5fe5dc7f-3f88-463f-b850-1d8bc282c2ca`

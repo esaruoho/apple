@@ -1,0 +1,62 @@
+#!/bin/bash
+# ws-snapshot — one TSV row of the WindowServer health metrics that matter before a stall.
+# Usage: ws-snapshot            → append a row to the log (prints it too)
+#        ws-snapshot --loop N   → sample every N seconds (default 300) until killed
+#        ws-snapshot --header   → print the column header
+# Log: ~/Library/Logs/ws-snapshot.tsv  (local, private; survives reboot so the lead-up to a stall is kept)
+# Why these columns: analysis/windowserver-15.8.3-watch.md ("What we follow").
+LOG="$HOME/Library/Logs/ws-snapshot.tsv"
+HDR="time	uptime_s	ws_pid	ws_mem_mb	ws_cmprs_mb	ws_purg_mb	ws_rss_mb	ws_cpu	ws_cputime_s	ws_threads	ws_ports	ws_faults	ws_pageins	gpu_inuse_mb	gpu_alloc_mb	gpu_dev_util	gpu_rend_util	swap_used_mb	swap_total_mb	mem_free_pct	pressure_level	load1	idle_s	displays	new_ws_reports"
+
+mb() { # "5348M" / "1.2G" / "512K" / "21M+" → MB integer
+  local v=${1%+}; v=${v%-}
+  case $v in
+    *G) awk -v x="${v%G}" 'BEGIN{printf "%d", x*1024}';;
+    *M) echo "${v%M}";;
+    *K) awk -v x="${v%K}" 'BEGIN{printf "%d", x/1024}';;
+    *B) echo 0;;
+    *) echo "$v";;
+  esac
+}
+
+snap() {
+  local pid; pid=$(pgrep -x WindowServer | head -1)
+  local now; now=$(date '+%Y-%m-%d %H:%M:%S')
+  local boot; boot=$(sysctl -n kern.boottime | awk -F'[ ,]' '{print $4}')
+  local up=$(( $(date +%s) - boot ))
+  # top: real footprint (MEM incl. compressed), compressed, purgeable, threads, ports, faults, pageins
+  local t; t=$(top -l1 -pid "$pid" -stats pid,mem,cmprs,purg,cpu,th,ports,faults,pageins | tail -1)
+  read -r _ mem cmprs purg cpu th ports faults pageins <<<"$t"
+  th=${th%%/*}; ports=${ports%[+-]}; faults=${faults%[+-]}; pageins=${pageins%[+-]}
+  local rss cputime; read -r rss cputime cpu <<<"$(ps -o rss=,time=,%cpu= -p "$pid")"
+  local cts; cts=$(awk -F: '{ if (NF==3) print $1*3600+$2*60+$3; else print $1*60+$2 }' <<<"$cputime" | cut -d. -f1)
+  # GPU (IOAccelerator) — WindowServer is the main client
+  local g; g=$(ioreg -r -c IOAccelerator -d1 | grep -F '"PerformanceStatistics"' | head -1)
+  local ginuse galloc gdev grend
+  ginuse=$(sed -n 's/.*"In use system memory"=\([0-9]*\).*/\1/p' <<<"$g"); ginuse=$(( ${ginuse:-0} / 1048576 ))
+  galloc=$(sed -n 's/.*"Alloc system memory"=\([0-9]*\).*/\1/p' <<<"$g"); galloc=$(( ${galloc:-0} / 1048576 ))
+  gdev=$(sed -n 's/.*"Device Utilization %"=\([0-9]*\).*/\1/p' <<<"$g")
+  grend=$(sed -n 's/.*"Renderer Utilization %"=\([0-9]*\).*/\1/p' <<<"$g")
+  # system memory
+  local sw; sw=$(sysctl -n vm.swapusage)
+  local swt swu
+  swt=$(awk '{print $3}' <<<"$sw" | tr -d M | cut -d. -f1)
+  swu=$(awk '{print $6}' <<<"$sw" | tr -d M | cut -d. -f1)
+  local freep; freep=$(memory_pressure -Q 2>/dev/null | awk -F': ' '/percentage/ {print $2}' | tr -d '%')
+  local plevel; plevel=$(sysctl -n kern.memorystatus_vm_pressure_level 2>/dev/null)
+  local load1; load1=$(sysctl -n vm.loadavg | awk '{print $2}')
+  local idle; idle=$(ioreg -c IOHIDSystem | awk '/HIDIdleTime/ {print int($NF/1e9); exit}')
+  local disp; disp=$(system_profiler SPDisplaysDataType 2>/dev/null | grep -c -F 'Resolution:')
+  local nrep; nrep=$(find /Library/Logs/DiagnosticReports ~/Library/Logs/DiagnosticReports -maxdepth 1 -newer "$LOG" \( -iname '*WindowServer*' -o -iname '*stall*' -o -iname '*hang*' \) 2>/dev/null | wc -l | tr -d ' ')
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+    "$now" "$up" "$pid" "$(mb "$mem")" "$(mb "$cmprs")" "$(mb "$purg")" "$((rss/1024))" "$cpu" "$cts" "$th" "$ports" "$faults" "$pageins" \
+    "$ginuse" "$galloc" "$gdev" "$grend" "$swu" "$swt" "$freep" "$plevel" "$load1" "$idle" "$disp" "$nrep"
+}
+
+case "$1" in
+  --header) echo "$HDR"; exit 0;;
+  --loop)
+    iv=${2:-300}
+    while true; do [ -s "$LOG" ] || echo "$HDR" > "$LOG"; snap | tee -a "$LOG"; /bin/sleep "$iv"; done;;
+  *) [ -s "$LOG" ] || echo "$HDR" > "$LOG"; snap | tee -a "$LOG";;
+esac

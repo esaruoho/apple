@@ -77,6 +77,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - [One button for "Claude talks to me" (server + speech together)](#voicebox-speak-toggle) — `voicebox-speak-toggle.feature`
 - [voicebox-worker — a TTS queue that survives the worker dying mid-job](#voicebox-worker) — `voicebox-worker.feature`
 - [A Voice Memo tagged #audio becomes a .wav sample on disk](#voicememo-audio-tag-to-wav) — `voicememo-audio-tag-to-wav.feature`
+- [Record the WindowServer metrics that precede a stall](#ws-snapshot) — `ws-snapshot.feature`
 
 
 <a id="aimeat-email-pdf"></a>
@@ -1657,4 +1658,19 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - idempotent + atomic — `@built`
 
 **Grade:** @built ×3 · @hw-verified ×1
+
+
+<a id="ws-snapshot"></a>
+## Record the WindowServer metrics that precede a stall
+
+`features/ws-snapshot.feature`
+
+**Behaviour (4 scenarios):**
+
+- One row of real-footprint metrics — `@built @hw-verified`
+- Periodic sampling — `@built @hw-verified`
+- A stall is captured — `@untested`
+- Footprint via `footprint` (needs root) — not used; top MEM is the non-root equivalent — `@todo`
+
+**Grade:** @built ×2 · @hw-verified ×2 · @todo ×1 · @untested ×1
 
