@@ -188,7 +188,7 @@ def reply_markdown(reply, llm_name, done_tag, pid=''):
     # on ONE row; answer; #done. No repeated "Source note" — the question is already at the top of the note.
     rule = '━' * 24
     head = ' · '.join(x for x in (f'🤖 {llm_name}', stamp, pid) if x)
-    return f'\n\n{rule}\n\n## {head}\n\n{reply.strip()}\n\n{done_tag}\n'
+    return f'\n\n{rule}\n## {head}\n\n{reply.strip()}\n\n{done_tag}\n'
 
 
 # ---------- ledger ----------
