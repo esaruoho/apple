@@ -3,5 +3,5 @@
  "host": "bg-archivist",
  "model": "gemma4:26b",
  "fallback_model": "gemma4:latest",
- "num_ctx": 16384
+ "num_ctx": 32768
 }
