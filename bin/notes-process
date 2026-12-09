@@ -514,9 +514,19 @@ def handle(occ, a, seen, use_shortcut):
         notes_input.save_json(run / 'status.json', dict(status, state='delivering', route=route))
         delivery_started = True
         if use_shortcut and title_count(occ['title']) == 1:
-            append_via_shortcut(a.shortcut, occ['title'], md)
+            # Esa 2026-12-09: a hung Shortcut (timeout) left a PCC answer undelivered → silence.
+            # If the append fails OR can't be verified in the note, fall back to a "Re:" note.
+            try:
+                append_via_shortcut(a.shortcut, occ['title'], md)
+                err = None
+            except Exception as e:
+                err = e
             after = osa(INFO, occ['nid']).split('\x1f', 1)[1]
-            where = 'appended in note' if run.name in after else 'APPEND NOT VERIFIED (logged, not retried)'
+            if run.name in after:
+                where = 'appended in note'
+            else:
+                log(f'{run.name}: append failed/unverified ({err}) → Re: note fallback')
+                where = reply_note_deliver(a, occ, source, md) + ' (append fallback)'
         else:
             where = reply_note_deliver(a, occ, source, md)
         ledger_add(dict(record, at=datetime.datetime.now().isoformat(timespec='seconds'), where=where))
