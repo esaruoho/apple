@@ -19,9 +19,15 @@ Related: [`windowserver-watchdog-logout`](../concepts/windowserver-watchdog-logo
 | 4 | Checked every 1–2 hours | A stall builds up over minutes, and a 2-hour snapshot shows nothing about its lead-up. | Sample **every 5 minutes** into a file that survives a restart. The 2-hourly report is only the summary. |
 | 5 | Read a 15-minute log gap as "the stall" | It was **system sleep** (`pmset -g log`: 20:39 sleep → 20:55 DarkWake → 20:58 FullWake). | Check `pmset -g log` before calling a log gap a freeze. The 5-minute sampler's rows also go missing during sleep. |
 | 6 | When Esa said "the stall happened", started investigating | Esa needed the 17 live chats saved **first** so the Mac could be restarted. Forensics can wait, because the data is on disk. | **Stall = `bin/claude-checkpoint stalled` FIRST**, then report, then analyse. |
+| 8 | Monitored only **build-up** (memory/ports) | The Dec 8 stall left no mark in any ws-snapshot column, which all stayed flat until it was over. A stall is WindowServer **not answering**, not WindowServer being big. | Measure responsiveness: **`bin/ws-ping`** (1/s window-list round-trip → `~/Library/Logs/ws-ping.tsv`, SLOW rows >250 ms, per-minute max_gap_ms). `ws-snapshot` is context only. |
+| 9 | Two sessions worked the same monitor in parallel | Doubled work and two write-ups of one finding | One owner per monitor. Before starting, `git log -- analysis/windowserver-15.8.3-watch.md` and read the newest section. |
 | 7 | Assumed WindowServer grows with uptime ("restart buys days") | After a restart and restore it went 2.07 → 5.0 GB in about 2 h and then held flat for 10 h. Its size follows **what's open on screen** (windows, surfaces, displays), not uptime. | Read growth against window/app count. The leak signal is growth while idle and port counts that never come back down. |
 
-## What to monitor (the right thing) — `bin/ws-snapshot`
+## What to monitor (the right thing)
+
+**Primary — the stall itself: `bin/ws-ping`** (responsiveness). **Secondary — the pressure around it: `bin/ws-snapshot`**, below.
+
+### `bin/ws-snapshot` columns
 
 One TSV row every 5 min → `~/Library/Logs/ws-snapshot.tsv` (no root, ~1.6 s per sample).
 
@@ -44,10 +50,11 @@ Also worth a look when there's an incident: the top memory users (`top -l1 -o me
 
 ## How to set it up (every time)
 
-1. Start the sampler: `bin/ws-snapshot --loop 300` (background). It stops at logout/restart,
+1. Start both: `bin/ws-ping` and `bin/ws-snapshot --loop 300` (background). It stops at logout/restart,
    so **restart it after every boot**. It is session-run on purpose (no launchd, no nohup).
 2. Every 2 h: read the newest row (`tail -1 ~/Library/Logs/ws-snapshot.tsv`) plus `ls -t /Library/Logs/DiagnosticReports | head`, compare with the previous rows, and give one verdict line: better / same / worse / new stall.
-3. Judge **trends across rows**, never one reading. Healthy = ws_mem/ports go up with use and come back down. Leak = ws_mem or ports rising across idle rows. Imminent = pageins accelerating + pressure_level 2→4 + load spike + GPU util saturating.
+3. Do **not** append a line per check to the watch log, because the TSVs are the record. Write to the watch log only when something changes (a stall, a correction, a new tool).
+4. Judge **trends across rows**, never one reading. Healthy = ws_mem/ports go up with use and come back down. Leak = ws_mem or ports rising across idle rows. Imminent = pageins accelerating + pressure_level 2→4 + load spike + GPU util saturating.
 
 ## When a stall happens
 
@@ -63,4 +70,4 @@ Also worth a look when there's an incident: the top memory users (`top -l1 -o me
 
 The stall was at about 22:15–22:25, roughly 58 h after boot. Before it: WindowServer at 5.6–5.7 GB, ports about 11.2 k, swap 20–21 GB, load 11–22,
 with syncthing, 2× CGPDFService (~58 % each) and kernel_task (49 %) busy. At 22:24 WindowServer dropped to 2.0 GB and ports to 9.8 k
-(same PID, so it froze and recovered). Esa then restarted at 22:29.
+Esa then restarted at 22:29. Open question: at 22:27, `ps` showed WindowServer still PID 176 with 2 days of etime (so it was not restarted), while the 12:15 correction in the watch log reads the 2.0 GB as "already restarted". The PID check is the stronger evidence, but it should be confirmed against the 22:2x log.
