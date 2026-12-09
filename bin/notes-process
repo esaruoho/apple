@@ -356,7 +356,17 @@ def shortcut_installed(name):
     return name in r.stdout.splitlines()
 
 
+def shortcut_match_title(title):
+    """The Shortcut finds the note by "Name contains <title>". ZTITLE1 is TRUNCATED with a
+    trailing '…' that the real name doesn't have → no match → Notes pops its note PICKER and the
+    run hangs (Esa 2026-12-09). Cut at the first '…' or '#tag' so 'contains' always matches."""
+    t = title.split('…', 1)[0]
+    t = re.split(r'\s#\w', ' ' + t, 1)[0]
+    return t.strip() or title.strip()
+
+
 def append_via_shortcut(name, title, md):
+    title = shortcut_match_title(title)
     with tempfile.NamedTemporaryFile('w', suffix='.json', delete=False, encoding='utf-8') as f:
         json.dump({'title': title, 'markdown': md}, f, ensure_ascii=False)
     try:  # a dialog means the Shortcut is broken; never let it hang the loop
