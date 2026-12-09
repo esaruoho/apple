@@ -108,7 +108,7 @@ def main():
         title = f"{title} · {sid[:6]}"
         mark = "same" if cur == title else "SET "
         print(f"{mark}  {tty:<14} {sid[:8]}  →  {title}")
-        if cur != title:
+        if True:
             plan.append((tty, title))
     print(f"\n{len(plan)} tab(s) would change." if not apply else "")
     if not apply:
@@ -118,7 +118,22 @@ def main():
         osa(f'''tell application "Terminal"
   repeat with w in windows
     repeat with t in tabs of w
-      if tty of t is "{esc(tty)}" then set custom title of t to "{esc(title)}"
+      if tty of t is "{esc(tty)}" then
+        set custom title of t to "{esc(title)}"
+        set title displays custom title of t to true
+        try
+          set title displays window size of t to false
+        end try
+        try
+          set title displays settings name of t to false
+        end try
+        try
+          set title displays shell path of t to false
+        end try
+        try
+          set title displays device name of t to false
+        end try
+      end if
     end repeat
   end repeat
 end tell''')
