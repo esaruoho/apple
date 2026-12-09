@@ -178,7 +178,7 @@ def ask_model(question, seen, looks):
     # cloudcity rule sets for using SSH at all.
     began = time.time()
     ok, out = run(["/usr/bin/ssh", "-o", "ConnectTimeout=6", "-o", "BatchMode=yes",
-                   "cloudcity", f"/Users/esaruoho/work/apple/bin/fm --system {shlex.quote(system)} "
+                   "cloudcity", f"/Users/esaruoho/work/apple/bin/ccfm --system {shlex.quote(system)} "
                                 f"{shlex.quote(prompt)}"], TIMEOUT_SSH)
     print(f"overlay-ask: ssh fm took {time.time() - began:.1f}s ok={ok}", file=sys.stderr)
     if ok and out:

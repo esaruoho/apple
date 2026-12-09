@@ -8,13 +8,7 @@
 > Metadata only -- no conversation content is copied into the repo. The list
 > reflects the machine it was generated on (transcripts are local).
 
-**33 card conversations** plugged in:
-
-### `86265a9a-f9a3-4edf-9750-98c4a6179061`  (2026-11-08 → 2026-11-09)
-- Resume: `claude --resume 86265a9a-f9a3-4edf-9750-98c4a6179061`
-- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/86265a9a-f9a3-4edf-9750-98c4a6179061.jsonl
-- Tooling touched: INDEX.md, STATUS.md, cards.conf, gen-sessions.py, gen-status.py, print-card.py
-- Cards touched (16): aimeat-email-pdf.feature, aimeat-roundtable.feature, aimeat-whiteboard.feature, apple-harness.feature, converse-to-obsidian.feature, fm-converse.feature, fm-mlx-dry.feature, me-address.feature, me-location.feature, mlx-agent-tool-loop.feature, notes-append-images.feature, notes-new.feature, notes-process.feature, rec-audio.feature … (+2)
+**32 card conversations** plugged in:
 
 ### `84e995e8-69d7-418f-82b9-0218e990f902`  (2026-11-09)
 - Resume: `claude --resume 84e995e8-69d7-418f-82b9-0218e990f902`
@@ -180,8 +174,8 @@
 ### `df335c90-22ed-4f7f-83b9-48aade18de1b`  (2026-12-06 → 2026-12-09)
 - Resume: `claude --resume df335c90-22ed-4f7f-83b9-48aade18de1b`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/df335c90-22ed-4f7f-83b9-48aade18de1b.jsonl
-- Tooling touched: INDEX.md, STATUS.md
-- Cards touched (6): filechat.feature, obsidian-process.feature, voicebox-speak-toggle.feature, voicebox-worker.feature, voicememo-audio-tag-to-wav.feature, ws-snapshot.feature
+- Tooling touched: INDEX.md, STATUS.md, cards.conf, gen-sessions.py, gen-status.py, print-card.py
+- Cards touched (23): aimeat-email-pdf.feature, aimeat-roundtable.feature, aimeat-whiteboard.feature, apple-harness.feature, converse-to-obsidian.feature, filechat.feature, fm-converse.feature, fm-mlx-dry.feature, iphone-compass.feature, me-address.feature, me-location.feature, mlx-agent-tool-loop.feature, notes-append-images.feature, notes-new.feature … (+9)
 
 ### `5fe5dc7f-3f88-463f-b850-1d8bc282c2ca`  (2026-12-07)
 - Resume: `claude --resume 5fe5dc7f-3f88-463f-b850-1d8bc282c2ca`
@@ -192,5 +186,5 @@
 ### `0bde6d64-891f-4661-830b-c7b05c3d06ec`  (2026-12-08 → 2026-12-09)
 - Resume: `claude --resume 0bde6d64-891f-4661-830b-c7b05c3d06ec`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/0bde6d64-891f-4661-830b-c7b05c3d06ec.jsonl
-- Tooling touched: INDEX.md
-- Cards touched (4): filechat.feature, obsidian-process.feature, transcript-vault-email-analysis.feature, ws-ping.feature
+- Tooling touched: INDEX.md, STATUS.md, cards.conf, gen-sessions.py, gen-status.py, print-card.py
+- Cards touched (23): aimeat-email-pdf.feature, aimeat-roundtable.feature, aimeat-whiteboard.feature, apple-harness.feature, converse-to-obsidian.feature, filechat.feature, fm-converse.feature, fm-mlx-dry.feature, iphone-compass.feature, me-address.feature, me-location.feature, mlx-agent-tool-loop.feature, notes-append-images.feature, notes-new.feature … (+9)

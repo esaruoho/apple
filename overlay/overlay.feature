@@ -287,5 +287,5 @@ Feature: A spatial canvas that floats over everything and is invisible until ask
   @todo
   Scenario: A drawn square becomes a question with a picture attached
     # P3: ScreenCaptureKit crop of cropRect + vision-ocr + anchored chat bubble,
-    # answered by bin/fm on-device. This is the destination; P0 built the geometry
+    # answered by bin/ccfm on-device. This is the destination; P0 built the geometry
     # and provenance it needs.

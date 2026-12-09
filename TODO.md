@@ -54,7 +54,7 @@ concept: `wiki/concepts/sensor-snapshot.md`.
 
 **Shipped this session** (all committed): Fleet × Panel runner (`bin/panel-worker`,
 eppc APPS face, `bin/syncthing-nudge`), `panel-app/ApplePanel.app`, Apple-Silicon ML
-tools (`bin/vision-ocr`, `bin/fm`, `bin/speech-transcribe`, `bin/transcribe-bench`),
+tools (`bin/vision-ocr`, `bin/ccfm`, `bin/speech-transcribe`, `bin/transcribe-bench`),
 `bin/bridge-doctor`, `bin/disk-overview`, `bin/ocr-pdf-rebuild`. Blank `_ocr.pdf`
 root cause fixed upstream (PDFWorkshop `buildOcrPdf` → PyMuPDF, commit `1589f05`).
 Full diary: `wiki/log.md` 2026-06-01.

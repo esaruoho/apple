@@ -13,7 +13,7 @@
       "label": "MLX (Mini)"
     },
     "#applefm": {
-      "llm": "fm",
+      "llm": "ccfm",
       "label": "Apple FM"
     },
     "#zb": {

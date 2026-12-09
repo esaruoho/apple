@@ -117,7 +117,7 @@
 		<key>reason</key>
 		<dict>
 			<key>local_cmd</key>
-			<string>fm</string>
+			<string>ccfm</string>
 			<key>local_preflight</key>
 			<string>[ "$(sw_vers -productVersion | cut -d. -f1)" -ge 26 ]</string>
 			<key>prefer</key>

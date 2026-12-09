@@ -63,7 +63,7 @@ Per `feedback_reuse_before_rerolling`. This is the DRY audit; nothing on this li
 | Window geometry without any TCC prompt | `bin/window-frame` — CGWindowList → JSON (pid, owner, title, x/y/w/h, screen) |
 | Global hotkey (⌥⌘D) | AppleToolbox Carbon `RegisterEventHotKey` — see `feedback_carbon_hotkey_gotchas` |
 | Menu-bar host + status | `topbar/AppleToolbox.swift` |
-| On-device LLM (the responder) | `bin/fm` local · `bin/fm-submit` → Mini · `FoundationModelsChat/` |
+| On-device LLM (the responder) | `bin/ccfm` local · `bin/fm-submit` → Mini · `FoundationModelsChat/` |
 | Text under a region | `bin/vision-ocr` (Vision, Neural Engine) |
 | Screenshot / crop | `bin/snap`, `bin/screen-frame-minus-toolbox`, `sensor-snapshot/` |
 | Semantic dedup / "is this the same annotation" | `bin/apple-embed` (NLEmbedding, 512-dim) |
@@ -158,7 +158,7 @@ A `chat` object is just another anchored object whose content is a conversation:
    anchor** and `actor:"agent:fm"`. It renders as a reply bubble at the thing.
 
 Responder backends, in order of cost:
-- **`bin/fm`** — FoundationModels on-device, zero token, zero network, instant. **Default.**
+- **`bin/ccfm`** — FoundationModels on-device, zero token, zero network, instant. **Default.**
   Non-deterministic → majority-vote when it is judging rather than chatting.
 - **`bin/fm-submit`** — same model on the Mini, for when this Mac is busy.
 - **claude-relay** — file-drop to a Claude Code session for anything heavyweight.

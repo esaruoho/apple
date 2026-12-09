@@ -2,7 +2,7 @@
 # Esa: "can't we make it a dispatch that just reads for #process #mlx #rest #applefm #zbook #groq #puter and all of them?"
 # "make it so that when cloudcity-boot boots, it boots to this dispatch … this needs to be codified."
 # Innards: bin/notes-dispatch · config/notes-dispatch.json · bin/notes-process (build_parser, one_pass)
-#          brains: bin/notes-brain (--only) · bin/mlx-brain · bin/fm · bin/zbook-brain · bin/cloud-brain (groq/deepseek/puter)
+#          brains: bin/notes-brain (--only) · bin/mlx-brain · bin/ccfm · bin/zbook-brain · bin/cloud-brain (groq/deepseek/puter)
 #          bin/multi-brain · bin/rfz-brain · comms/cloudcity-boot/main.applescript tab "Notes Dispatch"
 Feature: notes-dispatch
 

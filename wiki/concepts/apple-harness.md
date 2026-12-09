@@ -21,7 +21,7 @@ That driver is the Apple Harness. Everything else below already ships.
 | Semantic embeddings | `NLEmbedding.sentenceEmbedding` → 512-dim | `bin/apple-embed`, `apple-semantic-match`, `apple-cluster-docs`, `embed` | **built** |
 | Semantic memory (vector store) | cosine over cached matrix | `~/.vault-embeds/` (`_matrix_manifest.json` + `_matrix_rows.npz`) | **built** |
 | Retrieval (RAG — inject only the hit) | embed-to-narrow | `vault-grep`, `vault-rag`, `vault-ask`, `vault-consilience`, `vault-distill` | **built** |
-| Reasoning engine (local LLM) | Apple FoundationModels (macOS 26) / MLX | `bin/fm` → refuses off-Tahoe; `fm-submit` → Mini via Syncthing `fm-inbox`/`fm-outbox`; `fm-mlx` | **built** |
+| Reasoning engine (local LLM) | Apple FoundationModels (macOS 26) / MLX | `bin/ccfm` → refuses off-Tahoe; `fm-submit` → Mini via Syncthing `fm-inbox`/`fm-outbox`; `fm-mlx` | **built** |
 | LLM-as-judge (stable only in aggregate) | majority-vote N samples | `convey graph judge` (FoundationModels, 3 votes, flags flip-flops) | **built** |
 | Relational memory (knowledge graph) | entity/concept/person nodes + edges | **convey DreamGraph** (`convey graph dedup` / `judge`) | **built** |
 | Human-readable shared memory | Obsidian vault, YAML frontmatter, `[[links]]` | `~/work/cc/vault/` (179 conversation folders) + `vault` skill | **built** |

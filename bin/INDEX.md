@@ -124,7 +124,7 @@ Regenerate: `python3 bin/gen-skill-indexes.py`
 `fleet-photo` — snapshot EVERY available video input device across the fleet, — `bin/fleet-photo`
 `fleet-screenshot` — a screenshot of EACH fleet computer, collected into one dir. — `bin/fleet-screenshot`
 `fleet-wake` — (no description) — `bin/fleet-wake`
-`fm` — Apple's on-device LLM (FoundationModels). Self-building Swift, no deps. — `bin/fm`
+`ccfm` — Apple's on-device LLM (FoundationModels). Self-building Swift, no deps. — `bin/ccfm`
 `fm-agent-service` — (no description) — `bin/fm-agent-service`
 `fm-agent-submit` — (no description) — `bin/fm-agent-submit`
 `fm-chat` — (no description) — `bin/fm-chat`

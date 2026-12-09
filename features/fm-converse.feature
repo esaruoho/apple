@@ -10,7 +10,7 @@ t w# ===========================================================================
 #
 # ── WHAT THIS CARD SPAWNS ───────────────────────────────────────────────────
 #   Codespace : bin/fm-converse (this unit) → bin/fm-submit (Syncthing round-trip)
-#               → [Mini] fm-worker → bin/fm + bin/fm.swift (FoundationModels).
+#               → [Mini] fm-worker → bin/ccfm + bin/ccfm.swift (FoundationModels).
 #               State: ~/.cache/fm-converse/<session-key>.json {system, turns[]}.
 #   Thinkspace: held in features/fm-converse.session.md.
 #   Areaspace : OWNS the stateful replay + prompt assembly + terminal rendering.
@@ -29,7 +29,7 @@ t w# ===========================================================================
 #                    maybe_file_to_text (110), build_replay (136), md_to_ansi (45),
 #                    emit_reply (63), main (154), call_fm (216), self-heal (228-235)
 #   bin/fm-submit    Syncthing fm-inbox/fm-outbox round-trip
-#   bin/fm.swift     useTools (22), session build (516-520) — tools opt-in
+#   bin/ccfm.swift     useTools (22), session build (516-520) — tools opt-in
 #
 # ── RESULT (third leg: spec + session + what shipped) ────────────────────────
 #   Feature delivery : 408a628 (initial), b66f39d (budget+tools fix), c122a61 (md render)
@@ -62,7 +62,7 @@ Feature: fm-converse — a remembering conversation with the on-device LLM
   Scenario: Replay stays inside the 4096-token FoundationModels window
     # cite: bin/fm-converse REPLAY_BUDGET=6000, FILE_CAP=5000, MAX_INPUT_CHARS=9000 (74-76)
     # cite: bin/fm-converse main (224-226) trims to just-the-question if over ceiling
-    # cite: bin/fm.swift useTools (22) — tools OFF by default removes the ~4600-token preamble
+    # cite: bin/ccfm.swift useTools (22) — tools OFF by default removes the ~4600-token preamble
     Given prior dialogue larger than the model window
     When a new turn is assembled
     Then the assembled prompt is capped so a trivial question no longer overflows

@@ -182,7 +182,7 @@ Feature: a #process tag in a note gets an LLM reply added as rich text, never by
   @built @hw-verified
   # 2026-12-05 21:18: 'What is a diode #applefm' answered in-note in 4 s. Proof that any model can sit behind a Notes tag. fm answered on the Mini ("Hello, how can I help?").
   Scenario: #applefm — Apple on-device Foundation Models answer in the same note
-    Given the boot pane "Notes AppleFM" runs notes-process --tag '#applefm' --llm bin/fm --shortcut 'notes-process-append 2'
+    Given the boot pane "Notes AppleFM" runs notes-process --tag '#applefm' --llm bin/ccfm --shortcut 'notes-process-append 2'
     When a note contains the tag #applefm
     Then the reply from Apple FM is appended into that note and the tag becomes #done
 

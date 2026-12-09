@@ -25,7 +25,7 @@ Two facts that shape everything:
 
 | Surface | What it is | Who picks the tool | Where it runs |
 |---|---|---|---|
-| **`fm` / `fm-chat`** (`bin/fm.swift`) | the CLI engine + Syncthing-bridge clients | the **LLM**, from natural language | model on the Mini; reachable from any Mac |
+| **`fm` / `fm-chat`** (`bin/ccfm.swift`) | the CLI engine + Syncthing-bridge clients | the **LLM**, from natural language | model on the Mini; reachable from any Mac |
 | **`apple-do`** (`bin/apple-do`) | scriptable, **no-LLM** runner, Tab-cycles capabilities | **you** | wherever you run it (Mini-only caps route via ssh) |
 | **`FoundationModelsChat`** (GUI `.app`) | native AppKit window, streaming, drag-PDF, MathML | the **LLM**, in a window | in-process, **Mini only** (macOS 26) |
 
@@ -202,4 +202,4 @@ FM-on-Mini already lives in the fleet. Let it act on the fleet.
 - [on-device-ml.md](on-device-ml.md) — the framework family + the MiniLM retrieval engine
 - [fm-tools.md](fm-tools.md) — the tool-calling design + the apple-skill-as-Automator framing
 - [foundationmodelschat-vs-foundationchat.md](foundationmodelschat-vs-foundationchat.md) — the GUI app's lineage
-- `bin/fm.swift` (16 tools) · `FoundationModelsChat/main.swift` (GUI) · `bin/apple-do` (no-LLM twin)
+- `bin/ccfm.swift` (16 tools) · `FoundationModelsChat/main.swift` (GUI) · `bin/apple-do` (no-LLM twin)

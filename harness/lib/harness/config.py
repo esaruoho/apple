@@ -84,7 +84,7 @@ DEFAULTS: dict = {
         # Apple FoundationModels: local only on macOS 26. Off-Tahoe the preflight
         # fails and (if a belt is configured) routes to it; else errors.
         "reason": {
-            "local_cmd": "fm",
+            "local_cmd": "ccfm",
             "local_preflight": _FM_LOCAL_OK,
             "prefer": "local",
             "on_unavailable": "error",

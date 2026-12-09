@@ -103,8 +103,8 @@ it usable from any machine, zero-network, zero-cost — the 6th instance of the
 trigger→worker chassis (Finder tag, Voice Memo, Stickies, Mail flag, Panel, now FM):
 
 - **`bin/fm-worker`** (Mini): watches `~/work/comms/queue/fm-inbox/<id>.json`
-  (`{prompt, system?}`), runs `bin/fm`, times the model wall-clock, writes the answer
-  to `fm-outbox/<id>.json`. Stateless — only ever execs `bin/fm`, never a shell.
+  (`{prompt, system?}`), runs `bin/ccfm`, times the model wall-clock, writes the answer
+  to `fm-outbox/<id>.json`. Stateless — only ever execs `bin/ccfm`, never a shell.
 - **`bin/fm-submit`** (any Mac): one-shot prompt → answer (`--wait`/`--system`/`--status`).
 - **`bin/fm-chat`** (any Mac): live REPL. Conversation memory is replayed **client-side**
   (the worker is stateless) — verified working: a neutral fact stated in turn 1 is

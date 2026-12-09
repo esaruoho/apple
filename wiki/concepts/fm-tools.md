@@ -1,6 +1,6 @@
 # FM tools — giving the on-device LLM hands (FoundationModels tool-calling)
 
-`bin/fm` / `fm-chat` today is a closed-book chatbot: it answers from the ~3B model's own
+`bin/ccfm` / `fm-chat` today is a closed-book chatbot: it answers from the ~3B model's own
 weights, nothing else. FoundationModels ships a **`Tool` protocol** — the model can call
 Swift functions mid-generation and fold the results back into its answer. That turns the
 chat from "what the model remembers" into "what the model can *go find out*" — grounded,
@@ -15,7 +15,7 @@ the finished, grounded answer. **Tool calls do not bounce back to the laptop** �
 one Syncthing round-trip, no matter how many tools fire. The transport cost we measured
 (~4–11s) doesn't multiply.
 
-Implementation: extend `bin/fm.swift` to register a set of `Tool` conformers and pass them
+Implementation: extend `bin/ccfm.swift` to register a set of `Tool` conformers and pass them
 to `LanguageModelSession(tools:instructions:)`. `fm-worker` stays unchanged (or gains a
 `--tools` flag). Each tool's `call()` is a tiny Swift wrapper that either reads a file or
 shells out to one of the `apple-*` CLIs already in `bin/`. Exact API surface gets verified at

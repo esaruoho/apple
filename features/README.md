@@ -563,7 +563,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - A flubuild turn uses the same replay memory and livefile transcript shape — `@built`
 - Flubuild budgets input with the server tokenizer and exposes HTTP failures — `@build-verified @runtime-verified`
 
-**How it does it:** **Source files:** `bin/fm.swift`, `test_fm_converse.py`, `bin/flubuild-request.py`
+**How it does it:** **Source files:** `bin/ccfm.swift`, `test_fm_converse.py`, `bin/flubuild-request.py`
 
 **Grade:** @build-verified ×1 · @built ×12 · @runtime-verified ×1 · @untested ×2
 

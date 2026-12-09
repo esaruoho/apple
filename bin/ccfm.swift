@@ -1,14 +1,14 @@
-// fm — talk to Apple's on-device LLM via the FoundationModels framework.
+// ccfm — talk to Apple's on-device LLM via the FoundationModels framework.
 //
 // The same model behind Apple Intelligence, running locally on the Neural
 // Engine — Apple-native, no Ollama, no pip, no network. macOS 26 (Tahoe) only,
 // and only when Apple Intelligence is enabled + the model is downloaded.
 //
 // Usage:
-//   fm "your prompt"            generate a reply (prompt from args)
-//   echo "text" | fm            prompt from stdin (e.g. summarize piped text)
-//   fm --check                  report model availability, then exit
-//   fm --system "..." "prompt"  set system instructions
+//   ccfm "your prompt"            generate a reply (prompt from args)
+//   echo "text" | ccfm          prompt from stdin (e.g. summarize piped text)
+//   ccfm --check                  report model availability, then exit
+//   ccfm --system "..." "prompt"  set system instructions
 
 import Foundation
 import FoundationModels
@@ -50,7 +50,7 @@ if prompt.isEmpty {
     prompt = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
 }
 guard !prompt.isEmpty else {
-    FileHandle.standardError.write(Data("usage: fm \"prompt\"   (or pipe text on stdin)   ·   fm --check\n".utf8))
+    FileHandle.standardError.write(Data("usage: ccfm \"prompt\"   (or pipe text on stdin)   ·   ccfm --check\n".utf8))
     exit(2)
 }
 
