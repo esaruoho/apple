@@ -8,6 +8,7 @@ in its .jsonl), and, with --apply only, sets the tab's custom title.
 
   terminal-session-titles            # DRY RUN (default): read-only, changes nothing
   terminal-session-titles --apply    # set the custom titles
+  sestit                             # same as --apply (sestit --dry-run previews)
 
 Safety: the dry run makes one read-only AppleScript call (each tab's tty and
 current custom title) plus `ps`. --apply only sets `custom title` on matched
@@ -56,7 +57,8 @@ def session_on_tty(tty):
     out = subprocess.run(["ps", "-t", tty.replace("/dev/", ""), "-o", "args="],
                          capture_output=True, text=True).stdout
     for args in out.splitlines():
-        if "claude" in args:
+        tool = next((t for t in ("claude", "codex", "gemini") if t in args), None)
+        if tool:
             m = UUID.search(args)
             if m:
                 return m.group(0), args
@@ -87,7 +89,9 @@ def esc(s):
     return s.replace("\\", "\\\\").replace('"', '\\"')
 
 def main():
-    apply = "--apply" in sys.argv
+    # `sestit` (the short name) applies; `sestit --dry-run` previews.
+    apply = "--apply" in sys.argv or (
+        os.path.basename(sys.argv[0]) == "sestit" and "--dry-run" not in sys.argv)
     plan = []
     for wid, tty, cur in tabs():
         sid, args = session_on_tty(tty)
@@ -96,6 +100,10 @@ def main():
         if not sid:
             print(f"skip  {tty:<14} (claude without session id: {args[:50]})"); continue
         name, first = name_of(sid)
+        if not (name or first):
+            tool = next(t for t in ("claude", "codex", "gemini") if t in args)
+            if tool != "claude":
+                name = tool
         title = name or (f"~ {first}" if first else sid[:8])
         title = f"{title} · {sid[:6]}"
         mark = "same" if cur == title else "SET "
