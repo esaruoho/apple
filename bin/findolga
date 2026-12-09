@@ -1,5 +1,1 @@
-#!/usr/bin/env bash
-# findolga — make Olga's iPhone play its sound via Find My.app (when she asks).
-# Thin alias of `find-my ping`. Test with: findolga --dry-run  (stops before Play Sound).
-# FEATURE-CARD >> features/find-my.feature
-exec "$(dirname "$0")/find-my" ping "Olga iPhone 12 Pro" "$@"
+find-device

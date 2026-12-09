@@ -485,7 +485,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 
 `features/find-my.feature` · [session](find-my.session.md)
 
-**Behaviour (9 scenarios):**
+**Behaviour (10 scenarios):**
 
 - "find" and the wife phrasings all route to the wife (Olga)
 - devices and phone phrasings route distinctly
@@ -496,10 +496,11 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - ping can never press Erase or Remove — `@built`
 - "findolga" plays the sound on Olga's iPhone when she asks — `@built`
 - works when another device's info panel is already open — and never rings the wrong phone — `@built`
+- device names are private; find<key> is one script; unknown keys are asked for — `@built`
 
 **How it does it:** **Source files:** `bin/findmy-ping.swift`
 
-**Grade:** @built ×4 · @hw-verified ×1
+**Grade:** @built ×5 · @hw-verified ×1
 
 
 <a id="finder-settings"></a>

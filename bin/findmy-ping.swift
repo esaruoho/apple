@@ -16,13 +16,16 @@
 // can ever be pressed. Any missing step aborts with exit 3; nothing is guessed.
 //
 // Usage: findmy-ping <device name> [--dry-run]     (--dry-run stops before step 4)
+//        findmy-ping --list                          (print the Devices tab names)
 // FEATURE-CARD >> features/find-my.feature
 import Cocoa
 import ApplicationServices
 
 let args = CommandLine.arguments.dropFirst()
-guard let name = args.first(where: { !$0.hasPrefix("--") }) else {
-    FileHandle.standardError.write("usage: findmy-ping <device name> [--dry-run]\n".data(using: .utf8)!); exit(2)
+let listMode = args.contains("--list")
+let name = args.first(where: { !$0.hasPrefix("--") }) ?? ""
+if name.isEmpty && !listMode {
+    FileHandle.standardError.write("usage: findmy-ping <device name> [--dry-run] | --list\n".data(using: .utf8)!); exit(2)
 }
 let dryRun = args.contains("--dry-run")
 
@@ -79,7 +82,7 @@ func byIdentifier(_ e: AXUIElement, _ id: String, _ d: Int = 0) -> AXUIElement? 
     for c in (attr(e, "AXChildren") as? [AXUIElement]) ?? [] { if let f = byIdentifier(c, id, d + 1) { return f } }
     return nil
 }
-for _ in 0..<6 {
+func dismissPopover() { for _ in 0..<6 {
     guard let pop = find(root, { r, _ in r == "AXPopover" }) else { break }
     _ = AXUIElementPerformAction(pop, "AXCancel" as CFString)
     usleep(400_000)
@@ -87,17 +90,38 @@ for _ in 0..<6 {
         _ = AXUIElementPerformAction(region, "AXPress" as CFString)
         usleep(400_000)
     }
+} }
+
+func panelTitle() -> String? { byIdentifier(root, "PrimaryLabel").flatMap { attr($0, "AXDescription") as? String } }
+
+if listMode {   // print every device row's name (text before the first ", "), one per line
+    dismissPopover()
+    press(waitFor("the Devices tab", seconds: 10) { $0 == "AXRadioButton" && $1 == "Devices" }, "Devices tab")
+    usleep(800_000)
+    var names: [String] = []
+    func collect(_ e: AXUIElement, _ d: Int) { if d > 12 { return }
+        if (attr(e, "AXRole") as? String) == "AXStaticText", (attr(e, "AXIdentifier") as? String) == "HomeElementCell",
+           let desc = attr(e, "AXDescription") as? String {
+            let n = desc.components(separatedBy: ", ").first ?? desc
+            if !names.contains(n) { names.append(n) } }
+        for c in (attr(e, "AXChildren") as? [AXUIElement]) ?? [] { collect(c, d + 1) } }
+    collect(root, 0)
+    names.forEach { print($0) }
+    exit(names.isEmpty ? 3 : 0)
 }
 
+// Up to two attempts: switching from another device's panel can swallow the first row press.
+for attempt in 1...2 {
+dismissPopover()
 press(waitFor("the Devices tab", seconds: 10) { $0 == "AXRadioButton" && $1 == "Devices" }, "Devices tab")
 press(waitFor("device '\(name)'") { $0 == "AXStaticText" && ($1 == name || $1.hasPrefix(name + ",")) }, name)
 press(waitFor("the More Info button") { $0 == "AXButton" && $1 == "More Info" }, "More Info")
 // The open panel must be THIS device's (its PrimaryLabel) — never press a stale panel's
 // Play Sound, which would ring the wrong phone.
-let deadline = Date().addingTimeInterval(8)
-while (byIdentifier(root, "PrimaryLabel").flatMap { attr($0, "AXDescription") as? String }) != name {
-    if Date() > deadline { print("findmy-ping: the open panel isn't '\(name)' — not pressing Play Sound"); exit(3) }
-    usleep(250_000)
+let deadline = Date().addingTimeInterval(5)
+while panelTitle() != name && Date() < deadline { usleep(250_000) }
+if panelTitle() == name { break }
+if attempt == 2 { print("findmy-ping: the open panel isn't '\(name)' — not pressing Play Sound"); exit(3) }
 }
 let sound = waitFor("the Play Sound button") { $0 == "AXButton" && $1.hasPrefix("Play Sound,") }
 if dryRun { print("findmy-ping: dry run — Play Sound found for \(name), not pressed"); exit(0) }

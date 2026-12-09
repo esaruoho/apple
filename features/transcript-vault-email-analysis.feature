@@ -13,6 +13,8 @@
 #        sync/deployment tools, focused tests, report-card/session and generated views.
 # WATCH: prepare delivered compose_and_send cmd_email_transcript make_email_analysis collect _build
 # RESULT-LOG >>
+#   2026-12-09  direct-commit  touched: collect
+#   2026-12-07  direct-commit  touched: prepare
 #   2026-12-06  direct-commit  touched: _build
 #   2026-11-24  direct-commit  touched: collect
 #   2026-11-24  direct-commit  touched: collect

@@ -8,9 +8,10 @@
 #   find-my people  [label]    People tab   (label is cosmetic — for the echo only)
 #   find-my devices [label]    Devices tab
 #   find-my items   [label]    Items tab    (AirTags etc.)
-#   find-my ping    [device] [--dry-run]
-#                              make the device PLAY ITS SOUND (default: $FINDMY_PHONE or
-#                              esaiPhone16Pro). Driven by bin/findmy-ping.swift over the AX API —
+#   find-my ping    [key|device] [--dry-run]
+#                              make the device PLAY ITS SOUND. key is looked up in the PRIVATE
+#                              ~/.config/findmy/devices (key=Find My name; default key "me").
+#                              Shortcuts: find<key> → findme/findmy = me, findolga = olga. Driven by bin/findmy-ping.swift over the AX API —
 #                              device rows ARE pressable through AX, just not through System
 #                              Events (too slow; it crashed Find My). See the feature card.
 #
@@ -34,7 +35,28 @@ if [ "$tab" = "ping" ]; then
   shift
   dev=""; extra=()
   for a in "$@"; do case "$a" in --*) extra+=("$a");; *) dev="$a";; esac; done
-  exec timeout 40 "$bin" "${dev:-${FINDMY_PHONE:-esaiPhone16Pro}}" ${extra[@]+"${extra[@]}"}
+  # Resolve a short key (me, olga, …) through the PRIVATE map — device names never live in
+  # this public repo. A value that isn't a key is used as the literal Find My device name.
+  cfg="${FINDMY_DEVICES:-$HOME/.config/findmy/devices}"
+  key="${dev:-me}"; name=""
+  [ -f "$cfg" ] && name="$(awk -F= -v k="$key" '$1==k {sub(/^[^=]*=/,""); print; exit}' "$cfg")"
+  # A literal Find My name (not a key) is passed straight through.
+  if [ -z "$name" ] && [ -n "$dev" ] && [ -f "$cfg" ] && grep -q -F -x -- "$dev" <(timeout 20 "$bin" --list 2>/dev/null); then name="$dev"; fi
+  if [ -z "$name" ]; then
+    # Unknown key: ASK (only in a terminal), list what Find My shows, save the choice.
+    if [ ! -t 0 ]; then echo "find-my: '$key' isn't in $cfg — add  $key=<Find My device name>"; exit 2; fi
+    echo "find-my: which device is '$key'? (reading Find My…)"
+    devs=(); while IFS= read -r l; do devs+=("$l"); done < <(timeout 20 "$bin" --list)
+    [ ${#devs[@]} -gt 0 ] || { echo "find-my: couldn't read the device list"; exit 3; }
+    i=1; for d in "${devs[@]}"; do printf '  %2d) %s\n' "$i" "$d"; i=$((i+1)); done
+    printf 'number (Enter to cancel): '; read -r pick
+    case "$pick" in ''|*[!0-9]*) echo "cancelled"; exit 2;; esac
+    [ "$pick" -ge 1 ] && [ "$pick" -le ${#devs[@]} ] || { echo "no such number"; exit 2; }
+    name="${devs[$((pick-1))]}"
+    mkdir -p "$(dirname "$cfg")"; printf '%s=%s\n' "$key" "$name" >> "$cfg"
+    echo "saved  $key=$name  → $cfg"
+  fi
+  exec timeout 40 "$bin" "$name" ${extra[@]+"${extra[@]}"}
 fi
 case "$tab" in
   people)  menu="People"  ;;

@@ -97,7 +97,7 @@ Feature: Find My — open the right tab and surface the right person/device
     Given Find My exposes Devices tab, device rows, "More Info" and "Play Sound,<state>" over AX
     When Esa types findmy (or findphone / myphone / iphone, or find-my ping [device])
     Then bin/findmy-ping presses Devices → the row → More Info → Play Sound via AXUIElement
-    And the default device is $FINDMY_PHONE or "esaiPhone16Pro"
+    And the device name comes from the PRIVATE ~/.config/findmy/devices (key "me")
     # cite: bin/findmy-ping.swift; bin/find-my (ping branch, compiles to ~/.cache/apple/findmy-ping)
     # verified 2026-12-09: button went "Play Sound,Off" → "Play Sound,Connecting…"
 
@@ -110,17 +110,28 @@ Feature: Find My — open the right tab and surface the right person/device
 
   @built @dry-run-verified
   Scenario: "findolga" plays the sound on Olga's iPhone when she asks
-    Given Olga's phone is listed in Find My as "Olga iPhone 12 Pro" (under Olga's Devices)
+    Given ~/.config/findmy/devices maps olga=<her phone's Find My name> (private, not in repo)
     When Esa types findolga
-    Then it runs find-my ping "Olga iPhone 12 Pro" — same AX path as findmy
+    Then it runs find-my ping olga — same AX path as findmy
     # cite: bin/findolga; verified 2026-12-09 with --dry-run ONLY (reached Play Sound, did not
     # press it — she was driving). First real press is the live test.
 
   @built @dry-run-verified
   Scenario: works when another device's info panel is already open — and never rings the wrong phone
-    Given a previous run left esaiPhone16Pro's info popover open (it HIDES the tab bar)
+    Given a previous run left the other phone's info popover open (it HIDES the tab bar)
     When Esa types findolga
     Then findmy-ping first dismisses the popover (AXCancel, else PopoverDismissRegion press)
     And presses Play Sound ONLY when the panel's PrimaryLabel equals the requested name
     # bug found 2026-12-09: before this, findolga aborted "couldn't find the Devices tab" (safe, useless)
     # verified: findmy --dry-run ⇄ findolga --dry-run both directions land on the right panel
+
+  @built @dry-run-verified
+  Scenario: device names are private; find<key> is one script; unknown keys are asked for
+    Given bin/findme, findmy, findphone, myphone, iphone, findolga are symlinks to bin/find-device
+    Then the key is the command name minus "find" (findme/findmy/… → me, findolga → olga)
+    And the key resolves through ~/.config/findmy/devices (key=Find My name) — no names in this repo
+    And an unknown key, in a terminal, lists Find My's devices (findmy-ping --list), asks for a
+      number, and appends key=name to the file; outside a terminal it just says what to add
+    And a new person is: add key=name (or just run it and pick), then  ln -s find-device find<key>
+    # verified 2026-12-09 with an empty config: prompt → pick → saved → second run no prompt
+    # also: switching panels retries the row press once (first findme after findolga missed it)

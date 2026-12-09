@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# find-device — the ONE body behind every find<key> command. The key comes from the name it
+# was called by: findme / findmy → "me", findolga → "olga", find<x> → "<x>". The key maps to a
+# real Find My device name in the PRIVATE ~/.config/findmy/devices, so no device names live
+# in this public repo. New person: add  key=Device Name  there, then  ln -s find-device find<key>.
+#   find<key> [--dry-run]       (--dry-run goes all the way to Play Sound without pressing it)
+# FEATURE-CARD >> features/find-my.feature
+me="$(basename "$0")"; key="${me#find}"
+case "$key" in my|me|phone|-device|"") key=me ;; esac
+case "$me" in myphone|iphone) key=me ;; esac
+exec "$(cd "$(dirname "$0")" && pwd -P)/find-my" ping "$key" "$@"
