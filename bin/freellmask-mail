@@ -3312,6 +3312,10 @@ def belt_priority(p: Path, folder: Path):
     except Exception: rel = ()
     try: mt = p.stat().st_mtime
     except Exception: mt = 0
+    # now/first/ beats everything (2026-12-09): a hand-requested re-run (Wexler) starved for an hour
+    # in now/ because fresh video transcripts kept landing NEWER than it.
+    if rel[:2] == ("now", "first"):
+        return (-1, mt)          # oldest-first inside the lane: requests run in the order asked
     return (0 if rel[:1] == ("now",) else 1, -mt)
 
 
