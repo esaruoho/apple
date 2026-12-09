@@ -1,0 +1,120 @@
+#!/usr/bin/env python3
+"""terminal-session-titles — name Terminal.app tabs after their Claude session.
+
+Terminal's Window menu only shows the running command line
+("claude --resume 1234…"), never the /rename name. This maps each tab's TTY to
+the claude process on it, finds that session's name (the last "custom-title"
+in its .jsonl), and, with --apply only, sets the tab's custom title.
+
+  terminal-session-titles            # DRY RUN (default): read-only, changes nothing
+  terminal-session-titles --apply    # set the custom titles
+
+Safety: the dry run makes one read-only AppleScript call (each tab's tty and
+current custom title) plus `ps`. --apply only sets `custom title` on matched
+tabs: no keystrokes, no focus change, the running processes are untouched.
+Tabs with no claude process, or one with no session id, are skipped.
+"""
+import glob, json, os, re, subprocess, sys
+
+PROJ = os.path.expanduser("~/.claude/projects")
+UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+
+READ_AS = '''
+set out to ""
+set TB to ASCII character 9
+set LF to ASCII character 10
+tell application "Terminal"
+  repeat with w in windows
+    repeat with t in tabs of w
+      set ct to ""
+      try
+        set ct to (custom title of t) as text
+      end try
+      set out to out & ((id of w) as text) & TB & (tty of t) & TB & ct & LF
+    end repeat
+  end repeat
+end tell
+return out
+'''
+
+def osa(script):
+    r = subprocess.run(["osascript", "-e", script], capture_output=True,
+                       text=True, timeout=20)
+    if r.returncode:
+        sys.exit(f"osascript failed: {r.stderr.strip()}")
+    return r.stdout
+
+def tabs():
+    rows = []
+    for line in osa(READ_AS).splitlines():
+        parts = line.split("\t")
+        if len(parts) >= 2:
+            rows.append((parts[0], parts[1], parts[2] if len(parts) > 2 else ""))
+    return rows
+
+def session_on_tty(tty):
+    out = subprocess.run(["ps", "-t", tty.replace("/dev/", ""), "-o", "args="],
+                         capture_output=True, text=True).stdout
+    for args in out.splitlines():
+        if "claude" in args:
+            m = UUID.search(args)
+            if m:
+                return m.group(0), args
+            return None, args
+    return None, None
+
+def name_of(sid):
+    files = glob.glob(f"{PROJ}/*/{sid}.jsonl")
+    if not files:
+        return None, None
+    name, first = None, None
+    with open(files[0], errors="replace") as f:
+        for line in f:
+            if '"custom-title"' in line:
+                try: name = json.loads(line).get("customTitle") or name
+                except ValueError: pass
+            elif first is None and '"type":"user"' in line:
+                try:
+                    c = json.loads(line)["message"]["content"]
+                    c = c if isinstance(c, str) else " ".join(
+                        x.get("text", "") for x in c if isinstance(x, dict))
+                    if c.strip() and not c.lstrip().startswith("<"):
+                        first = " ".join(c.split())[:40]
+                except (ValueError, KeyError, TypeError): pass
+    return name, first
+
+def esc(s):
+    return s.replace("\\", "\\\\").replace('"', '\\"')
+
+def main():
+    apply = "--apply" in sys.argv
+    plan = []
+    for wid, tty, cur in tabs():
+        sid, args = session_on_tty(tty)
+        if not args:
+            print(f"skip  {tty:<14} (no claude process)"); continue
+        if not sid:
+            print(f"skip  {tty:<14} (claude without session id: {args[:50]})"); continue
+        name, first = name_of(sid)
+        title = name or (f"~ {first}" if first else sid[:8])
+        title = f"{title} · {sid[:6]}"
+        mark = "same" if cur == title else "SET "
+        print(f"{mark}  {tty:<14} {sid[:8]}  →  {title}")
+        if cur != title:
+            plan.append((tty, title))
+    print(f"\n{len(plan)} tab(s) would change." if not apply else "")
+    if not apply:
+        print("DRY RUN — nothing changed. Re-run with --apply.")
+        return
+    for tty, title in plan:
+        osa(f'''tell application "Terminal"
+  repeat with w in windows
+    repeat with t in tabs of w
+      if tty of t is "{esc(tty)}" then set custom title of t to "{esc(title)}"
+    end repeat
+  end repeat
+end tell''')
+        print(f"set   {tty}  {title}")
+
+if __name__ == "__main__":
+    main()
