@@ -513,7 +513,11 @@ def handle(occ, a, seen, use_shortcut):
         (run / 'reply.md').write_text(md, encoding='utf-8')
         notes_input.save_json(run / 'status.json', dict(status, state='delivering', route=route))
         delivery_started = True
-        if use_shortcut and title_count(occ['title']) == 1:
+        locked = '"CGSSessionScreenIsLocked"=Yes' in subprocess.run(
+            ['ioreg', '-n', 'Root', '-d1'], capture_output=True, text=True).stdout
+        if locked:  # Shortcuts' Notes actions hang while locked: don't burn 45 s, go straight to Re:
+            log(f'{run.name}: screen locked → Re: note')
+        if use_shortcut and not locked and title_count(occ['title']) == 1:
             # Esa 2026-12-09: a hung Shortcut (timeout) left a PCC answer undelivered → silence.
             # If the append fails OR can't be verified in the note, fall back to a "Re:" note.
             try:

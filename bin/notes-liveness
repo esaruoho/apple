@@ -1,0 +1,58 @@
+#!/bin/bash
+# notes-liveness — keeps the Mini's Notes + Shortcuts alive so #tags answer in real time.
+# Runs as a Cloudcity-Boot pane (systems.yaml), never nohup/launchd.
+# Report card: features/notes-liveness.feature
+#
+# Esa 2026-12-09: a #pcc note sat unanswered 10+ min: Notes had stopped syncing from
+# iCloud, and the Shortcut that appends the answer hung. Common cause found: the Mini's
+# screen was LOCKED (Shortcuts' Notes actions hang while locked). Every tick:
+#   1. screen locked?          -> heartbeat says so + Discord alert (can't unlock remotely)
+#   2. Notes hung / not running -> restart Notes
+#   3. Notes open > REFRESH s   -> restart Notes (forces a fresh iCloud fetch; skipped while
+#                                   a notes-process run is generating/delivering)
+#   4. Shortcuts runner hung    -> kill the Shortcuts helpers (they relaunch on demand)
+TICK=${TICK:-60}
+REFRESH=${REFRESH:-900}
+HB=/Users/esaruoho/work/comms/queue/notes-liveness-heartbeat.json
+RUNS=/Users/esaruoho/work/comms/queue/notes-process-runs
+INBOX=/Users/esaruoho/work/comms/queue/pakettibot-inbox
+last_refresh=$(date +%s); alerted=0
+
+t() { # t SECS cmd... : run with a hard timeout, no background daemons left behind
+  local s=$1; shift; perl -e 'alarm shift; exec @ARGV' "$s" "$@"; }
+
+busy() { # a notes-process run mid-flight in the last 15 min?
+  find "$RUNS" -maxdepth 2 -name status.json -mmin -15 -exec grep -l -E '"(generating|delivering)"' {} + 2>/dev/null | grep -q .; }
+
+restart_notes() {
+  echo "$(date +%T) restart Notes ($1)"
+  t 15 osascript -e 'tell application "Notes" to quit' >/dev/null 2>&1
+  /bin/sleep 3; pkill -x Notes; /bin/sleep 2
+  open -g -a Notes; last_refresh=$(date +%s)
+}
+
+while true; do
+  now=$(date +%s); state=ok
+  if ioreg -n Root -d1 | grep -qF '"CGSSessionScreenIsLocked"=Yes'; then
+    state=locked
+    if [ $alerted = 0 ]; then
+      echo "$(date +%T) SCREEN LOCKED - Notes/Shortcuts will stall"
+      printf '!pk say Mini screen is LOCKED - #tag notes will not answer in the note until unlocked (convey fleet --addr cloudcity --open-vnc)\n' \
+        > "$INBOX/notes-liveness-$now.txt"
+      alerted=1
+    fi
+  else
+    alerted=0
+  fi
+  if ! pgrep -x Notes >/dev/null; then restart_notes "not running"
+  elif ! t 20 osascript -e 'tell application "Notes" to count accounts' >/dev/null 2>&1; then restart_notes "hung"
+  elif [ $((now - last_refresh)) -ge $REFRESH ] && ! busy; then restart_notes "periodic iCloud refresh"
+  fi
+  if [ $state = ok ] && ! t 20 shortcuts list >/dev/null 2>&1; then
+    echo "$(date +%T) Shortcuts hung - killing helpers"
+    killall 'Shortcuts Events' BackgroundShortcutRunner siriactionsd 2>/dev/null
+  fi
+  printf '{"at":"%s","ts":%s,"screen":"%s","notes_restarted":%s}\n' \
+    "$(date -u +%FT%TZ)" "$now" "$state" "$last_refresh" > "$HB.tmp" && mv -f "$HB.tmp" "$HB"
+  /bin/sleep "$TICK"
+done
