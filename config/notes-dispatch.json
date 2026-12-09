@@ -76,6 +76,11 @@
       "llm": "notes-brain --only flubuild",
       "llm_timeout": 700,
       "label": "gemma4 26B-A4B (remote machine)"
+    },
+    "#pcc": {
+      "llm": "pcc-brain",
+      "llm_timeout": 660,
+      "label": "Apple PCC (Private Cloud Compute)"
     }
   }
 }

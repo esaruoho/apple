@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""pcc-brain — Apple Foundation Model on Private Cloud Compute (`fm respond --model pcc`), as a brain.
+
+Contract (same as zbook-brain / mlx-brain, used by notes-process --llm and #pcc):
+  question on stdin -> answer on stdout, exit 0; prints "route=pcc" on stderr.
+  exit 75 = PCC unavailable/busy -> notes-process parks the note and retries.
+  Optional: --system TEXT (instructions), --timeout SECONDS.
+Also a plain CLI on the Mini:  echo "question" | pcc-brain     or    pcc-brain "question"
+
+WHY THE DETOUR (verified 2026-12-09): `fm --model pcc` refuses every context except Terminal.app —
+ssh, iTerm panes, `do shell script` and even a real iTerm window all get "Private Cloud Compute is not
+available in this context. Please use the Terminal app." It also refuses when stdin is a file. So this
+writes a .command script and `open -a Terminal`s it (LaunchServices, no Automation prompt); the prompt
+goes in as an ARGUMENT, the answer comes back through a file. Runs on the Mini (macOS 27).
+"""
+import argparse
+import os
+import re
+import subprocess
+import sys
+import time
+import uuid
+from pathlib import Path
+
+WORK = Path(os.environ.get('PCC_BRAIN_DIR', Path.home() / '.local/share/pcc-brain'))
+
+
+def q(path):
+    return "'" + str(path).replace("'", "'\\''") + "'"
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('question', nargs='*')
+    ap.add_argument('--system', default='')
+    ap.add_argument('--timeout', type=int, default=600)
+    a = ap.parse_args()
+    question = ' '.join(a.question).strip() or sys.stdin.read().strip()
+    if not question:
+        print('pcc-brain: empty question', file=sys.stderr)
+        return 2
+    WORK.mkdir(parents=True, exist_ok=True)
+    rid = 'pcc-' + uuid.uuid4().hex[:10]
+    base = WORK / rid
+    Path(f'{base}.prompt').write_text(question)
+    Path(f'{base}.sys').write_text(a.system)
+    instr = f'-i "$(cat {q(f"{base}.sys")})" ' if a.system else ''
+    Path(f'{base}.command').write_text(
+        '#!/bin/zsh\n'
+        f'/usr/bin/fm respond --model pcc --no-stream {instr}"$(cat {q(f"{base}.prompt")})" '
+        f'> {q(f"{base}.out")} 2> {q(f"{base}.err")}\n'
+        f'echo $? > {q(f"{base}.done")}\n'
+        'exit\n')
+    os.chmod(f'{base}.command', 0o755)
+    subprocess.run(['open', '-a', 'Terminal', f'{base}.command'], check=True)
+    t = time.time()
+    done = Path(f'{base}.done')
+    while not done.exists():
+        if time.time() - t > a.timeout:
+            print(f'pcc-brain: no answer after {a.timeout}s', file=sys.stderr)
+            return 75
+        time.sleep(1)
+    time.sleep(0.5)
+    strip = lambda s: re.sub(r'\x1b\[[0-9;]*m', '', s)
+    out = strip(Path(f'{base}.out').read_text(errors='replace')).strip()
+    err = strip(Path(f'{base}.err').read_text(errors='replace')).strip()
+    for ext in ('prompt', 'sys', 'command', 'out', 'err', 'done'):
+        Path(f'{base}.{ext}').unlink(missing_ok=True)
+    if not out or "not available" in err:
+        print(f'pcc-brain: {err[:300] or "empty answer"}', file=sys.stderr)
+        return 75
+    print(out)
+    print('route=pcc', file=sys.stderr)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
