@@ -114,6 +114,20 @@ def other_name(tool, sid):
             return f"gemini: {hits[0].split('/tmp/')[1].split('/')[0]}"
     return tool
 
+def folder_of_tty(tty):
+    """Basename of the working folder of the tool running on this tty."""
+    out = subprocess.run(["ps", "-t", tty.replace("/dev/", ""), "-o", "pid=,args="],
+                         capture_output=True, text=True).stdout
+    for line in out.splitlines():
+        pid, _, args = line.strip().partition(" ")
+        if any(t in args for t in ("claude", "codex", "gemini")):
+            r = subprocess.run(["lsof", "-a", "-p", pid, "-d", "cwd", "-Fn"],
+                               capture_output=True, text=True, timeout=10).stdout
+            for l in r.splitlines():
+                if l.startswith("n/"):
+                    return os.path.basename(l[1:]) or "/"
+    return None
+
 def esc(s):
     return s.replace("\\", "\\\\").replace('"', '\\"')
 
@@ -134,7 +148,12 @@ def main():
             if tool != "claude":
                 name = other_name(tool, sid)
         title = name or (f"~ {first}" if first else sid[:8])
-        title = f"{title} · {sid[:6]}"
+        if title.startswith("gemini: "):
+            title = "gemini"
+        folder = folder_of_tty(tty)
+        # Folder first: the Window menu sorts alphabetically, so tabs group
+        # by project (apple, merlib-dump, rbi …).
+        title = f"{folder} · {title} · {sid[:6]}" if folder else f"{title} · {sid[:6]}"
         mark = "same" if cur == title else "SET "
         print(f"{mark}  {tty:<14} {sid[:8]}  →  {title}")
         if True:
