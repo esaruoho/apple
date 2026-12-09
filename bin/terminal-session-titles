@@ -54,9 +54,17 @@ def tabs():
     return rows
 
 def session_on_tty(tty):
-    out = subprocess.run(["ps", "-t", tty.replace("/dev/", ""), "-o", "args="],
+    out = subprocess.run(["ps", "-t", tty.replace("/dev/", ""), "-o", "pid=,args="],
                          capture_output=True, text=True).stdout
-    for args in out.splitlines():
+    for line in out.splitlines():
+        pid, _, args = line.strip().partition(" ")
+        # Claude records its live session per pid; this also covers plain
+        # `claude` (no --resume) and in-session /resume switches.
+        try:
+            with open(os.path.expanduser(f"~/.claude/sessions/{pid}.json")) as f:
+                return json.load(f)["sessionId"], args
+        except (OSError, ValueError, KeyError):
+            pass
         tool = next((t for t in ("claude", "codex", "gemini") if t in args), None)
         if tool:
             m = UUID.search(args)
