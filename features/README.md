@@ -53,6 +53,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - [The on-device agentic tool-calling loop on the Mini's MLX brain](#mlx-agent-tool-loop) — `mlx-agent-tool-loop.feature`
 - [notes-append-images — append images to an Apple Note, rendered once each](#notes-append-images) — `notes-append-images.feature`
 - [notes-dispatch](#notes-dispatch) — `notes-dispatch.feature`
+- [The Mini keeps Notes and Shortcuts alive so a #tag note is answered in real time](#notes-liveness) — `notes-liveness.feature`
 - [notes-new creates exactly one new Apple Note without touching anything else](#notes-new) — `notes-new.feature`
 - [a #process tag in a note gets an LLM reply added as rich text, never by rewriting the note](#notes-process) — `notes-process.feature`
 - [notes-variants — N near-duplicate notes → MASTER consensus + branches](#notes-variants) — `notes-variants.feature`
@@ -1125,6 +1126,25 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - #rfz — Flubuild (#rest) + MLX Qwen + ZBook + Apple FM in one note — `@built @hw-verified`
 
 **Grade:** @built ×6 · @hw-verified ×3 · @sim-verified ×1 · @untested ×2
+
+
+<a id="notes-liveness"></a>
+## The Mini keeps Notes and Shortcuts alive so a #tag note is answered in real time
+
+`features/notes-liveness.feature` · [session](notes-liveness.session.md)
+
+**What it does:** Background: Given on 2026-12-09 a "#pcc" note from the iPhone sat unanswered for 10+ minutes And the cause was the Mini's screen being LOCKED: Notes stopped syncing and the "notes-process-append 2" Shortcut hung (45 s timeout, answer left undelivered)
+
+**Behaviour (6 scenarios):**
+
+- a failed or unverified append still delivers the answer — `@built @hw-verified`
+- a locked screen skips the Shortcut entirely — `@built @untested`
+- the watchdog restarts a hung or stale Notes — `@built @untested`
+- the watchdog unhangs Shortcuts — `@built @untested`
+- a locked screen is announced once — `@built @untested`
+- the pane runs under Cloudcity-Boot — `@todo`
+
+**Grade:** @built ×5 · @hw-verified ×1 · @todo ×1 · @untested ×4
 
 
 <a id="notes-new"></a>

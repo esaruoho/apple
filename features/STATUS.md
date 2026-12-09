@@ -57,6 +57,7 @@
 | mlx-agent-tool-loop | 10 | ✗ | — | ✓ | @built @hw-verified @sim-verified |
 | notes-append-images | 3 | ✗ | — | ✓ | @built @designed @hw-verified @untested |
 | notes-dispatch | 6 | ✗ | — | ✓ | @built @hw-verified @sim-verified @untested |
+| notes-liveness | 6 | ✗ | — | ✓ | @built @hw-verified @todo @untested |
 | notes-new | 6 | ✗ | — | ✓ | @built @designed @hw-verified @untested |
 | notes-process | 28 | ✗ | — | ✓ | @built @designed @hw-verified @sim-verified @untested |
 | notes-variants | 8 | ✗ | — | — | @built @sim-verified @todo @untested |
@@ -86,8 +87,8 @@
 | ws-snapshot | 4 | ✗ | — | ✓ | @built @hw-verified @todo @untested |
 
 ## Tally (computed)
-- Cards: 74
+- Cards: 75
 - Build-verified: 9
 - Runtime-verified: 10 full + 5 partial
-- **Hardware-verified: 33**  ·  hardware-untested: 0
+- **Hardware-verified: 34**  ·  hardware-untested: 0
 
