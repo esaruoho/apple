@@ -93,6 +93,27 @@ def name_of(sid):
                 except (ValueError, KeyError, TypeError): pass
     return name, first
 
+def other_name(tool, sid):
+    """Names for non-Claude tools: codex keeps thread_name in
+    ~/.codex/session_index.jsonl; gemini keeps no session name, so use the
+    project folder its chat lives under (~/.gemini/tmp/<project>/chats)."""
+    if tool == "codex":
+        name = None
+        try:
+            with open(os.path.expanduser("~/.codex/session_index.jsonl")) as f:
+                for line in f:
+                    if sid in line:
+                        try: name = json.loads(line).get("thread_name") or name
+                        except ValueError: pass
+        except OSError:
+            pass
+        return f"codex: {name}" if name else "codex"
+    if tool == "gemini":
+        hits = glob.glob(os.path.expanduser(f"~/.gemini/tmp/*/chats/session-*{sid[:8]}*.jsonl"))
+        if hits:
+            return f"gemini: {hits[0].split('/tmp/')[1].split('/')[0]}"
+    return tool
+
 def esc(s):
     return s.replace("\\", "\\\\").replace('"', '\\"')
 
@@ -111,7 +132,7 @@ def main():
         if not (name or first):
             tool = next(t for t in ("claude", "codex", "gemini") if t in args)
             if tool != "claude":
-                name = tool
+                name = other_name(tool, sid)
         title = name or (f"~ {first}" if first else sid[:8])
         title = f"{title} · {sid[:6]}"
         mark = "same" if cur == title else "SET "
