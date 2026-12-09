@@ -28,7 +28,7 @@
 | dualcam | 6 | ✗ | — | ✓ | @built @hw-verified @note |
 | email-math-renderer | 3 | ✗ | — | — | @built @sim-verified |
 | filechat | 7 | ✗ | — | ✓ | @built @hw-verified @untested |
-| find-my | 8 | ✗ | — | ✓ | @built @dry-run-verified @hw-verified @note @verified |
+| find-my | 9 | ✗ | — | ✓ | @built @dry-run-verified @hw-verified @note @verified |
 | finder-settings | 7 | ✗ | — | — | @built @note |
 | fleet-identity-and-view | 10 | ✓ | ✓ | — | @build-verified @ops-verified @runtime-verified |
 | fleet-tailnet | 8 | ✗ | — | ✓ | @built @hw-verified |

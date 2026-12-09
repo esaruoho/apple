@@ -115,3 +115,12 @@ Feature: Find My — open the right tab and surface the right person/device
     Then it runs find-my ping "Olga iPhone 12 Pro" — same AX path as findmy
     # cite: bin/findolga; verified 2026-12-09 with --dry-run ONLY (reached Play Sound, did not
     # press it — she was driving). First real press is the live test.
+
+  @built @dry-run-verified
+  Scenario: works when another device's info panel is already open — and never rings the wrong phone
+    Given a previous run left esaiPhone16Pro's info popover open (it HIDES the tab bar)
+    When Esa types findolga
+    Then findmy-ping first dismisses the popover (AXCancel, else PopoverDismissRegion press)
+    And presses Play Sound ONLY when the panel's PrimaryLabel equals the requested name
+    # bug found 2026-12-09: before this, findolga aborted "couldn't find the Devices tab" (safe, useless)
+    # verified: findmy --dry-run ⇄ findolga --dry-run both directions land on the right panel

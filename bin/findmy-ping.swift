@@ -71,9 +71,34 @@ func press(_ e: AXUIElement, _ what: String) {
     usleep(400_000)
 }
 
+// An open device popover (from a previous run) hides the tab bar. Dismiss it first:
+// AXCancel on the popover, else press the PopoverDismissRegion. Bounded; never a button.
+func byIdentifier(_ e: AXUIElement, _ id: String, _ d: Int = 0) -> AXUIElement? {
+    if d > 8 { return nil }
+    if (attr(e, "AXIdentifier") as? String) == id { return e }
+    for c in (attr(e, "AXChildren") as? [AXUIElement]) ?? [] { if let f = byIdentifier(c, id, d + 1) { return f } }
+    return nil
+}
+for _ in 0..<6 {
+    guard let pop = find(root, { r, _ in r == "AXPopover" }) else { break }
+    _ = AXUIElementPerformAction(pop, "AXCancel" as CFString)
+    usleep(400_000)
+    if find(root, { r, _ in r == "AXPopover" }) != nil, let region = byIdentifier(root, "PopoverDismissRegion") {
+        _ = AXUIElementPerformAction(region, "AXPress" as CFString)
+        usleep(400_000)
+    }
+}
+
 press(waitFor("the Devices tab", seconds: 10) { $0 == "AXRadioButton" && $1 == "Devices" }, "Devices tab")
 press(waitFor("device '\(name)'") { $0 == "AXStaticText" && ($1 == name || $1.hasPrefix(name + ",")) }, name)
 press(waitFor("the More Info button") { $0 == "AXButton" && $1 == "More Info" }, "More Info")
+// The open panel must be THIS device's (its PrimaryLabel) — never press a stale panel's
+// Play Sound, which would ring the wrong phone.
+let deadline = Date().addingTimeInterval(8)
+while (byIdentifier(root, "PrimaryLabel").flatMap { attr($0, "AXDescription") as? String }) != name {
+    if Date() > deadline { print("findmy-ping: the open panel isn't '\(name)' — not pressing Play Sound"); exit(3) }
+    usleep(250_000)
+}
 let sound = waitFor("the Play Sound button") { $0 == "AXButton" && $1.hasPrefix("Play Sound,") }
 if dryRun { print("findmy-ping: dry run — Play Sound found for \(name), not pressed"); exit(0) }
 press(sound, "Play Sound")
