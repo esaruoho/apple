@@ -361,7 +361,7 @@ def shortcut_match_title(title):
     trailing '…' that the real name doesn't have → no match → Notes pops its note PICKER and the
     run hangs (Esa 2026-12-09). Cut at the first '…' or '#tag' so 'contains' always matches."""
     t = title.split('…', 1)[0]
-    t = re.split(r'\s#\w', ' ' + t, 1)[0]
+    t = re.split(r'\s#\w', ' ' + t, maxsplit=1)[0]
     return t.strip() or title.strip()
 
 
@@ -527,7 +527,11 @@ def handle(occ, a, seen, use_shortcut):
             ['ioreg', '-n', 'Root', '-d1'], capture_output=True, text=True).stdout
         if locked:  # Shortcuts' Notes actions hang while locked: don't burn 45 s, go straight to Re:
             log(f'{run.name}: screen locked → Re: note')
-        if use_shortcut and not locked and title_count(occ['title']) == 1:
+        mt = shortcut_match_title(occ['title'])
+        with db() as c:  # 'Name contains' must hit exactly ONE note, or it appends to the wrong one
+            n_contains = c.execute('select count(*) from ZICCLOUDSYNCINGOBJECT where ZTITLE1 like ? '
+                                   'and coalesce(ZMARKEDFORDELETION,0)=0', ('%' + mt + '%',)).fetchone()[0]
+        if use_shortcut and not locked and title_count(occ['title']) == 1 and n_contains == 1:
             # Esa 2026-12-09: a hung Shortcut (timeout) left a PCC answer undelivered → silence.
             # If the append fails OR can't be verified in the note, fall back to a "Re:" note.
             try:
