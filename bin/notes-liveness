@@ -17,6 +17,9 @@ HB=/Users/esaruoho/work/comms/queue/notes-liveness-heartbeat.json
 RUNS=/Users/esaruoho/work/comms/queue/notes-process-runs
 INBOX=/Users/esaruoho/work/comms/queue/pakettibot-inbox
 last_refresh=$(date +%s); alerted=0
+# Esa 2026-12-09 "keep the screen open": display sleep (60 min) locked the Mini.
+# caffeinate -d holds the display awake for exactly as long as this pane lives (-w $$).
+caffeinate -d -i -w $$ &
 
 t() { # t SECS cmd... : run with a hard timeout, no background daemons left behind
   local s=$1; shift; perl -e 'alarm shift; exec @ARGV' "$s" "$@"; }
