@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# iphone — make my iPhone play its sound via Find My.app. Thin alias of `find-my ping`.
+# FEATURE-CARD >> features/find-my.feature
+exec "$(dirname "$0")/find-my" ping "$@"

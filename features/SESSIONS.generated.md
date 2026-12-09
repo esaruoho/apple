@@ -8,7 +8,7 @@
 > Metadata only -- no conversation content is copied into the repo. The list
 > reflects the machine it was generated on (transcripts are local).
 
-**32 card conversations** plugged in:
+**34 card conversations** plugged in:
 
 ### `84e995e8-69d7-418f-82b9-0218e990f902`  (2026-11-09)
 - Resume: `claude --resume 84e995e8-69d7-418f-82b9-0218e990f902`
@@ -188,3 +188,15 @@
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/0bde6d64-891f-4661-830b-c7b05c3d06ec.jsonl
 - Tooling touched: INDEX.md, STATUS.md, cards.conf, gen-sessions.py, gen-status.py, print-card.py
 - Cards touched (23): aimeat-email-pdf.feature, aimeat-roundtable.feature, aimeat-whiteboard.feature, apple-harness.feature, converse-to-obsidian.feature, filechat.feature, fm-converse.feature, fm-mlx-dry.feature, iphone-compass.feature, me-address.feature, me-location.feature, mlx-agent-tool-loop.feature, notes-append-images.feature, notes-new.feature … (+9)
+
+### `7fb81fad-0824-4664-b49b-fae0e4244141`  (2026-12-09)
+- Resume: `claude --resume 7fb81fad-0824-4664-b49b-fae0e4244141`
+- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/7fb81fad-0824-4664-b49b-fae0e4244141.jsonl
+- Tooling touched: INDEX.md, STATUS.md
+- Cards touched (4): ccfm-rename.feature, filechat.feature, obsidian-process.feature, transcript-vault-email-analysis.feature
+
+### `98e80a0b-1e5b-495e-ab47-6ba2e4569a99`  (2026-12-09)
+- Resume: `claude --resume 98e80a0b-1e5b-495e-ab47-6ba2e4569a99`
+- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/98e80a0b-1e5b-495e-ab47-6ba2e4569a99.jsonl
+- Tooling touched: INDEX.md
+- Cards touched (4): filechat.feature, find-my.feature, obsidian-process.feature, transcript-vault-email-analysis.feature

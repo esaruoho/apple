@@ -8,6 +8,11 @@
 #   find-my people  [label]    People tab   (label is cosmetic — for the echo only)
 #   find-my devices [label]    Devices tab
 #   find-my items   [label]    Items tab    (AirTags etc.)
+#   find-my ping    [device] [--dry-run]
+#                              make the device PLAY ITS SOUND (default: $FINDMY_PHONE or
+#                              esaiPhone16Pro). Driven by bin/findmy-ping.swift over the AX API —
+#                              device rows ARE pressable through AX, just not through System
+#                              Events (too slow; it crashed Find My). See the feature card.
 #
 # We CLICK the View ▸ <tab> menu item rather than send the ⌘1/⌘2/⌘3 chord: the keystroke
 # gets swallowed when a device/person row has focus (so it failed when Find My was already
@@ -17,11 +22,25 @@
 set -uo pipefail
 
 tab="${1:-people}"; label="${2:-}"
+
+if [ "$tab" = "ping" ]; then
+  here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+  src="$here/findmy-ping.swift"
+  bin="${XDG_CACHE_HOME:-$HOME/.cache}/apple/findmy-ping"
+  if [ ! -x "$bin" ] || [ "$src" -nt "$bin" ]; then
+    mkdir -p "$(dirname "$bin")"
+    xcrun swiftc -O "$src" -o "$bin" || { echo "find-my: couldn't compile findmy-ping"; exit 1; }
+  fi
+  shift
+  dev=""; extra=()
+  for a in "$@"; do case "$a" in --*) extra+=("$a");; *) dev="$a";; esac; done
+  exec timeout 40 "$bin" "${dev:-${FINDMY_PHONE:-esaiPhone16Pro}}" ${extra[@]+"${extra[@]}"}
+fi
 case "$tab" in
   people)  menu="People"  ;;
   devices) menu="Devices" ;;
   items)   menu="Items"   ;;
-  *) echo "find-my: tab must be people|devices|items (got '$tab')"; exit 2 ;;
+  *) echo "find-my: tab must be people|devices|items|ping (got '$tab')"; exit 2 ;;
 esac
 
 open -b com.apple.findmy 2>/dev/null || { echo "find-my: couldn't open Find My"; exit 1; }

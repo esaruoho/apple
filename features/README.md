@@ -485,13 +485,19 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 
 `features/find-my.feature` · [session](find-my.session.md)
 
-**Behaviour (5 scenarios):**
+**Behaviour (7 scenarios):**
 
 - "find" and the wife phrasings all route to the wife (Olga)
 - devices and phone phrasings route distinctly
 - it RELIABLY switches tab even when Find My is already open on another tab
-- there is NO row selection — Find My takes no text input
+- there is NO row selection BY KEYSTROKE — Find My takes no text input
 - one tool, three bindings — DRY, not three near-copies
+- "findmy" makes the iPhone play its sound — `@built @hw-verified`
+- ping can never press Erase or Remove — `@built`
+
+**How it does it:** **Source files:** `bin/findmy-ping.swift`
+
+**Grade:** @built ×2 · @hw-verified ×1
 
 
 <a id="finder-settings"></a>

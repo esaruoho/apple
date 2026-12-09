@@ -32,6 +32,10 @@
 #                   row. (An earlier build typed the name as "best-effort type-select" —
 #                   that was dead code, removed once confirmed Find My ignores keystrokes
 #                   beyond ⌘1/⌘2/⌘3.) The `label` arg is now cosmetic (echo hint only).
+#     • SUPERSEDED 2026-12-09 for ROWS: keystrokes can't select a row, but the AX API CAN —
+#                   rows are AXStaticText with AXPress. Only System Events was too slow
+#                   (and a deep System Events walk CRASHED Find My twice). Direct AXUIElement
+#                   reads the whole tree in ~0.1 s → `find-my ping` (bin/findmy-ping.swift).
 #
 # REPORT-CARD LEGEND
 #   @verified  reproduced on a real Mac (screenshot/dry-run cited)
@@ -74,7 +78,7 @@ Feature: Find My — open the right tab and surface the right person/device
     #   and the earlier keystroke build left it stuck on Devices (the bug this fixes)
 
   @note
-  Scenario: there is NO row selection — Find My takes no text input
+  Scenario: there is NO row selection BY KEYSTROKE — Find My takes no text input
     Given Find My has no search field and no list type-select (only ⌘1/⌘2/⌘3 switch tabs)
     Then find-my switches to the right tab and stops; the target is in the list, you pick it
     And no keystrokes beyond the tab are sent (an earlier "type the name" build was dead code)
@@ -87,3 +91,19 @@ Feature: Find My — open the right tab and surface the right person/device
     Then bin/find-my <tab> [label] is the single mechanism; findwife/finddevices/findphone
       are thin apple-do bindings that pin the tab (label is a cosmetic echo hint)
     # echoes the reuse-before-rerolling rule raised earlier this session
+
+  @built @hw-verified
+  Scenario: "findmy" makes the iPhone play its sound
+    Given Find My exposes Devices tab, device rows, "More Info" and "Play Sound,<state>" over AX
+    When Esa types findmy (or findphone / myphone / iphone, or find-my ping [device])
+    Then bin/findmy-ping presses Devices → the row → More Info → Play Sound via AXUIElement
+    And the default device is $FINDMY_PHONE or "esaiPhone16Pro"
+    # cite: bin/findmy-ping.swift; bin/find-my (ping branch, compiles to ~/.cache/apple/findmy-ping)
+    # verified 2026-12-09: button went "Play Sound,Off" → "Play Sound,Connecting…"
+
+  @built
+  Scenario: ping can never press Erase or Remove
+    Given Play Sound, Erase This Device and Remove This Device share id FMPlatterButton
+    Then findmy-ping matches ONLY exact labels (Devices / <name> / More Info / "Play Sound,")
+    And any step not found aborts with exit 3 — nothing guessed; --dry-run stops before Play Sound
+    # cite: bin/findmy-ping.swift waitFor() matchers
