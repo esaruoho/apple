@@ -107,3 +107,11 @@ Feature: Find My — open the right tab and surface the right person/device
     Then findmy-ping matches ONLY exact labels (Devices / <name> / More Info / "Play Sound,")
     And any step not found aborts with exit 3 — nothing guessed; --dry-run stops before Play Sound
     # cite: bin/findmy-ping.swift waitFor() matchers
+
+  @built @dry-run-verified
+  Scenario: "findolga" plays the sound on Olga's iPhone when she asks
+    Given Olga's phone is listed in Find My as "Olga iPhone 12 Pro" (under Olga's Devices)
+    When Esa types findolga
+    Then it runs find-my ping "Olga iPhone 12 Pro" — same AX path as findmy
+    # cite: bin/findolga; verified 2026-12-09 with --dry-run ONLY (reached Play Sound, did not
+    # press it — she was driving). First real press is the live test.

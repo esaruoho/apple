@@ -198,5 +198,5 @@
 ### `98e80a0b-1e5b-495e-ab47-6ba2e4569a99`  (2026-12-09)
 - Resume: `claude --resume 98e80a0b-1e5b-495e-ab47-6ba2e4569a99`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/98e80a0b-1e5b-495e-ab47-6ba2e4569a99.jsonl
-- Tooling touched: INDEX.md
-- Cards touched (4): filechat.feature, find-my.feature, obsidian-process.feature, transcript-vault-email-analysis.feature
+- Tooling touched: INDEX.md, STATUS.md, cards.conf, gen-sessions.py, gen-status.py, print-card.py
+- Cards touched (18): aimeat-email-pdf.feature, aimeat-roundtable.feature, aimeat-whiteboard.feature, apple-harness.feature, ccfm-rename.feature, converse-to-obsidian.feature, filechat.feature, find-my.feature, fm-converse.feature, fm-mlx-dry.feature, iphone-compass.feature, me-address.feature, me-location.feature, mlx-agent-tool-loop.feature … (+4)
