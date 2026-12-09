@@ -81,10 +81,11 @@
 | voicebox-speak-toggle | 9 | ✗ | — | — | @built @note @verified |
 | voicebox-worker | 6 | ✗ | — | — | @built @caveat @self-test @verified-live |
 | voicememo-audio-tag-to-wav | 4 | ✗ | — | ✓ | @built @hw-verified @untested-on-real-tag |
+| ws-ping | 2 | ✗ | — | — | @built @untested |
 | ws-snapshot | 4 | ✗ | — | ✓ | @built @hw-verified @todo @untested |
 
 ## Tally (computed)
-- Cards: 72
+- Cards: 73
 - Build-verified: 9
 - Runtime-verified: 10 full + 5 partial
 - **Hardware-verified: 31**  ·  hardware-untested: 0

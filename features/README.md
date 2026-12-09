@@ -77,6 +77,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - [One button for "Claude talks to me" (server + speech together)](#voicebox-speak-toggle) — `voicebox-speak-toggle.feature`
 - [voicebox-worker — a TTS queue that survives the worker dying mid-job](#voicebox-worker) — `voicebox-worker.feature`
 - [A Voice Memo tagged #audio becomes a .wav sample on disk](#voicememo-audio-tag-to-wav) — `voicememo-audio-tag-to-wav.feature`
+- [ws-ping measures WindowServer responsiveness, the thing a HID Stall actually is](#ws-ping) — `ws-ping.feature`
 - [Record the WindowServer metrics that precede a stall](#ws-snapshot) — `ws-snapshot.feature`
 
 
@@ -1658,6 +1659,21 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - idempotent + atomic — `@built`
 
 **Grade:** @built ×3 · @hw-verified ×1
+
+
+<a id="ws-ping"></a>
+## ws-ping measures WindowServer responsiveness, the thing a HID Stall actually is
+
+`features/ws-ping.feature`
+
+**What it does:** Background: The 5-min ws-snapshot sampler (memory, ports, swap) recorded no difference in the rows before the 2026-12-08 22:15-22:25 stall, and the unified log has no hang/watchdog line for it. Build-up metrics are context; responsiveness is the event.
+
+**Behaviour (2 scenarios):**
+
+- every second, time a WindowServer round-trip — `@built`
+- a real stall shows up — `@untested`
+
+**Grade:** @built ×1 · @untested ×1
 
 
 <a id="ws-snapshot"></a>

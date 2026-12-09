@@ -16,12 +16,6 @@
 - Tooling touched: INDEX.md, STATUS.md, cards.conf, gen-sessions.py, gen-status.py, print-card.py
 - Cards touched (16): aimeat-email-pdf.feature, aimeat-roundtable.feature, aimeat-whiteboard.feature, apple-harness.feature, converse-to-obsidian.feature, fm-converse.feature, fm-mlx-dry.feature, me-address.feature, me-location.feature, mlx-agent-tool-loop.feature, notes-append-images.feature, notes-new.feature, notes-process.feature, rec-audio.feature … (+2)
 
-### `97079898-dc66-4b30-93f4-912e439fdf6c`  (2026-11-08)
-- Resume: `claude --resume 97079898-dc66-4b30-93f4-912e439fdf6c`
-- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/97079898-dc66-4b30-93f4-912e439fdf6c.jsonl
-- Tooling touched: INDEX.md, STATUS.md, cards.conf, gen-sessions.py, gen-status.py, print-card.py
-- Cards touched (17): aimeat-email-pdf.feature, aimeat-roundtable.feature, aimeat-whiteboard.feature, apple-harness.feature, converse-to-obsidian.feature, fm-converse.feature, iphone-compass.feature, me-address.feature, me-location.feature, mlx-agent-tool-loop.feature, notes-append-images.feature, notes-new.feature, notes-process.feature, rec-audio.feature … (+3)
-
 ### `84e995e8-69d7-418f-82b9-0218e990f902`  (2026-11-09)
 - Resume: `claude --resume 84e995e8-69d7-418f-82b9-0218e990f902`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/84e995e8-69d7-418f-82b9-0218e990f902.jsonl
@@ -183,14 +177,20 @@
 - Tooling touched: INDEX.md
 - Cards touched (2): filechat.feature, obsidian-process.feature
 
-### `df335c90-22ed-4f7f-83b9-48aade18de1b`  (2026-12-06 → 2026-12-08)
+### `df335c90-22ed-4f7f-83b9-48aade18de1b`  (2026-12-06 → 2026-12-09)
 - Resume: `claude --resume df335c90-22ed-4f7f-83b9-48aade18de1b`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/df335c90-22ed-4f7f-83b9-48aade18de1b.jsonl
-- Tooling touched: INDEX.md
-- Cards touched (3): filechat.feature, obsidian-process.feature, ws-snapshot.feature
+- Tooling touched: INDEX.md, STATUS.md
+- Cards touched (6): filechat.feature, obsidian-process.feature, voicebox-speak-toggle.feature, voicebox-worker.feature, voicememo-audio-tag-to-wav.feature, ws-snapshot.feature
 
 ### `5fe5dc7f-3f88-463f-b850-1d8bc282c2ca`  (2026-12-07)
 - Resume: `claude --resume 5fe5dc7f-3f88-463f-b850-1d8bc282c2ca`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/5fe5dc7f-3f88-463f-b850-1d8bc282c2ca.jsonl
 - Tooling touched: INDEX.md, STATUS.md
 - Cards touched (3): filechat.feature, obsidian-process.feature, transcript-vault-email-analysis.feature
+
+### `0bde6d64-891f-4661-830b-c7b05c3d06ec`  (2026-12-08 → 2026-12-09)
+- Resume: `claude --resume 0bde6d64-891f-4661-830b-c7b05c3d06ec`
+- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/0bde6d64-891f-4661-830b-c7b05c3d06ec.jsonl
+- Tooling touched: INDEX.md
+- Cards touched (4): filechat.feature, obsidian-process.feature, transcript-vault-email-analysis.feature, ws-ping.feature

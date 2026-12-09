@@ -67,3 +67,25 @@ Every 5 min, one TSV row to `~/Library/Logs/ws-snapshot.tsv` (survives a reboot,
 | new_ws_reports | new WindowServer/stall/hang reports since last row | the event itself | 0 |
 
 **When a stall happens:** the last rows before it are the evidence; pair them with the `.spin` / watchdog report in `/Library/Logs/DiagnosticReports/`. Stop sampler: kill the `ws-snapshot --loop` process. Sampler runs under this Claude session (not launchd).
+
+## When are WindowServer's Mach ports released? (2026-12-08 test)
+Each app that draws on screen gets a connection to WindowServer, and every window, surface (IOSurface), event stream and so on is a Mach port held in WindowServer. They are released when the app closes that window/surface, or all at once when the app process exits (the kernel turns the app's end into a dead name and WindowServer is notified and frees its side).
+Test: before 10351 → TextEdit launched in background 10563 (+212) → after TextEdit gone 10362 (+11, noise from other apps). So release works normally on app exit.
+A real leak = the count only climbs over days, never coming back down when apps quit. Two ways that happens: (1) a long-running app keeps making windows/surfaces without freeing them (its own leak — quitting that app releases them), (2) a WindowServer bug that forgets to free (only logout/reboot releases them). ws-snapshot's ws_ports column shows which shape we are in.
+| 16:46 | 2d 4h38 | none | real 5.30 GB (from 5.40), ports 10854 (+580 in 66 min), pageins +2268, swap 15.3 GB (from 17.9) | same; ports climbing — watch |
+| 18:46 | 2d 6h38 | none | real 5.46 GB, ports 10776 (flat), pageins 66555 (+3.4k/2h), swap 16.9 GB; Terminal 1.7 GB, Sublime 6.0 GB | same |
+| 20:56 | 2d 8h48 | none | real 5.54 GB (slow +), ports 11790 (+1000/2h), pageins 70366 (+3.8k), swap 16.5 GB; LOAD 22 (syncthing 70%, 2x CGPDFService 58%, kernel_task 49%) | same, but heavy pressure — sampler rows slipping (last 20:37) |
+| 22:46 Dec 8 | 17 min (RESTARTED 22:29) | new shutdown_stall 22:29:16 (the restart) | WS real 2.07 GB fresh, swap 0.2 GB | reset; stall episode ~22:15-22:25 before restart, lead-up in ws-snapshot.tsv |
+| 00:46 Dec 9 | 2h17 | none | WS real 5.00 GB (2.07 at boot → back to pre-stall level in ~2 h), ports 7234, swap 5.8 GB; Sublime 5.9 GB again | worse-trend: WS refilled fast after restore |
+| 02:46 Dec 9 | 4h17 | none | WS real 4.99 GB (flat), ports 7326, swap 5.6 GB, idle 2h21 | same — plateaued |
+| 04:46 Dec 9 | 6h17 | none | WS real 4.98 GB, ports 7341, swap 5.5 GB, idle 4h22 | same — flat |
+| 06:46 Dec 9 | 8h17 | none | WS real 4.99 GB, ports 7426, swap 5.1 GB, idle 6h22 | same — flat |
+| 08:46 Dec 9 | 10h17 | none | WS real 5.00 GB, ports 7461, swap 5.0 GB, idle 8h22 | same — flat |
+| 10:46 Dec 9 | 12h17 | none | WS real 4.99 GB, ports 7423, swap 5.0 GB, idle 10h22 | same — flat |
+
+## 2026-12-09 12:15 — correction: the monitoring was watching build-up, not the stall
+- Checked the 5-min `ws-snapshot` rows from 21:04 to 22:24 on Dec 8. The stall (~22:15-22:25) left no mark: WS memory ~5.6 GB, ports ~11.2k, threads 20-23, the same as every row for hours before. The first changed row is 22:24:53 (memory 2034 MB = WindowServer already restarted).
+- The unified log for 22:05-22:30 has no watchdog/hang/unresponsive line for WindowServer, only the routine "Clearing datagram buffer" lines seen all evening.
+- So "clean" in the table above meant "no crash report and memory flat". It never measured whether WindowServer was answering.
+- **New: `bin/ws-ping`** asks WindowServer for its window list once a second and times the reply — the main-thread responsiveness that stalls. Output `~/Library/Logs/ws-ping.tsv`: SLOW row for any reply over 250 ms; MIN summary each minute with max_gap_ms, so a reply that never comes still shows as a gap. `ws-snapshot` stays as context.
+- Not proven yet: no stall since it started. Test = the next Cmd-Tab freeze; note the time.
