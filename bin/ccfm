@@ -1,5 +1,6 @@
 #!/bin/bash
 # ccfm — Apple's on-device LLM (FoundationModels). Self-building Swift, no deps.
+# Report card: features/ccfm-rename.feature
 # macOS 26 (Tahoe) only, with Apple Intelligence enabled. On the fleet that's
 # the Mac Mini; on an older macOS this prints a clear message instead of failing.
 #

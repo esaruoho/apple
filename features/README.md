@@ -16,6 +16,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - [AppleBar — what the session accomplished](#applebar-session) — `applebar-session.feature`
 - [The architecture of any repository, whitelabeled](#archof) — `archof.feature`
 - [Arm the Apple skill into the Mini's on-device chat brain](#arm-apple-skill) — `arm-apple-skill.feature`
+- [ccfm is ours, fm is Apple's](#ccfm-rename) — `ccfm-rename.feature`
 - [Cloud images carry readable reproducible source documents](#cloud-source-markdown) — `cloud-source-markdown.feature`
 - [converse-to-obsidian — linked Markdown views of Converse sessions](#converse-to-obsidian) — `converse-to-obsidian.feature`
 - [On-device dictation button](#dictation-button) — `dictation-button.feature`
@@ -322,6 +323,23 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - Qwen3-4B thinking mode is verbose
 
 **Grade:** @built ×15 · @hw-verified ×11
+
+
+<a id="ccfm-rename"></a>
+## ccfm is ours, fm is Apple's
+
+`features/ccfm-rename.feature` · [session](ccfm-rename.session.md)
+
+**What it does:** macOS 27 ships Apple's own `fm` CLI (/usr/bin/fm: respond/chat, --model system|pcc). Ours shadowed it in PATH, so `fm` meant two different tools. Ours is now `ccfm`.
+
+**Behaviour (4 scenarios):**
+
+- on the Mini, bare fm is Apple's — `@hw-verified`
+- ccfm still answers, on the Mini and via fmremote from the laptop — `@hw-verified`
+- every caller that executed bin/fm now executes ccfm — `@built`
+- #applefm in Notes answers end to end through ccfm — `@untested`
+
+**Grade:** @built ×1 · @hw-verified ×2 · @untested ×1
 
 
 <a id="cloud-source-markdown"></a>

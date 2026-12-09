@@ -20,6 +20,7 @@
 | applebar-session | 8 | ✗ | — | — | @built @leak-fixed @shipped @verified |
 | archof | 6 | ✗ | — | — | @built @stock @verified |
 | arm-apple-skill | 17 | ✗ | — | ✓ | @built @hw-verified @observed |
+| ccfm-rename | 4 | ✗ | — | ✓ | @built @hw-verified @untested |
 | cloud-source-markdown | 6 | ✓ | ✓ | — | @code-verified @runtime-verified @sim-verified @stock |
 | converse-to-obsidian | 7 | ✓ | ✓ | — | @build-verified @built @code-verified @runtime-verified |
 | dictation-button | 10 | ✗ | — | — | @built @note @todo @untested @verified |
@@ -85,8 +86,8 @@
 | ws-snapshot | 4 | ✗ | — | ✓ | @built @hw-verified @todo @untested |
 
 ## Tally (computed)
-- Cards: 73
+- Cards: 74
 - Build-verified: 9
 - Runtime-verified: 10 full + 5 partial
-- **Hardware-verified: 31**  ·  hardware-untested: 0
+- **Hardware-verified: 32**  ·  hardware-untested: 0
 
