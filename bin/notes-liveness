@@ -12,7 +12,7 @@
 #                                   a notes-process run is generating/delivering)
 #   4. Shortcuts runner hung    -> kill the Shortcuts helpers (they relaunch on demand)
 TICK=${TICK:-60}
-REFRESH=${REFRESH:-900}
+REFRESH=${REFRESH:-120}   # Esa 2026-12-10: 15 min left a phone note unsynced; 2 min = near real time
 HB=/Users/esaruoho/work/comms/queue/notes-liveness-heartbeat.json
 RUNS=/Users/esaruoho/work/comms/queue/notes-process-runs
 INBOX=/Users/esaruoho/work/comms/queue/pakettibot-inbox
