@@ -111,18 +111,31 @@ if listMode {   // print every device row's name (text before the first ", "), o
 }
 
 // Up to two attempts: switching from another device's panel can swallow the first row press.
-for attempt in 1...2 {
-dismissPopover()
-press(waitFor("the Devices tab", seconds: 10) { $0 == "AXRadioButton" && $1 == "Devices" }, "Devices tab")
-press(waitFor("device '\(name)'") { $0 == "AXStaticText" && ($1 == name || $1.hasPrefix(name + ",")) }, name)
-press(waitFor("the More Info button") { $0 == "AXButton" && $1 == "More Info" }, "More Info")
-// The open panel must be THIS device's (its PrimaryLabel) — never press a stale panel's
-// Play Sound, which would sound the wrong phone.
-let deadline = Date().addingTimeInterval(5)
-while panelTitle() != name && Date() < deadline { usleep(250_000) }
-if panelTitle() == name { break }
-if attempt == 2 { print("findmy-ping: the open panel isn't '\(name)' — not pressing Play Sound"); exit(3) }
+// Up to three attempts at steps 1–4: switching from another device's panel, or a slow redraw,
+// can swallow a press. A step that's still missing on the LAST attempt aborts (exit 3).
+func tryFind(_ seconds: Double, _ match: @escaping (String, String) -> Bool) -> AXUIElement? {
+    let deadline = Date().addingTimeInterval(seconds)
+    while Date() < deadline { if let e = find(root, match) { return e }; usleep(250_000) }
+    return nil
 }
+var lastMiss = ""
+var landed = false
+for _ in 1...3 {
+    dismissPopover()
+    guard let tab = tryFind(10, { $0 == "AXRadioButton" && $1 == "Devices" }) else { lastMiss = "the Devices tab"; continue }
+    press(tab, "Devices tab")
+    guard let row = tryFind(8, { $0 == "AXStaticText" && ($1 == name || $1.hasPrefix(name + ",")) }) else { lastMiss = "device '\(name)'"; continue }
+    press(row, name)
+    guard let info = tryFind(6, { $0 == "AXButton" && $1 == "More Info" }) else { lastMiss = "the More Info button"; continue }
+    press(info, "More Info")
+    // The open panel must be THIS device's (its PrimaryLabel) — never press a stale panel's
+    // Play Sound, which would sound the wrong phone.
+    let deadline = Date().addingTimeInterval(5)
+    while panelTitle() != name && Date() < deadline { usleep(250_000) }
+    if panelTitle() == name { landed = true; break }
+    lastMiss = "an info panel titled '\(name)'"
+}
+if !landed { print("findmy-ping: couldn't find \(lastMiss) after 3 tries — not pressing Play Sound"); exit(3) }
 let sound = waitFor("the Play Sound button") { $0 == "AXButton" && $1.hasPrefix("Play Sound,") }
 if dryRun { print("findmy-ping: dry run — Play Sound found for \(name), not pressed"); exit(0) }
 press(sound, "Play Sound")

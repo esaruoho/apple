@@ -1,9 +1,9 @@
 ---
-description: Locate any Find My device (make it play its sound) from the terminal (findme / findmy / findolga / find<key>) by pressing Find My.app's own buttons over the Accessibility API — no dictionary, no iCloud API, names kept private.
+description: Locate any Find My device (make it play its sound) from the terminal (findme / findmy / findwife / find<key>) by pressing Find My.app's own buttons over the Accessibility API — no dictionary, no iCloud API, names kept private.
 ---
 # Find My: play a sound from the terminal
 
-Type `findme` (or `findmy`) and Find My makes your iPhone play its sound so you can locate it. `findolga` does the same for Olga's. Any
+Type `findme` (or `findmy`) and Find My makes your iPhone play its sound so you can locate it. `findwife` does the same for your wife's. Any
 `find<key>` works once `<key>` is mapped to a device.
 
 ## The problem
@@ -42,9 +42,9 @@ The flow (`bin/findmy-ping.swift`), each step polled with a bound:
 The repo is public, so device names live only in `~/.config/findmy/devices`:
 ```
 me=<your Find My device name>
-<name>=<their device's Find My name>     # e.g. olga → findolga
+<name>=<their device's Find My name>     # e.g. wife → findwife
 ```
-`bin/find-device` is the one body; `findme findmy findphone myphone iphone findolga` are symlinks
+`bin/find-device` is the one body; `findme findmy findphone myphone iphone findwife` (and any personal ones) are symlinks
 to it. Key = command name minus `find` (`my/me/phone` → `me`). Unknown key in a terminal →
 lists Find My's devices (`findmy-ping --list`), asks for a number, saves it.
 New person: `ln -s find-device bin/find<key>`, run it, pick.
