@@ -7,7 +7,8 @@ title: Locate your iPhone from the terminal — Find My, automated
 
 [← Back to home](./)
 
-Type `findme` and your iPhone starts making its sound. Type `findolga` and your partner's does.
+Type `findme` and Find My locates your iPhone by making it play its sound. Every other device gets
+its own command: Esa uses `findolga` to locate Olga's iPhone.
 No Shortcut, no Siri, no browser tab on icloud.com: the Mac presses the **Play Sound** button in
 Find My.app for you, in about two seconds.
 

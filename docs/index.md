@@ -51,7 +51,7 @@ Every place the Mac already holds the capability and refuses to hand it over —
 
 ### [Locate your iPhone from the terminal](./find-my)
 
-Find My.app has no AppleScript dictionary, no device URL and no search field, so it looked unautomatable. It isn't: its interface is fully readable over Accessibility, just too slowly through System Events (which crashed it). A 0.1-second direct read lets `findme` press **Play Sound** on your iPhone, and `findolga` on your partner's. It only ever presses a button labelled Play Sound, because Erase This Device shares the same internal ID.
+Find My.app has no AppleScript dictionary, no device URL and no search field, so it looked unautomatable. It isn't: its interface is fully readable over Accessibility, just too slowly through System Events (which crashed it). A 0.1-second direct read lets `findme` press **Play Sound** on your iPhone, and `findolga` locates Olga's iPhone. It only ever presses a button labelled Play Sound, because Erase This Device shares the same internal ID.
 
 ### [Seven trigger surfaces](./triggers)
 
