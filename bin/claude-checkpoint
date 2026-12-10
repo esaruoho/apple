@@ -9,8 +9,11 @@ Usage:
   claude-checkpoint            save snapshot of live sessions
   claude-checkpoint stalled    'mac stalled again': restore if sessions are missing, else save
   claude-checkpoint list       show the last snapshot
-  claude-checkpoint restore    reopen each saved session in its own iTerm2 tab
+  claude-checkpoint restore    reopen each saved session in the SAME app it was running in
+                               (Terminal.app or iTerm2, recorded at save time as "app";
+                               old snapshots without it fall back to Terminal)
                                (cd <cwd> && claude --resume <id>)
+  claude-checkpoint restore --in Terminal|iTerm2   force every session into one app
   claude-checkpoint restore --dry-run
 
 Doc: wiki/concepts/windowserver-watchdog-logout.md
@@ -32,6 +35,34 @@ def alive(pid):
         return True
 
 
+def _proc_table():
+    """pid -> (ppid, command path) for every process, one ps call."""
+    t = {}
+    for line in _sh("ps", "-Ao", "pid=,ppid=,comm=").splitlines():
+        try:
+            pid, ppid, comm = line.split(None, 2)
+            t[int(pid)] = (int(ppid), comm)
+        except ValueError:
+            pass
+    return t
+
+
+def host_app(pid, table):
+    """Walk up the parent chain to the terminal app hosting this session."""
+    seen = set()
+    while pid and pid not in seen and pid in table:
+        seen.add(pid)
+        ppid, comm = table[pid]
+        if "/Terminal.app/" in comm:
+            return "Terminal"
+        if "iTerm" in comm:  # iTerm2 itself or its iTermServer-x.y helper
+            return "iTerm2"
+        if comm.endswith("tmux"):
+            return "tmux"  # detached tmux server: no app; restored into Terminal
+        pid = ppid
+    return None
+
+
 def save():
     rows = []
     for f in SESS.glob("*.json"):
@@ -45,6 +76,9 @@ def save():
     for r in rows:
         r["agent"] = "claude"
     rows += other_agents()
+    table = _proc_table()
+    for r in rows:
+        r["app"] = host_app(int(r["pid"]), table)
     rows.sort(key=lambda r: (r["agent"], r["cwd"] or ""))
     OUT.mkdir(parents=True, exist_ok=True)
     snap = {"savedAt": time.strftime("%Y-%m-%d %H:%M:%S"), "epoch": time.time(), "sessions": rows}
@@ -162,7 +196,7 @@ def show():
     s = load()
     print("snapshot", s["savedAt"])
     for r in s["sessions"]:
-        print(f'  {r.get("agent","claude"):<8} {r.get("sessionId") or "-":<38} {r.get("name") or "":<20} {r["cwd"]}')
+        print(f'  {r.get("agent","claude"):<8} {r.get("app") or "?":<8} {r.get("sessionId") or "-":<38} {r.get("name") or "":<20} {r["cwd"]}')
 
 
 def pending():
@@ -192,7 +226,7 @@ def stalled():
         os.system("ls -t /Library/Logs/DiagnosticReports/WindowServer_*watchdog* 2>/dev/null | head -1")
 
 
-def restore(dry):
+def restore(dry, force_app=None):
     s = load(before_boot=True)
     todo, seen = [], set()
     for r in pending():  # same session can be open in 2 tabs; resume once
@@ -206,7 +240,8 @@ def restore(dry):
         print("  ", cmd)
         if dry:
             continue
-        iterm = os.system("pgrep -q iTerm2") == 0
+        # Restore into the app the session was running in (default Terminal).
+        iterm = (force_app or r.get("app")) == "iTerm2"
         osa = (
             f'tell application "Terminal"\n  activate\n  do script {json.dumps(cmd)}\nend tell'
         ) if not iterm else (
@@ -229,6 +264,7 @@ if __name__ == "__main__":
     elif a[0] == "list":
         show()
     elif a[0] == "restore":
-        restore("--dry-run" in a)
+        force = a[a.index("--in") + 1] if "--in" in a else None
+        restore("--dry-run" in a, force)
     else:
         print(__doc__)
