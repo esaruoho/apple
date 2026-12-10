@@ -63,6 +63,46 @@ def host_app(pid, table):
     return None
 
 
+LOOK_OSA = """set out to ""
+tell application "Terminal"
+  repeat with w in windows
+    try
+      set b to bounds of w
+      repeat with t in tabs of w
+        set bg to background color of t
+        set fg to normal text color of t
+        set cu to cursor color of t
+        set out to out & (tty of t) & "|" & (item 1 of b) & "," & (item 2 of b) & "," & (item 3 of b) & "," & (item 4 of b) & "|" & (item 1 of bg) & "," & (item 2 of bg) & "," & (item 3 of bg) & "|" & (item 1 of fg) & "," & (item 2 of fg) & "," & (item 3 of fg) & "|" & (item 1 of cu) & "," & (item 2 of cu) & "," & (item 3 of cu) & "|" & (name of current settings of t) & "|" & (custom title of t) & linefeed
+      end repeat
+    end try
+  end repeat
+end tell
+return out"""
+
+
+def terminal_looks():
+    """tty -> {bounds, bg, fg, cursor, profile, title} for every Terminal tab.
+    Only asks Terminal if it is running; never launches it."""
+    if os.system("pgrep -xq Terminal") != 0:
+        return {}
+    import subprocess
+    try:
+        out = subprocess.run(["osascript", "-e", LOOK_OSA], capture_output=True,
+                             text=True, timeout=8).stdout
+    except Exception:
+        return {}
+    looks = {}
+    for line in out.splitlines():
+        f = line.split("|")
+        if len(f) < 7:
+            continue
+        nums = lambda x: [int(v) for v in x.split(",")]
+        looks[f[0].replace("/dev/", "")] = dict(
+            bounds=nums(f[1]), bg=nums(f[2]), fg=nums(f[3]), cursor=nums(f[4]),
+            profile=f[5], title="|".join(f[6:]))
+    return looks
+
+
 def save():
     rows = []
     for f in SESS.glob("*.json"):
@@ -77,8 +117,13 @@ def save():
         r["agent"] = "claude"
     rows += other_agents()
     table = _proc_table()
+    ttys = dict(l.split(None, 1) for l in _sh("ps", "-Ao", "pid=,tty=").splitlines() if len(l.split()) == 2)
+    looks = terminal_looks()
     for r in rows:
         r["app"] = host_app(int(r["pid"]), table)
+        r["tty"] = r.get("tty") or ttys.get(str(r["pid"]), "").strip()
+        if r["app"] == "Terminal" and r["tty"] in looks:
+            r["look"] = looks[r["tty"]]
     rows.sort(key=lambda r: (r["agent"], r["cwd"] or ""))
     OUT.mkdir(parents=True, exist_ok=True)
     snap = {"savedAt": time.strftime("%Y-%m-%d %H:%M:%S"), "epoch": time.time(), "sessions": rows}
@@ -226,6 +271,24 @@ def stalled():
         os.system("ls -t /Library/Logs/DiagnosticReports/WindowServer_*watchdog* 2>/dev/null | head -1")
 
 
+def terminal_open_osa(cmd, look):
+    """Open cmd in a new Terminal window, then put back its saved profile,
+    colours, title and position/size."""
+    lines = ['tell application "Terminal"', '  activate', f'  set t to do script {json.dumps(cmd, ensure_ascii=False)}']
+    if look:
+        c = lambda v: "{" + ", ".join(map(str, v)) + "}"
+        if look.get("profile"):
+            lines.append(f'  try\n    set current settings of t to settings set {json.dumps(look["profile"], ensure_ascii=False)}\n  end try')
+        lines.append(f'  set background color of t to {c(look["bg"])}')
+        lines.append(f'  set normal text color of t to {c(look["fg"])}')
+        lines.append(f'  set cursor color of t to {c(look["cursor"])}')
+        if look.get("title") and look["title"] != "Terminal":
+            lines.append(f'  set custom title of t to {json.dumps(look["title"], ensure_ascii=False)}')
+        lines.append(f'  set bounds of (first window whose tabs contains t) to {c(look["bounds"])}')
+    lines.append('end tell')
+    return "\n".join(lines)
+
+
 def restore(dry, force_app=None):
     s = load(before_boot=True)
     todo, seen = [], set()
@@ -236,15 +299,14 @@ def restore(dry, force_app=None):
             todo.append(r)
     print(f'snapshot {s["savedAt"]}: {len(todo)} to restore ({len(s["sessions"])-len(todo)} already running)')
     for r in todo:
-        cmd = f'cd {json.dumps(r["cwd"])} && {resume_cmd(r)}'
+        # TERM=ansi (from a Terminal profile) garbles every TUI: force a real one.
+        cmd = f'unset COLORTERM COLORFGBG; export TERM=xterm-256color; cd {json.dumps(r["cwd"])} && {resume_cmd(r)}'
         print("  ", cmd)
         if dry:
             continue
         # Restore into the app the session was running in (default Terminal).
         iterm = (force_app or r.get("app")) == "iTerm2"
-        osa = (
-            f'tell application "Terminal"\n  activate\n  do script {json.dumps(cmd)}\nend tell'
-        ) if not iterm else (
+        osa = terminal_open_osa(cmd, r.get("look")) if not iterm else (
             'tell application "iTerm2"\n'
             '  if (count of windows) = 0 then create window with default profile\n'
             '  tell current window to create tab with default profile\n'
