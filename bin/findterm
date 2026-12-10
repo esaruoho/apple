@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""findterm — find which open Terminal.app tab(s) contain a word, and jump there.
+"""findterm — find which open Terminal.app or iTerm2 tab(s) contain a word, and jump there.
 
   findterm heaviside          list matching tabs, jump to the first, flash it red
   findterm heaviside 2        jump to match #2 instead
@@ -103,6 +103,7 @@ SEP_TAB, SEP_REC = "\x1f", "\x1e"
 
 DUMP = f'''
 set out to ""
+if application "Terminal" is running then
 tell application "Terminal"
   repeat with w in windows
     set wid to id of w
@@ -115,11 +116,30 @@ tell application "Terminal"
         set AppleScript's text item delimiters to ","
         set ps to p as text
         set AppleScript's text item delimiters to ""
-        set out to out & wid & "{SEP_TAB}" & i & "{SEP_TAB}" & (tty of t) & "{SEP_TAB}" & ps & "{SEP_TAB}" & (busy of t) & "{SEP_TAB}" & h & "{SEP_REC}"
+        set out to out & "T{SEP_TAB}" & wid & "{SEP_TAB}" & i & "{SEP_TAB}" & (tty of t) & "{SEP_TAB}" & ps & "{SEP_TAB}" & (busy of t) & "{SEP_TAB}" & h & "{SEP_REC}"
       end try
     end repeat
   end repeat
 end tell
+end if
+if application "iTerm2" is running then
+tell application "iTerm2"
+  repeat with w in windows
+    set wid to id of w
+    set nt to count of tabs of w
+    repeat with i from 1 to nt
+      set t to tab i of w
+      set ns to count of sessions of t
+      repeat with j from 1 to ns
+        set s to session j of t
+        try
+          set out to out & "I{SEP_TAB}" & wid & "{SEP_TAB}" & i & "." & j & "{SEP_TAB}" & (tty of s) & "{SEP_TAB}{SEP_TAB}" & (is processing of s) & "{SEP_TAB}" & (contents of s) & "{SEP_REC}"
+        end try
+      end repeat
+    end repeat
+  end repeat
+end tell
+end if
 return out
 '''
 
@@ -131,7 +151,35 @@ def osa(script):
     return r.stdout
 
 
-def jump(wid, idx):
+def tty_procs(tty):
+    """Comma list of process names on a tty (iTerm2 has no `processes` property)."""
+    out = subprocess.run(["ps", "-t", tty.replace("/dev/", ""), "-o", "comm="],
+                         capture_output=True, text=True).stdout.split("\n")
+    return ",".join(os.path.basename(l.strip()) for l in out if l.strip())
+
+
+def jump_iterm(wid, idx):
+    ti, si = idx.split(".")
+    osa(f'''
+tell application "iTerm2"
+  set w to window id {wid}
+  set t to tab {ti} of w
+  set s to session {si} of t
+  select w
+  select t
+  select s
+  activate
+  set oldbg to background color of s
+  -- one soft blink: dim dark red, once
+  set background color of s to {{14000, 3000, 3000}}
+  delay 0.3
+  set background color of s to oldbg
+end tell''')
+
+
+def jump(wid, idx, app="T"):
+    if app == "I":
+        return jump_iterm(wid, idx)
     osa(f'''
 tell application "Terminal"
   set w to window id {wid}
@@ -177,10 +225,13 @@ def main():
     me = own_tty()
     hits = []
     for rec in osa(DUMP).split(SEP_REC):
-        parts = rec.split(SEP_TAB, 5)
-        if len(parts) < 6:
+        parts = rec.split(SEP_TAB, 6)
+        if len(parts) < 7:
             continue
-        wid, idx, tty, procs, busy, hist = parts
+        app, wid, idx, tty, procs, busy, hist = parts
+        app = app.strip()
+        if app == "I":
+            procs = tty_procs(tty)
         if tty == me:
             continue
         name = ""
@@ -197,21 +248,22 @@ def main():
         lines = [l for l, c in zip(hist.splitlines(), low) if any(p.search(c) for p in pats)]
         if lines or in_cwd or in_name:
             last = lines[-1].strip() if lines else "(name/directory match)"
-            hits.append((wid, idx.strip(), tty, procs, busy, len(lines), last, cwd, in_cwd, name, in_name))
+            hits.append((app, wid, idx.strip(), tty, procs, busy, len(lines), last, cwd, in_cwd, name, in_name))
     # session-name matches first, then directory matches, then most hits
-    hits.sort(key=lambda h: (not h[10], not h[8], -h[5]))
+    hits.sort(key=lambda h: (not h[11], not h[9], -h[6]))
 
     if not hits:
-        print(f'No open Terminal tab mentions "{" + ".join(args)}".'); sys.exit(1)
+        print(f'No open Terminal/iTerm2 tab mentions "{" + ".join(args)}".'); sys.exit(1)
 
     home = os.path.expanduser("~")
-    for n, (wid, idx, tty, procs, busy, cnt, last, cwd, in_cwd, name, in_name) in enumerate(hits, 1):
+    for n, (app, wid, idx, tty, procs, busy, cnt, last, cwd, in_cwd, name, in_name) in enumerate(hits, 1):
         state = "BUSY" if busy == "true" else "idle"
-        app = next((p for p in ("claude", "vim", "nvim", "python", "ssh")
+        prog = next((p for p in ("claude", "vim", "nvim", "python", "ssh")
                     if p in procs.lower().split(",")), procs.split(",")[-1])
         where = cwd.replace(home, "~", 1) + (f'  "{name}"' if name else "") \
             + ("  ◀ NAME match" if in_name else "") + ("  ◀ dir match" if in_cwd else "")
-        print(f"#{n}  {where}   [{state}: {app}]  {tty}  {cnt} hit(s)")
+        term = "iTerm2" if app == "I" else "Terminal"
+        print(f"#{n}  {where}   [{state}: {prog}]  {term} {tty}  {cnt} hit(s)")
         i = last.lower().find(word)
         snip = last[max(0, i - 60):i + 100] if i > 60 else last[:160]
         print(f"     last: {snip}")
@@ -219,9 +271,9 @@ def main():
     if not list_only:
         if not 1 <= pick <= len(hits):
             sys.exit(f"No match #{pick}; there are {len(hits)}.")
-        wid, idx = hits[pick - 1][0], hits[pick - 1][1]
+        app, wid, idx = hits[pick - 1][0], hits[pick - 1][1], hits[pick - 1][2]
         print(f"→ jumping to #{pick} (window {wid}, tab {idx})")
-        jump(wid, idx)
+        jump(wid, idx, app)
 
 
 if __name__ == "__main__":
