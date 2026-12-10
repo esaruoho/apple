@@ -141,12 +141,10 @@ tell application "Terminal"
   activate
   set t to tab {idx} of w
   set oldbg to background color of t
-  repeat 3 times
-    set background color of t to {{40000, 0, 0}}
-    delay 0.25
-    set background color of t to oldbg
-    delay 0.25
-  end repeat
+  -- one soft blink: dim dark red, once (was 3x full-bright)
+  set background color of t to {{14000, 3000, 3000}}
+  delay 0.3
+  set background color of t to oldbg
 end tell''')
 
 
