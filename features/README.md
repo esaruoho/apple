@@ -496,7 +496,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - "findmy" makes the iPhone play its sound — `@built @hw-verified`
 - ping can never press Erase or Remove — `@built`
 - "findolga" plays the sound on Olga's iPhone when she asks — `@built`
-- works when another device's info panel is already open — and never rings the wrong phone — `@built`
+- works when another device's info panel is already open — and never locates the wrong phone — `@built`
 - device names are private; find<key> is one script; unknown keys are asked for — `@built`
 
 **How it does it:** **Source files:** `bin/findmy-ping.swift`

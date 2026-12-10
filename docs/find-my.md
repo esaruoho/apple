@@ -1,9 +1,9 @@
 ---
 layout: default
-title: Ring your iPhone from the terminal — Find My, automated
+title: Locate your iPhone from the terminal — Find My, automated
 ---
 
-# Ring your iPhone from the terminal
+# Locate your iPhone from the terminal
 
 [← Back to home](./)
 
@@ -44,10 +44,10 @@ From there the job is five presses:
   This Device* all share the same internal ID, `FMPlatterButton`. The tool only presses a button
   whose label begins `Play Sound,`.
 - **Check the panel title before pressing.** If another device's panel is still open, its Play
-  Sound button is still on screen. Pressing that one would ring the *wrong* phone.
+  Sound button is still on screen. Pressing that one would make the *wrong* phone play its sound.
 
 If any step isn't found, the tool stops and presses nothing further. `--dry-run` goes all the
-way to Play Sound without pressing it, so you can test it without ringing a phone.
+way to Play Sound without pressing it, so you can test it without any phone making a sound.
 
 ## Your device names stay on your Mac
 

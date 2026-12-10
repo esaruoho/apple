@@ -1,9 +1,9 @@
 ---
-description: Ring any Find My device from the terminal (findme / findmy / findolga / find<key>) by pressing Find My.app's own buttons over the Accessibility API — no dictionary, no iCloud API, names kept private.
+description: Locate any Find My device (make it play its sound) from the terminal (findme / findmy / findolga / find<key>) by pressing Find My.app's own buttons over the Accessibility API — no dictionary, no iCloud API, names kept private.
 ---
 # Find My: play a sound from the terminal
 
-Type `findme` (or `findmy`) and your iPhone rings. Type `findolga` and Olga's does. Any
+Type `findme` (or `findmy`) and Find My makes your iPhone play its sound so you can locate it. `findolga` does the same for Olga's. Any
 `find<key>` works once `<key>` is mapped to a device.
 
 ## The problem
@@ -33,7 +33,7 @@ The flow (`bin/findmy-ping.swift`), each step polled with a bound:
 - **Exact labels only.** Play Sound, *Erase This Device* and *Remove This Device* share the
   identifier `FMPlatterButton` — matching by id could erase a phone.
 - **Verify the panel title** before pressing: a previous device's open panel still exposes its
-  own Play Sound, which would ring the *wrong* phone.
+  own Play Sound, which would locate the *wrong* phone.
 - **An open popover hides the tab bar** — dismiss it first, or the run aborts.
 - Any missing step **aborts (exit 3), never guesses**. `--dry-run` goes to step 5 without pressing.
 - Needs the **Accessibility** grant for the calling app (iTerm etc.); exit 4 says so.

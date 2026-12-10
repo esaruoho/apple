@@ -117,7 +117,7 @@ press(waitFor("the Devices tab", seconds: 10) { $0 == "AXRadioButton" && $1 == "
 press(waitFor("device '\(name)'") { $0 == "AXStaticText" && ($1 == name || $1.hasPrefix(name + ",")) }, name)
 press(waitFor("the More Info button") { $0 == "AXButton" && $1 == "More Info" }, "More Info")
 // The open panel must be THIS device's (its PrimaryLabel) — never press a stale panel's
-// Play Sound, which would ring the wrong phone.
+// Play Sound, which would sound the wrong phone.
 let deadline = Date().addingTimeInterval(5)
 while panelTitle() != name && Date() < deadline { usleep(250_000) }
 if panelTitle() == name { break }

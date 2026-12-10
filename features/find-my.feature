@@ -117,7 +117,7 @@ Feature: Find My — open the right tab and surface the right person/device
     # press it — she was driving). First real press is the live test.
 
   @built @dry-run-verified
-  Scenario: works when another device's info panel is already open — and never rings the wrong phone
+  Scenario: works when another device's info panel is already open — and never locates the wrong phone
     Given a previous run left the other phone's info popover open (it HIDES the tab bar)
     When Esa types findolga
     Then findmy-ping first dismisses the popover (AXCancel, else PopoverDismissRegion press)
