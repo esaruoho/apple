@@ -13,7 +13,7 @@ title: Automation for the Rest of Us
 
 Apple ships an extraordinary automation stack — AppleScript, Automator, Shortcuts, App Intents, JXA, ASObjC, sdef, NSUserScriptTask, Vocal Shortcuts, Apple Foundation Models — and almost no one outside the power-user circle knows how to wire it together. This site (and the [esaruoho/apple](https://github.com/esaruoho/apple) repo behind it) is the working pattern book: every layer, every trigger surface, every recipe, in one place, runnable today.
 
-**Start here:** [Painpoints](./painpoints/) · [Trigger surfaces](./triggers) · [Eleven-tier atlas](./tiers) · [Sal corpus](./sal-corpus) · [Trigger→worker chassis](./chassis) · [ASObjC](./asobjc) · [Finder-tag pipeline](./finder-tag-pipeline) · [Spotlight](./spotlight) · [WWSD](./wwsd) · [Automator vs Shortcuts](./automator-vs-shortcuts)
+**Start here:** [Painpoints](./painpoints/) · [Trigger surfaces](./triggers) · [Eleven-tier atlas](./tiers) · [Sal corpus](./sal-corpus) · [Trigger→worker chassis](./chassis) · [ASObjC](./asobjc) · [Finder-tag pipeline](./finder-tag-pipeline) · [Spotlight](./spotlight) · [WWSD](./wwsd) · [Automator vs Shortcuts](./automator-vs-shortcuts) · [Ring your iPhone (Find My)](./find-my)
 
 One verb. One result. Local first. The Mac doing what the Mac is already capable of, without a roundtrip across the world to fetch a value it already holds.
 
@@ -48,6 +48,10 @@ The full public wiki is being built incrementally. Tracked in [`TODO.md`](https:
 ### [Fourteen automation painpoints](./painpoints/)
 
 Every place the Mac already holds the capability and refuses to hand it over — reproduced, measured, and written up with what should happen instead. Thirteen are automation walls: an app shipping a dictionary with the verbs missing, or none at all. The fourteenth is worse. [**The Copy You Never Sent**](./painpoints/system-settings-002.html) documents what Messages does when you send a file too big for iMessage: it compresses a copy, sends that, and quietly keeps your original. The original is counted at the size that was *sent*, so no storage panel lists it. It was never in the conversation, so it has no bubble to find. And it is usually the only full-quality copy you own — **8.57 GB across 43 conversations** on one machine, which Apple's own one-click storage remedy would delete without a word.
+
+### [Ring your iPhone from the terminal](./find-my)
+
+Find My.app has no AppleScript dictionary, no device URL and no search field, so it looked unautomatable. It isn't: its interface is fully readable over Accessibility, just too slowly through System Events (which crashed it). A 0.1-second direct read lets `findme` press **Play Sound** on your iPhone, and `findolga` on your partner's. It only ever presses a button labelled Play Sound, because Erase This Device shares the same internal ID.
 
 ### [Seven trigger surfaces](./triggers)
 
