@@ -42,7 +42,7 @@ The flow (`bin/findmy-ping.swift`), each step polled with a bound:
 The repo is public, so device names live only in `~/.config/findmy/devices`:
 ```
 me=<your Find My device name>
-olga=<her phone's Find My name>
+<name>=<their device's Find My name>     # e.g. olga → findolga
 ```
 `bin/find-device` is the one body; `findme findmy findphone myphone iphone findolga` are symlinks
 to it. Key = command name minus `find` (`my/me/phone` → `me`). Unknown key in a terminal →

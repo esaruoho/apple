@@ -56,13 +56,15 @@ The repo is public, so it contains no device names. They live in a private file,
 `~/.config/findmy/devices`:
 
 ```
-me=<your iPhone's name in Find My>
-olga=<her phone's name in Find My>
+me=<your device's name, exactly as Find My shows it>
+<name>=<their device's name, exactly as Find My shows it>
 ```
 
-Each `find<something>` command is the same script under a different name. It drops `find` and
-looks up what's left: `findme` and `findmy` → `me`, `findolga` → `olga`. If the name isn't in the
-file yet, it lists the devices Find My shows, asks you for a number, and saves your answer.
+Each line is a short name, `=`, and a device's name as Find My lists it. Each `find<something>`
+command is the same script under a different name: it drops `find` and looks up what's left.
+`findme` and `findmy` look up `me`. `find<name>` looks up `<name>`, so Esa's `findolga` looks up
+`olga`. If a short name isn't in the file yet, it lists the devices Find My shows, asks you for a
+number, and saves your answer. You don't have to edit the file by hand.
 
 To add someone: `ln -s find-device bin/find<name>`, then run `find<name>` once and pick their device.
 

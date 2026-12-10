@@ -110,7 +110,7 @@ Feature: Find My — open the right tab and surface the right person/device
 
   @built @dry-run-verified
   Scenario: "findolga" plays the sound on Olga's iPhone when she asks
-    Given ~/.config/findmy/devices maps olga=<her phone's Find My name> (private, not in repo)
+    Given ~/.config/findmy/devices maps olga=<that device's Find My name> (private, not in repo)
     When Esa types findolga
     Then it runs find-my ping olga — same AX path as findmy
     # cite: bin/findolga; verified 2026-12-09 with --dry-run ONLY (reached Play Sound, did not
