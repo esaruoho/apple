@@ -1135,7 +1135,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 
 **What it does:** Background: Given on 2026-12-09 a "#pcc" note from the iPhone sat unanswered for 10+ minutes And the cause was the Mini's screen being LOCKED: Notes stopped syncing and the "notes-process-append 2" Shortcut hung (45 s timeout, answer left undelivered)
 
-**Behaviour (6 scenarios):**
+**Behaviour (7 scenarios):**
 
 - a failed or unverified append still delivers the answer — `@built @hw-verified`
 - a locked screen skips the Shortcut entirely — `@built @untested`
@@ -1143,8 +1143,9 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - the watchdog unhangs Shortcuts — `@built @untested`
 - a locked screen is announced once — `@built @untested`
 - the pane runs under Cloudcity-Boot — `@todo`
+- the answer lands INSIDE the phone note (2026-12-10 08:50) — `@built @hw-verified`
 
-**Grade:** @built ×5 · @hw-verified ×1 · @todo ×1 · @untested ×4
+**Grade:** @built ×6 · @hw-verified ×2 · @todo ×1 · @untested ×4
 
 
 <a id="notes-new"></a>

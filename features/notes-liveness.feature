@@ -39,3 +39,10 @@ Feature: The Mini keeps Notes and Shortcuts alive so a #tag note is answered in 
   Scenario: the pane runs under Cloudcity-Boot
     Given the "Notes Liveness" tab is compiled into Cloudcity-Boot main.scpt (2026-12-09)
     Then it starts on the next Boot cycle; opening it live failed while the screen was locked
+
+  @built @hw-verified
+  Scenario: the answer lands INSIDE the phone note (2026-12-10 08:50)
+    Given the iPhone note "Kron negative Resistor #pcc"
+    When the Shortcut is given the title with ZTITLE1's '…' and #tags stripped (commits fe7d6989, 5e57419c)
+    Then PCC answered in 7 s and status says "appended in note", verified by reading the note
+    But the note only reached the Mini after a Notes restart, so REFRESH is now 120 s

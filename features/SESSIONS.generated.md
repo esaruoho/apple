@@ -8,12 +8,7 @@
 > Metadata only -- no conversation content is copied into the repo. The list
 > reflects the machine it was generated on (transcripts are local).
 
-**34 card conversations** plugged in:
-
-### `84e995e8-69d7-418f-82b9-0218e990f902`  (2026-11-09)
-- Resume: `claude --resume 84e995e8-69d7-418f-82b9-0218e990f902`
-- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/84e995e8-69d7-418f-82b9-0218e990f902.jsonl
-- Tooling touched: INDEX.md
+**33 card conversations** plugged in:
 
 ### `480ed8ef-d841-4077-9b49-7aa23cc7bfc2`  (2026-11-10)
 - Resume: `claude --resume 480ed8ef-d841-4077-9b49-7aa23cc7bfc2`
@@ -171,7 +166,7 @@
 - Tooling touched: INDEX.md
 - Cards touched (2): filechat.feature, obsidian-process.feature
 
-### `df335c90-22ed-4f7f-83b9-48aade18de1b`  (2026-12-06 → 2026-12-09)
+### `df335c90-22ed-4f7f-83b9-48aade18de1b`  (2026-12-06 → 2026-12-10)
 - Resume: `claude --resume df335c90-22ed-4f7f-83b9-48aade18de1b`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/df335c90-22ed-4f7f-83b9-48aade18de1b.jsonl
 - Tooling touched: INDEX.md, STATUS.md, cards.conf, gen-sessions.py, gen-status.py, print-card.py
