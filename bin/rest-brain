@@ -19,6 +19,7 @@ import os
 import shlex
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 REG = Path(os.environ.get('REST_BRAINS', Path.home() / '.config/rest/brains.yaml'))
@@ -77,16 +78,23 @@ def main():
             print(f'rest-brain: brain "{name}" not defined', file=sys.stderr)
             continue
         argv = shlex.split(cmd) + (['--system', a.system] if a.system else [])
-        try:
-            r = subprocess.run(argv, input=prompt, capture_output=True, text=True, timeout=a.timeout)
-        except (OSError, subprocess.TimeoutExpired) as e:
-            print(f'rest-brain: {name} failed: {e}', file=sys.stderr)
-            continue
-        if r.returncode == 0 and r.stdout.strip():
-            print(f'rest-brain: answered by {name}', file=sys.stderr)
-            sys.stdout.write(r.stdout)
-            return 0
-        print(f'rest-brain: {name} exit {r.returncode}: {r.stderr.strip()[-200:]}', file=sys.stderr)
+        # The LAST brain is the safety net (Apple FM): one retry, because the Mini's FM
+        # throws occasional one-off "Generation error (status: 255)" (seen 2026-12-11).
+        tries = 2 if name == chain[-1] else 1
+        for attempt in range(tries):
+            if attempt:
+                time.sleep(3)
+                print(f'rest-brain: retrying {name}', file=sys.stderr)
+            try:
+                r = subprocess.run(argv, input=prompt, capture_output=True, text=True, timeout=a.timeout)
+            except (OSError, subprocess.TimeoutExpired) as e:
+                print(f'rest-brain: {name} failed: {e}', file=sys.stderr)
+                continue
+            if r.returncode == 0 and r.stdout.strip():
+                print(f'rest-brain: answered by {name}', file=sys.stderr)
+                sys.stdout.write(r.stdout)
+                return 0
+            print(f'rest-brain: {name} exit {r.returncode}: {r.stderr.strip()[-200:]}', file=sys.stderr)
     return 75
 
 

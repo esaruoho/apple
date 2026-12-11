@@ -1528,14 +1528,14 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 **Behaviour (7 scenarios):**
 
 - A tag is sent to the brain the registry names — `@hw-verified`
-- A failing brain falls through to the next one, Apple FM last — `@built`
+- A failing brain falls through to the next one, Apple FM last, retried once — `@hw-verified`
 - A new device is one registry line, no code — `@built`
 - notes-process uses one watcher for every registry tag (notes-dispatch) — `@todo`
 - rest-vault answers tags in an Obsidian vault folder — `@todo`
 - #zb #applefm in one note gives one labelled answer per tag — `@todo`
 - named sessions (#rest @exp001) over a Syncthing queue folder — `@todo`
 
-**Grade:** @built ×2 · @hw-verified ×1 · @todo ×4
+**Grade:** @built ×1 · @hw-verified ×2 · @todo ×4
 
 
 <a id="safari-hogs"></a>

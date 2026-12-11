@@ -8,11 +8,12 @@ Feature: rest-brain — one registry says which brain answers each hashtag
     When I run: echo "In one sentence: what is a square wave?" | rest-brain '#zb'
     Then the ZBook answers and stderr says "answered by zbook" (2026-12-11, RayMac)
 
-  @built
-  Scenario: A failing brain falls through to the next one, Apple FM last
+  @hw-verified
+  Scenario: A failing brain falls through to the next one, Apple FM last, retried once
     Given a tag whose first brain exits non-zero
-    Then rest-brain tries "fm" next, and exits 75 when every brain fails
-    # 2026-12-11: chain verified (broken -> fm); fm itself returned "Generation error (status: 255)" from the Mini that time
+    Then rest-brain tries "fm" next (3/3 answered via the Mini, 2026-12-11)
+    And the last brain gets one retry after 3 s (the Mini's FM throws one-off "Generation error (status: 255)")
+    And rest-brain exits 75 when every brain fails
 
   @built
   Scenario: A new device is one registry line, no code
