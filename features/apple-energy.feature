@@ -230,3 +230,11 @@ Feature: Read macOS energy & power telemetry from the command line
     When `/apple-energy ...` is typed in Claude Code
     Then the tool runs with no further LLM tokens spent
     # cite: commands/apple-energy.md; installed by commands/install.sh symlink
+
+  @built
+  Scenario: `now` on a terminal draws the 2026 dashboard; `live` auto-refreshes it
+    Given stdout is a tty
+    When I run "apple-energy now"
+    Then I see a header bar, power-source chips, and a rounded panel with per-row impact bars
+    And piping or "--plain" still prints the classic table
+    # >> bin/_apple_energy_tui.py, bin/apple-energy cmd_now + live

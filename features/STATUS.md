@@ -14,7 +14,7 @@
 | aimeat-roundtable | 10 | ✓ | ~ partial | — | @code-verified @runtime-untested @runtime-verified @stock |
 | aimeat-whiteboard | 6 | ✗ | ✓ | — | @built @designed @runtime-verified @stock @untested |
 | app-audio-record | 23 | ✗ | — | ✓ | @built @hw-verified @note |
-| apple-energy | 16 | ✗ | — | — | @built @note @parser-verified |
+| apple-energy | 17 | ✗ | — | — | @built @note @parser-verified |
 | apple-harness | 11 | ✓ | ~ partial | — | @built @code-verified @runtime-untested @runtime-verified |
 | applebar-karaoke | 5 | ✗ | — | — | @built @note @verified |
 | applebar-session | 8 | ✗ | — | — | @built @leak-fixed @shipped @verified |

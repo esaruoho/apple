@@ -189,7 +189,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 
 `features/apple-energy.feature` · [session](apple-energy.session.md)
 
-**Behaviour (16 scenarios):**
+**Behaviour (17 scenarios):**
 
 - now prints a no-sudo snapshot of top apps by energy impact  (ran live) — `@built`
 - watch samples powermetrics over a window and ranks per-process energy — `@built`
@@ -207,10 +207,11 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - off finds the launchd job, dry-runs by default, disables on --yes  (dry-run ran live) — `@built`
 - power POLICY is out of bounds
 - same capability is reachable as a zero-roundtrip slash — `@built`
+- `now` on a terminal draws the 2026 dashboard; `live` auto-refreshes it — `@built`
 
 **How it does it:** **Source files:** `bin/_apple_energy.py`
 
-**Grade:** @built ×15
+**Grade:** @built ×16
 
 
 <a id="apple-harness"></a>

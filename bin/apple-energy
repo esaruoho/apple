@@ -12,6 +12,8 @@
 #
 # READ verbs (telemetry):
 #   apple-energy now [N]                  no-sudo snapshot: top N apps by energy impact
+#                                         (2026 dashboard on a tty; --plain = classic table)
+#   apple-energy live [N]                 same dashboard, auto-refreshing (q quits)
 #   apple-energy watch [mins] [secs]      sample powermetrics over <mins>, rank apps (sudo)
 #   apple-energy power [N]                system CPU/GPU/package watts (sudo)
 #   apple-energy heat [N]                 heat = watts: package power + thermal pressure
@@ -67,6 +69,11 @@ need_sudo() {
 # (needs a delta), so take TWO listings and print only the second.
 cmd_now() {
   local n="${1:-15}"
+  # On a terminal: the 2026 dashboard. Piped / --plain: the classic table below.
+  if [[ -t 1 && "${1:-}" != "--plain" && "${APPLE_ENERGY_PLAIN:-}" != 1 ]]; then
+    python3 "$APPLE_ENERGY_BIN/_apple_energy_tui.py" now "$n"; return
+  fi
+  [[ "${1:-}" == "--plain" ]] && n="${2:-15}"
   echo "Top $n processes by energy impact (snapshot, no sudo)"
   echo "Energy Impact = relative units, same metric as Activity Monitor."
   echo
@@ -553,6 +560,7 @@ PY
 # ---- dispatch ------------------------------------------------------------
 case "${1:-help}" in
   now)      shift; cmd_now "$@" ;;
+  live)     shift; python3 "$APPLE_ENERGY_BIN/_apple_energy_tui.py" live "${1:-15}" ;;
   watch)    shift; cmd_watch "$@" ;;
   power)    shift; cmd_power "$@" ;;
   heat)     shift; cmd_heat "$@" ;;
