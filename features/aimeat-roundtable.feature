@@ -11,6 +11,8 @@
 #   2026-12-11  direct-commit  touched: collect
 #   2026-12-11  direct-commit  touched: collect
 #   2026-12-11  direct-commit  touched: collect
+#   2026-12-11  direct-commit  touched: collect
+#   2026-12-11  direct-commit  touched: collect
 #   2026-12-09  direct-commit  touched: collect
 #   2026-12-06  direct-commit  touched: candidates
 #   2026-11-26  direct-commit  touched: candidates

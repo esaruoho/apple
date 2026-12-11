@@ -71,3 +71,17 @@ Also worth a look when there's an incident: the top memory users (`top -l1 -o me
 The stall was at about 22:15–22:25, roughly 58 h after boot. Before it: WindowServer at 5.6–5.7 GB, ports about 11.2 k, swap 20–21 GB, load 11–22,
 with syncthing, 2× CGPDFService (~58 % each) and kernel_task (49 %) busy. At 22:24 WindowServer dropped to 2.0 GB and ports to 9.8 k
 Esa then restarted at 22:29. Open question: at 22:27, `ps` showed WindowServer still PID 176 with 2 days of etime (so it was not restarted), while the 12:15 correction in the watch log reads the 2.0 GB as "already restarted". The PID check is the stronger evidence, but it should be confirmed against the 22:2x log.
+
+- **Session-bound (2026-12-11):** the cron and both samplers die when the Claude session exits (it did ~23:08 on Dec 10; nothing ran overnight until 07:25). After any session restart, say "rearm": restart ws-ping + ws-snapshot --loop 300 and recreate the 2-hourly cron.
+
+## Mistake 10 — ws-ping caught the stalls, nobody looked (2026-12-11)
+
+ws-ping recorded 14.0 s / 15.0 s / 14.4 s stalls at 09:15, 09:16 and 09:58. The 08:53 two-hourly
+check came before them, so Esa hit stalls on app switching and nothing reacted. Detection was fine;
+**reaction** was missing. Also: during the 09:15 stall WindowServer wrote no log lines at all
+(main thread blocked), and loginwindow showed an osascript launch every ~20 s.
+
+Fix: `bin/ws-stall-guard [2000]` tails ws-ping.tsv; on any SLOW ≥ 2 s it runs
+`claude-checkpoint stalled` (≤ once / 10 min), appends top/swap/pressure to
+`~/Library/Logs/ws-stall-captures.log`, and prints a STALL line to `ws-stall-guard.out`, which a
+Claude Monitor turns into an instant alert. Rearm = ws-ping + ws-snapshot + ws-stall-guard + Monitor + cron.

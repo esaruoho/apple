@@ -152,7 +152,7 @@
 - Resume: `claude --resume df335c90-22ed-4f7f-83b9-48aade18de1b`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/df335c90-22ed-4f7f-83b9-48aade18de1b.jsonl
 - Tooling touched: INDEX.md, STATUS.md, cards.conf, gen-sessions.py, gen-status.py, print-card.py
-- Cards touched (23): aimeat-email-pdf.feature, aimeat-roundtable.feature, aimeat-whiteboard.feature, apple-harness.feature, converse-to-obsidian.feature, filechat.feature, fm-converse.feature, fm-mlx-dry.feature, iphone-compass.feature, me-address.feature, me-location.feature, mlx-agent-tool-loop.feature, notes-append-images.feature, notes-new.feature … (+9)
+- Cards touched (24): aimeat-email-pdf.feature, aimeat-roundtable.feature, aimeat-whiteboard.feature, apple-harness.feature, converse-to-obsidian.feature, filechat.feature, findterm-tui.feature, fm-converse.feature, fm-mlx-dry.feature, iphone-compass.feature, me-address.feature, me-location.feature, mlx-agent-tool-loop.feature, notes-append-images.feature … (+10)
 
 ### `5fe5dc7f-3f88-463f-b850-1d8bc282c2ca`  (2026-12-07)
 - Resume: `claude --resume 5fe5dc7f-3f88-463f-b850-1d8bc282c2ca`
@@ -184,11 +184,11 @@
 - Tooling touched: INDEX.md
 - Cards touched (2): filechat.feature, obsidian-process.feature
 
-### `d05e8778-3439-4afb-97f4-2061ab886c97`  (2026-12-10)
+### `d05e8778-3439-4afb-97f4-2061ab886c97`  (2026-12-10 → 2026-12-11)
 - Resume: `claude --resume d05e8778-3439-4afb-97f4-2061ab886c97`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/d05e8778-3439-4afb-97f4-2061ab886c97.jsonl
-- Tooling touched: INDEX.md
-- Cards touched (2): filechat.feature, obsidian-process.feature
+- Tooling touched: INDEX.md, STATUS.md
+- Cards touched (3): filechat.feature, findterm-tui.feature, obsidian-process.feature
 
 ### `152abe13-3a0f-474c-87f4-7bc3045d2aea`  (2026-12-11)
 - Resume: `claude --resume 152abe13-3a0f-474c-87f4-7bc3045d2aea`
