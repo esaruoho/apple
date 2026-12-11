@@ -26,6 +26,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - [FileChat: one named live Claude session, talked to through a file](#filechat) — `filechat.feature`
 - [Find My — open the right tab and surface the right person/device](#find-my) — `find-my.feature`
 - [Read & control Finder Settings from the command line](#finder-settings) — `finder-settings.feature`
+- [findterm-tui — click a terminal tab to jump to it](#findterm-tui) — `findterm-tui.feature`
 - [Fleet shows each Mac once, correctly named, and one click screen-shares to it](#fleet-identity-and-view) — `fleet-identity-and-view.feature`
 - [Fleet finds every machine through Tailscale and probes it, whatever OS it runs](#fleet-tailnet) — `fleet-tailnet.feature`
 - [fm-converse — a remembering conversation with the on-device LLM](#fm-converse) — `fm-converse.feature`
@@ -522,6 +523,20 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 **Grade:** @built ×6
 
 **Commits:** `bfef17f` bin/finder-settings + /finder-settings slash + wiki concept page · `48a22f4` skill.md routing pointer (deploy)
+
+
+<a id="findterm-tui"></a>
+## findterm-tui — click a terminal tab to jump to it
+
+`features/findterm-tui.feature`
+
+**Behaviour (3 scenarios):**
+
+- tabs are read once, then filtering is live and in-memory — `@sim-verified`
+- clicking a result row jumps to that tab — `@built @untested`
+- the findterm CLI keeps working after the refactor — `@built`
+
+**Grade:** @built ×2 · @sim-verified ×1 · @untested ×1
 
 
 <a id="fleet-identity-and-view"></a>

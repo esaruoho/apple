@@ -210,20 +210,10 @@ def own_tty():
     return None
 
 
-def main():
-    args = sys.argv[1:]
-    list_only = "-l" in args
-    args = [a for a in args if a != "-l"]
-    if not args or args[0] in ("-h", "--help"):
-        print(__doc__); return
-    pick = int(args.pop()) if len(args) > 1 and args[-1].isdigit() else 1
-    words = [a.lower() for a in args]   # several words = tab must contain ALL
-    word = words[0]
-    # word-start match: "vedic" hits "vedic-physics" but not "Ayurvedic"
-    pats = [re.compile(r"(?<![a-z0-9])" + re.escape(w)) for w in words]
-
+def collect():
+    """Every open Terminal/iTerm2 tab except ours, with its searchable text (slow: one osascript dump)."""
     me = own_tty()
-    hits = []
+    tabs = []
     for rec in osa(DUMP).split(SEP_REC):
         parts = rec.split(SEP_TAB, 6)
         if len(parts) < 7:
@@ -238,20 +228,47 @@ def main():
         if "claude" in procs.lower():
             hist = SYSREM.sub(" ", hist) + "\n" + claude_transcript(tty)
             name = claude_name(tty)
+        raw = hist.splitlines()
+        low = [clean(l).lower() for l in raw]
+        tabs.append(dict(app=app, wid=wid, idx=idx.strip(), tty=tty, procs=procs, busy=busy,
+                         raw=raw, low=low, blob="\n".join(low), cwd=tab_cwd(tty), name=name))
+    return tabs
+
+
+def match(tabs, words):
+    """Hit tuples for tabs containing ALL words (word-start match), best first. Fast: in-memory."""
+    words = [w.lower() for w in words if w]
+    if not words:
+        return []
+    # word-start match: "vedic" hits "vedic-physics" but not "Ayurvedic"
+    pats = [re.compile(r"(?<![a-z0-9])" + re.escape(w)) for w in words]
+    hits = []
+    for t in tabs:
+        name, cwd = t["name"], t["cwd"]
         in_name = bool(name) and all(p.search(name) for p in pats)
-        low = [clean(l).lower() for l in hist.splitlines()]
-        blob = "\n".join(low)
-        cwd = tab_cwd(tty)
-        in_cwd = len(words) == 1 and word in cwd.lower()
-        if not (in_cwd or in_name) and not all(p.search(blob) for p in pats):
+        in_cwd = len(words) == 1 and words[0] in cwd.lower()
+        if not (in_cwd or in_name) and not all(p.search(t["blob"]) for p in pats):
             continue
-        lines = [l for l, c in zip(hist.splitlines(), low) if any(p.search(c) for p in pats)]
+        lines = [l for l, c in zip(t["raw"], t["low"]) if any(p.search(c) for p in pats)]
         if lines or in_cwd or in_name:
             last = lines[-1].strip() if lines else "(name/directory match)"
-            hits.append((app, wid, idx.strip(), tty, procs, busy, len(lines), last, cwd, in_cwd, name, in_name))
+            hits.append((t["app"], t["wid"], t["idx"], t["tty"], t["procs"], t["busy"],
+                         len(lines), last, cwd, in_cwd, name, in_name))
     # session-name matches first, then directory matches, then most hits
     hits.sort(key=lambda h: (not h[11], not h[9], -h[6]))
+    return hits
 
+
+def main():
+    args = sys.argv[1:]
+    list_only = "-l" in args
+    args = [a for a in args if a != "-l"]
+    if not args or args[0] in ("-h", "--help"):
+        print(__doc__); return
+    pick = int(args.pop()) if len(args) > 1 and args[-1].isdigit() else 1
+    words = [a.lower() for a in args]   # several words = tab must contain ALL
+    word = words[0]
+    hits = match(collect(), words)
     if not hits:
         print(f'No open Terminal/iTerm2 tab mentions "{" + ".join(args)}".'); sys.exit(1)
 

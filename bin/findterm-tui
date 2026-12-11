@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+"""findterm-tui — the 2026 TUI of `findterm`: type to search every open
+Terminal/iTerm2 tab, CLICK a result to jump there.
+
+All tabs are read ONCE at start (one osascript dump + Claude transcripts);
+after that, filtering is in-memory and live on every keystroke.
+
+Mouse:  click a result      → jump to that tab (soft red blink)
+        wheel               → scroll the list
+Keys:   type                → search (several words = tab must contain ALL)
+        ↑↓ / PgUp PgDn      → move     ⏎  jump to the highlighted tab
+        ⌫ / ^U              → edit / clear the query
+        ^R                  → re-read all tabs     Esc / ^C  quit
+Stays open after a jump (so you can hop on); add --exit to quit on jump.
+
+Usage: findterm-tui [--exit] [words…]
+"""
+import os, sys, time, shutil, select, termios, tty
+import importlib.util
+from importlib.machinery import SourceFileLoader
+
+_ld = SourceFileLoader("findterm_core", os.path.join(os.path.dirname(os.path.realpath(__file__)), "findterm"))
+_sp = importlib.util.spec_from_loader("findterm_core", _ld)
+core = importlib.util.module_from_spec(_sp); _ld.exec_module(core)
+
+def fg(r, g, b): return f"\033[38;2;{r};{g};{b}m"
+def bg(r, g, b): return f"\033[48;2;{r};{g};{b}m"
+RST, BOLD = "\033[0m", "\033[1m"
+TXT, SUB, LINE = fg(205, 214, 244), fg(127, 132, 156), fg(69, 71, 90)
+BLUE, GREEN, YEL, MAUVE, PEACH, RED = (fg(137, 180, 250), fg(166, 227, 161), fg(249, 226, 175),
+                                       fg(203, 166, 247), fg(250, 179, 135), fg(243, 139, 168))
+CUR_BG, HOV = bg(49, 50, 68), bg(40, 40, 56)
+HOME = os.path.expanduser("~")
+ROWS_PER_HIT = 2
+TOP = 4          # screen rows used above the list (1-based rows 1..TOP)
+
+
+def fit(s, w):
+    return s[:w] if len(s) > w else s + " " * (w - len(s))
+
+
+class App:
+    def __init__(s, words, exit_on_jump):
+        s.query = " ".join(words)
+        s.exit_on_jump = exit_on_jump
+        s.tabs, s.hits = [], []
+        s.cur = s.top = 0
+        s.msg = ""
+        s.flash = None   # (hit index, until) — highlight after a click
+
+    def load(s):
+        s.msg = "reading all tabs…"; s.render()
+        t0 = time.time()
+        s.tabs = core.collect()
+        s.msg = f"{len(s.tabs)} tabs read in {time.time() - t0:.1f}s"
+        s.refilter()
+
+    def refilter(s):
+        s.hits = core.match(s.tabs, s.query.split())
+        s.cur = min(s.cur, max(0, len(s.hits) - 1)); s.top = 0
+
+    def size(s):
+        c, r = shutil.get_terminal_size()
+        return c, r, max(1, (r - TOP - 1) // ROWS_PER_HIT)
+
+    def render(s):
+        W, H, per = s.size()
+        if s.cur < s.top: s.top = s.cur
+        if s.cur >= s.top + per: s.top = s.cur - per + 1
+        o = ["\033[H"]
+        o.append(f"{BOLD}{MAUVE} ◆ findterm{RST}{SUB}  click a tab to jump · ⏎ jump · ^R reread · esc quit{RST}\033[K\n")
+        o.append(f"{LINE}{'─' * W}{RST}\n")
+        o.append(f" {BLUE}🔎 {RST}{BOLD}{TXT}{s.query}{RST}{BLUE}▏{RST}\033[K\n")
+        n = len(s.hits)
+        o.append(f" {SUB}{n} match{'es' if n != 1 else ''}  {s.msg}{RST}\033[K\n")
+        for k in range(per):
+            i = s.top + k
+            if i >= n:
+                o.append("\033[K\n\033[K\n"); continue
+            app, wid, idx, ttyn, procs, busy, cnt, last, cwd, in_cwd, name, in_name = s.hits[i]
+            sel = i == s.cur
+            flash = s.flash and s.flash[0] == i and time.time() < s.flash[1]
+            rowbg = bg(70, 30, 36) if flash else (CUR_BG if sel else "")
+            prog = next((p for p in ("claude", "vim", "nvim", "python", "ssh")
+                         if p in procs.lower().split(",")), procs.split(",")[-1])
+            state = f"{GREEN}●{RST}{rowbg}" if busy == "true" else f"{SUB}○{RST}{rowbg}"
+            term = "iTerm2" if app == "I" else "Terminal"
+            where = cwd.replace(HOME, "~", 1)
+            tags = (f' {YEL}"{name}"{RST}{rowbg}' if name else "") + \
+                   (f" {PEACH}◀name{RST}{rowbg}" if in_name else "") + (f" {PEACH}◀dir{RST}{rowbg}" if in_cwd else "")
+            head = f"{'▶' if sel else ' '} {i + 1:>2} {state} {BOLD}{TXT}{where}{RST}{rowbg}{tags}  {SUB}{prog} · {term} {ttyn.replace('/dev/', '')} · {cnt} hit(s){RST}{rowbg}"
+            w0 = s.query.split()[0].lower() if s.query.split() else ""
+            j = last.lower().find(w0) if w0 else -1
+            snip = last[max(0, j - 40):] if j > 40 else last
+            o.append(f"{rowbg}{head}\033[K{RST}\n")
+            o.append(f"{rowbg}      {SUB}{fit(snip, W - 7)}{RST}\033[K{RST}\n")
+        o.append("\033[J")
+        sys.stdout.write("".join(o).replace("\n", "\r\n")); sys.stdout.flush()
+
+    def jump(s, i):
+        if not 0 <= i < len(s.hits): return
+        s.cur = i
+        h = s.hits[i]
+        s.flash = (i, time.time() + 0.6)
+        s.msg = f"→ jumped to #{i + 1} ({'iTerm2' if h[0] == 'I' else 'Terminal'} {h[3].replace('/dev/', '')})"
+        s.render()
+        core.jump(h[1], h[2], h[0])
+        if s.exit_on_jump: raise SystemExit
+
+    def mouse(s, b, x, y, press):
+        _, _, per = s.size()
+        if b == 64: s.cur = max(0, s.cur - 1); return        # wheel up
+        if b == 65: s.cur = min(len(s.hits) - 1, s.cur + 1); return
+        if b == 0 and press and y > TOP:
+            i = s.top + (y - TOP - 1) // ROWS_PER_HIT
+            if i < len(s.hits) and (y - TOP - 1) // ROWS_PER_HIT < per:
+                s.jump(i)
+
+    def key(s, k):
+        _, _, per = s.size()
+        if k in ("\x1b", "\x03"): raise SystemExit
+        elif k in ("\x1b[A",): s.cur = max(0, s.cur - 1)
+        elif k in ("\x1b[B",): s.cur = min(len(s.hits) - 1, s.cur + 1)
+        elif k == "\x1b[5~": s.cur = max(0, s.cur - per)
+        elif k == "\x1b[6~": s.cur = min(len(s.hits) - 1, s.cur + per)
+        elif k in ("\r", "\n"): s.jump(s.cur)
+        elif k == "\x12": s.load()
+        elif k in ("\x7f", "\x08"): s.query = s.query[:-1]; s.refilter()
+        elif k == "\x15": s.query = ""; s.refilter()
+        elif len(k) == 1 and k.isprintable(): s.query += k; s.refilter()
+
+
+def read_input(fd):
+    """One event: ('key', str) or ('mouse', b, x, y, press). Parses SGR 1006 mouse."""
+    b = os.read(fd, 1)
+    if b != b"\x1b":
+        return [("key", b.decode(errors="replace"))]
+    seq = b
+    while select.select([fd], [], [], 0.02)[0]:
+        seq += os.read(fd, 1)
+        last = seq[-1:]
+        if seq.startswith(b"\x1b[<"):
+            if last in (b"M", b"m"): break
+        elif len(seq) > 2 and (last.isalpha() or last == b"~"): break
+    if seq.startswith(b"\x1b[<"):
+        try:
+            bt, x, y = seq[3:-1].decode().split(";")
+            return [("mouse", int(bt), int(x), int(y), seq[-1:] == b"M")]
+        except ValueError:
+            return []
+    return [("key", seq.decode(errors="replace"))]
+
+
+def main():
+    args = sys.argv[1:]
+    if args[:1] in (["-h"], ["--help"]): print(__doc__); return
+    ex = "--exit" in args
+    app = App([a for a in args if a != "--exit"], ex)
+    fd = sys.stdin.fileno(); old = termios.tcgetattr(fd)
+    # alt screen, hide cursor, mouse: button events (1000) + SGR coords (1006)
+    sys.stdout.write("\033[?1049h\033[?25l\033[?1000h\033[?1006h\033[2J"); sys.stdout.flush()
+    try:
+        tty.setraw(fd)
+        app.load(); app.render()
+        while True:
+            if select.select([fd], [], [], 0.3)[0]:
+                for ev in read_input(fd):
+                    if ev[0] == "key": app.key(ev[1])
+                    else: app.mouse(*ev[1:])
+            app.render()
+    except (SystemExit, KeyboardInterrupt):
+        pass
+    finally:
+        termios.tcsetattr(fd, termios.TCSADRAIN, old)
+        sys.stdout.write("\033[?1006l\033[?1000l\033[?25h\033[?1049l"); sys.stdout.flush()
+
+
+if __name__ == "__main__":
+    main()

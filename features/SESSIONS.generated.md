@@ -8,19 +8,7 @@
 > Metadata only -- no conversation content is copied into the repo. The list
 > reflects the machine it was generated on (transcripts are local).
 
-**33 card conversations** plugged in:
-
-### `480ed8ef-d841-4077-9b49-7aa23cc7bfc2`  (2026-11-10)
-- Resume: `claude --resume 480ed8ef-d841-4077-9b49-7aa23cc7bfc2`
-- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/480ed8ef-d841-4077-9b49-7aa23cc7bfc2.jsonl
-- Tooling touched: INDEX.md, STATUS.md, gen-sessions.py, gen-status.py, print-card.py
-- Cards touched (10): aimeat-email-pdf.feature, aimeat-roundtable.feature, recburn-voice-balance.feature, recburn-whisper-deps.feature, recburnclick.feature, safari-hogs.feature, screen-audio-record.feature, secret-scan.feature, sesh.feature, transcript-vault-email-analysis.feature
-
-### `80e0eb8a-1733-48c4-8ec5-10bc261249c6`  (2026-11-10)
-- Resume: `claude --resume 80e0eb8a-1733-48c4-8ec5-10bc261249c6`
-- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/80e0eb8a-1733-48c4-8ec5-10bc261249c6.jsonl
-- Tooling touched: INDEX.md, STATUS.md, cards.conf, gen-sessions.py, gen-status.py, print-card.py
-- Cards touched (20): aimeat-email-pdf.feature, aimeat-roundtable.feature, aimeat-whiteboard.feature, apple-harness.feature, converse-to-obsidian.feature, fm-converse.feature, image-playground.feature, iphone-clip.feature, iphone-compass.feature, iphone-latest.feature, iphonemirror-rotated-live-mirror.feature, mail-material-editor-contract.feature, mail-reply-attachment-fallback.feature, me-address.feature … (+6)
+**34 card conversations** plugged in:
 
 ### `c0842e71-9d1f-4528-a777-87fbb845d668`  (2026-11-11)
 - Resume: `claude --resume c0842e71-9d1f-4528-a777-87fbb845d668`
@@ -166,7 +154,7 @@
 - Tooling touched: INDEX.md
 - Cards touched (2): filechat.feature, obsidian-process.feature
 
-### `df335c90-22ed-4f7f-83b9-48aade18de1b`  (2026-12-06 → 2026-12-10)
+### `df335c90-22ed-4f7f-83b9-48aade18de1b`  (2026-12-06 → 2026-12-11)
 - Resume: `claude --resume df335c90-22ed-4f7f-83b9-48aade18de1b`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/df335c90-22ed-4f7f-83b9-48aade18de1b.jsonl
 - Tooling touched: INDEX.md, STATUS.md, cards.conf, gen-sessions.py, gen-status.py, print-card.py
@@ -195,3 +183,21 @@
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/98e80a0b-1e5b-495e-ab47-6ba2e4569a99.jsonl
 - Tooling touched: INDEX.md, STATUS.md, cards.conf, gen-sessions.py, gen-status.py, print-card.py
 - Cards touched (19): aimeat-email-pdf.feature, aimeat-roundtable.feature, aimeat-whiteboard.feature, apple-harness.feature, ccfm-rename.feature, converse-to-obsidian.feature, filechat.feature, find-my.feature, fm-converse.feature, fm-mlx-dry.feature, iphone-compass.feature, iphonemirror-rotated-live-mirror.feature, me-address.feature, me-location.feature … (+5)
+
+### `2d1fb51e-9131-45f5-b3e8-412b051138a2`  (2026-12-10 → 2026-12-11)
+- Resume: `claude --resume 2d1fb51e-9131-45f5-b3e8-412b051138a2`
+- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/2d1fb51e-9131-45f5-b3e8-412b051138a2.jsonl
+- Tooling touched: INDEX.md
+- Cards touched (2): filechat.feature, obsidian-process.feature
+
+### `d05e8778-3439-4afb-97f4-2061ab886c97`  (2026-12-10)
+- Resume: `claude --resume d05e8778-3439-4afb-97f4-2061ab886c97`
+- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/d05e8778-3439-4afb-97f4-2061ab886c97.jsonl
+- Tooling touched: INDEX.md
+- Cards touched (2): filechat.feature, obsidian-process.feature
+
+### `152abe13-3a0f-474c-87f4-7bc3045d2aea`  (2026-12-11)
+- Resume: `claude --resume 152abe13-3a0f-474c-87f4-7bc3045d2aea`
+- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/152abe13-3a0f-474c-87f4-7bc3045d2aea.jsonl
+- Tooling touched: INDEX.md
+- Cards touched (3): filechat.feature, findterm-tui.feature, obsidian-process.feature
