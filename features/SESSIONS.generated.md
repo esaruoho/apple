@@ -8,7 +8,7 @@
 > Metadata only -- no conversation content is copied into the repo. The list
 > reflects the machine it was generated on (transcripts are local).
 
-**34 card conversations** plugged in:
+**35 card conversations** plugged in:
 
 ### `4d241c66-1825-4abe-86eb-abd5cd78289e`  (2026-11-15)
 - Resume: `claude --resume 4d241c66-1825-4abe-86eb-abd5cd78289e`
@@ -201,3 +201,9 @@
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/8c16d475-52f0-4541-90bf-17b647960906.jsonl
 - Tooling touched: INDEX.md, STATUS.md
 - Cards touched (19): aimeat-roundtable.feature, ccfm-rename.feature, filechat.feature, find-my.feature, finder-settings.feature, findterm-tui.feature, fleet-identity-and-view.feature, fleet-tailnet.feature, fm-converse.feature, notes-process.feature, obsidian-process.feature, recburn-voice-balance.feature, recburn-whisper-deps.feature, recburnclick.feature … (+5)
+
+### `f84a1ffa-6141-498d-b120-3cc8db097e42`  (2026-12-11)
+- Resume: `claude --resume f84a1ffa-6141-498d-b120-3cc8db097e42`
+- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/f84a1ffa-6141-498d-b120-3cc8db097e42.jsonl
+- Tooling touched: INDEX.md
+- Cards touched (2): filechat.feature, obsidian-process.feature

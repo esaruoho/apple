@@ -131,8 +131,8 @@ return out
 # ("is processing", "sessions") don't compile, which used to kill the whole dump.
 DUMP_ITERM = f'''
 set out to ""
-if application "iTerm2" is running then
-tell application "iTerm2"
+if application id "com.googlecode.iterm2" is running then
+tell application id "com.googlecode.iterm2"
   repeat with w in windows
     set wid to id of w
     set nt to count of tabs of w
@@ -170,7 +170,7 @@ def tty_procs(tty):
 def jump_iterm(wid, idx):
     ti, si = idx.split(".")
     osa(f'''
-tell application "iTerm2"
+tell application id "com.googlecode.iterm2"
   set w to window id {wid}
   set t to tab {ti} of w
   set s to session {si} of t
@@ -219,17 +219,33 @@ def own_tty():
     return None
 
 
-def osa_soft(script):
-    """Like osa(), but a failure yields "" (one app's script must not sink the other)."""
-    r = subprocess.run(["osascript", "-e", script], capture_output=True, text=True)
-    return "" if r.returncode else r.stdout
+WARNINGS = []   # per-app read failures from the last collect(); shown by -l and the TUI
+
+
+def osa_soft(script, label):
+    """Like osa(), but a failure yields "" and a WARNINGS note (one app must not sink the other)."""
+    try:
+        r = subprocess.run(["osascript", "-e", script], capture_output=True, text=True, timeout=60)
+    except subprocess.TimeoutExpired:
+        WARNINGS.append(f"{label}: timed out reading tabs"); return ""
+    if r.returncode:
+        WARNINGS.append(f"{label}: couldn't read ({r.stderr.strip()[-120:]})"); return ""
+    return r.stdout
+
+
+def iterm_running():
+    """Ask by bundle id, without compiling any iTerm2 terms (they fail when it isn't open)."""
+    r = subprocess.run(["osascript", "-e", 'application id "com.googlecode.iterm2" is running'],
+                       capture_output=True, text=True)
+    return r.stdout.strip() == "true"
 
 
 def collect():
     """Every open Terminal/iTerm2 tab except ours, with its searchable text (slow: one osascript dump)."""
     me = own_tty()
     tabs = []
-    for rec in (osa_soft(DUMP) + osa_soft(DUMP_ITERM)).split(SEP_REC):
+    WARNINGS.clear()
+    for rec in (osa_soft(DUMP, "Terminal") + (osa_soft(DUMP_ITERM, "iTerm2") if iterm_running() else "")).split(SEP_REC):
         parts = rec.split(SEP_TAB, 6)
         if len(parts) < 7:
             continue
@@ -289,6 +305,8 @@ def main():
     words = [a.lower() for a in args]   # several words = tab must contain ALL
     word = words[0]
     hits = match(collect(), words)
+    for w in WARNINGS:
+        print(f"⚠ {w}", file=sys.stderr)
     if not hits:
         print(f'No open Terminal/iTerm2 tab mentions "{" + ".join(args)}".'); sys.exit(1)
 

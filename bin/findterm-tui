@@ -53,6 +53,8 @@ class App:
         t0 = time.time()
         s.tabs = core.collect()
         s.msg = f"{len(s.tabs)} tabs read in {time.time() - t0:.1f}s"
+        if core.WARNINGS:
+            s.msg += "  ⚠ " + " · ".join(core.WARNINGS)
         s.refilter()
 
     def refilter(s):
