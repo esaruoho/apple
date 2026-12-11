@@ -64,6 +64,7 @@ def host_app(pid, table):
 
 
 LOOK_OSA = """set out to ""
+if application "Terminal" is not running then return ""
 tell application "Terminal"
   repeat with w in windows
     try
@@ -83,14 +84,20 @@ return out"""
 def terminal_looks():
     """tty -> {bounds, bg, fg, cursor, profile, title} for every Terminal tab.
     Only asks Terminal if it is running; never launches it."""
-    if os.system("pgrep -xq Terminal") != 0:
-        return {}
+    # No pgrep gate: run from Python, pgrep never saw Terminal (2026-12-11), so
+    # 0 positions were ever saved. LOOK_OSA checks "is running" itself.
     import subprocess
-    try:
-        out = subprocess.run(["osascript", "-e", LOOK_OSA], capture_output=True,
-                             text=True, timeout=8).stdout
-    except Exception:
-        return {}
+    out = ""
+    # Retry: during a stall Terminal can be slow to answer (2026-12-11 10:15 this
+    # returned nothing and 0 of 25 positions were saved, silently).
+    for tmo in (10, 30, 60):
+        try:
+            out = subprocess.run(["osascript", "-e", LOOK_OSA], capture_output=True,
+                                 text=True, timeout=tmo).stdout
+        except Exception:
+            out = ""
+        if out.strip():
+            break
     looks = {}
     for line in out.splitlines():
         f = line.split("|")
@@ -101,6 +108,42 @@ def terminal_looks():
             bounds=nums(f[1]), bg=nums(f[2]), fg=nums(f[3]), cursor=nums(f[4]),
             profile=f[5], title="|".join(f[6:]))
     return looks
+
+
+ITERM_OSA = """set out to ""
+if application "iTerm2" is not running then return ""
+tell application "iTerm2"
+  repeat with w in windows
+    try
+      set b to bounds of w
+      repeat with t in tabs of w
+        repeat with ss in sessions of t
+          set out to out & (tty of ss) & "|" & (item 1 of b) & "," & (item 2 of b) & "," & (item 3 of b) & "," & (item 4 of b) & linefeed
+        end repeat
+      end repeat
+    end try
+  end repeat
+end tell
+return out"""
+
+
+def iterm_bounds():
+    """tty -> window bounds for every iTerm2 session (only if iTerm2 runs)."""
+    import subprocess
+    for tmo in (10, 30, 60):
+        try:
+            out = subprocess.run(["osascript", "-e", ITERM_OSA], capture_output=True,
+                                 text=True, timeout=tmo).stdout
+        except Exception:
+            out = ""
+        if out.strip():
+            break
+    res = {}
+    for line in out.splitlines():
+        f = line.split("|")
+        if len(f) == 2:
+            res[f[0].replace("/dev/", "")] = dict(bounds=[int(v) for v in f[1].split(",")])
+    return res
 
 
 def save():
@@ -119,11 +162,14 @@ def save():
     table = _proc_table()
     ttys = dict(l.split(None, 1) for l in _sh("ps", "-Ao", "pid=,tty=").splitlines() if len(l.split()) == 2)
     looks = terminal_looks()
+    ibounds = iterm_bounds()
     for r in rows:
         r["app"] = host_app(int(r["pid"]), table)
         r["tty"] = r.get("tty") or ttys.get(str(r["pid"]), "").strip()
         if r["app"] == "Terminal" and r["tty"] in looks:
             r["look"] = looks[r["tty"]]
+        elif r["app"] == "iTerm2" and r["tty"] in ibounds:
+            r["look"] = ibounds[r["tty"]]
     rows.sort(key=lambda r: (r["agent"], r["cwd"] or ""))
     OUT.mkdir(parents=True, exist_ok=True)
     snap = {"savedAt": time.strftime("%Y-%m-%d %H:%M:%S"), "epoch": time.time(), "sessions": rows}
@@ -133,6 +179,10 @@ def save():
     text = json.dumps(snap, indent=1)
     (OUT / "latest.json").write_text(text)
     (OUT / time.strftime("%Y%m%d-%H%M%S.json")).write_text(text)
+    win = [r for r in rows if r["app"] in ("Terminal", "iTerm2")]
+    got = sum(1 for r in win if r.get("look", {}).get("bounds"))
+    print(f"saved {len(rows)} sessions; window positions for {got} of {len(win)} Terminal/iTerm2 windows"
+          + ("" if got == len(win) else "  <-- WARNING: some positions missing"))
     for old in sorted(OUT.glob("2*.json"))[:-300]:
         old.unlink()
     print(f"saved {len(rows)} sessions → {OUT/'latest.json'}")
@@ -311,7 +361,9 @@ def restore(dry, force_app=None):
             '  if (count of windows) = 0 then create window with default profile\n'
             '  tell current window to create tab with default profile\n'
             f'  tell current session of current window to write text {json.dumps(cmd)}\n'
-            'end tell'
+            + (f'  set bounds of current window to {{{", ".join(map(str, r["look"]["bounds"]))}}}\n'
+               if (r.get("look") or {}).get("bounds") else '')
+            + 'end tell'
         )
         os.spawnlp(os.P_WAIT, "osascript", "osascript", "-e", osa)
         time.sleep(1.5)  # stagger so 14+ sessions don't all boot at once
