@@ -27,7 +27,11 @@ from datetime import datetime
 
 # ── palette ──────────────────────────────────────────────────────────
 # Terminal.app (2.14, macOS 15) garbles 24-bit colour → nearest xterm-256 there.
-TRUECOLOR = os.environ.get("TERM_PROGRAM") != "Apple_Terminal"
+# Rulebook: wiki/concepts/tui-rulebook.md. Terminal.app → 256 EVEN IF COLORTERM=truecolor
+# (inherited from iTerm shells, it lies). Override: TUI_COLOR=truecolor|256.
+_force = os.environ.get("TUI_COLOR", "").lower()
+TRUECOLOR = (_force in ("truecolor", "24bit")) or (
+    _force != "256" and os.environ.get("TERM_PROGRAM") != "Apple_Terminal")
 
 def _x256(r, g, b):
     """Nearest xterm-256 index: 6x6x6 cube or 24-step grey ramp."""

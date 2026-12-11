@@ -1,5 +1,5 @@
 ---
-description: The TUI rulebook — the rules every full-screen terminal program (TUI) in this repo must follow: colour depth per terminal (bin/_termcolor.py), Terminal.app vs iTerm2, mouse, width, alt-screen cleanup, speed, gentle cues, and how to verify. Each rule was learned from a real failure.
+description: The TUI rulebook — the rules every full-screen terminal program (TUI) in this repo must follow: colour depth per terminal (shared bin/_tui2026.py), Terminal.app vs iTerm2, mouse, width, alt-screen cleanup, speed, gentle cues, and how to verify. Each rule was learned from a real failure.
 ---
 
 # TUI rulebook
@@ -10,12 +10,13 @@ Every rule below came from something that broke. Reference implementation:
 
 ## 1. Colour: detect the terminal, never assume 24-bit
 
-- Build **every** colour with `fg()` / `bg()` from [`bin/_termcolor.py`](../../bin/_termcolor.py).
-  Never hand-write `ESC[38;2;R;G;Bm`.
+- Build **every** TUI on the shared look [`bin/_tui2026.py`](../../bin/_tui2026.py): colours via
+  `T.fg()/T.bg()/T.C[...]` (ANSI tools) or `T.curses_theme()` (curses pickers). Never hand-write
+  `ESC[38;2;R;G;Bm`, never start a second colour helper (one was re-rolled and removed 2026-12-11).
 - iTerm2 (`TERM_PROGRAM=iTerm.app`) → 24-bit. **Terminal.app (`Apple_Terminal`) → 256-colour,
   even if `COLORTERM=truecolor`**: that variable is often inherited from an iTerm parent shell
   and lies. Terminal.app fed 24-bit colour paints garbage blocks and garbles typing
-  (the stuck-menu restore, 2026-12-10). Override: `FINDTERM_COLOR=truecolor|256`.
+  (the stuck-menu restore, 2026-12-10). Override: `TUI_COLOR=truecolor|256`.
 - Sessions you *launch* into Terminal.app: `TERM=xterm-256color`, `COLORTERM` unset.
 
 ## 2. Support both Terminal.app and iTerm2
@@ -72,3 +73,7 @@ If the TUI freezes and even plain `ps` hangs, the Mac is stalling
 plain-list mode (`findterm -l word`): if it hangs too, it's the machine. Snapshot with
 `bin/claude-checkpoint stalled`. When something breaks right after *your* change, suspect your
 change first — but prove it.
+
+## Audit
+
+Which tools conform: [tui-rulebook-audit-2026-12-11](../../analysis/tui-rulebook-audit-2026-12-11.md).

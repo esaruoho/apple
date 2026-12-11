@@ -24,7 +24,7 @@ _sp = importlib.util.spec_from_loader("findterm_core", _ld)
 core = importlib.util.module_from_spec(_sp); _ld.exec_module(core)
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
-from _termcolor import fg, bg   # 24-bit in iTerm2, 256-colour in Terminal.app
+from _tui2026 import fg, bg     # shared look; 24-bit in iTerm2, 256 in Terminal.app
 RST, BOLD = "\033[0m", "\033[1m"
 TXT, SUB, LINE = fg(205, 214, 244), fg(127, 132, 156), fg(69, 71, 90)
 BLUE, GREEN, YEL, MAUVE, PEACH, RED = (fg(137, 180, 250), fg(166, 227, 161), fg(249, 226, 175),

@@ -21,7 +21,7 @@ Feature: findterm (TUI by default) — click a terminal tab to jump to it
 
   @sim-verified
   Scenario: the TUI uses colours the current terminal can draw
-    Given bin/_termcolor.py reads TERM_PROGRAM (and COLORTERM, FINDTERM_COLOR)
+    Given bin/_tui2026.py fg()/bg() read TERM_PROGRAM (and TUI_COLOR)
     When findterm-tui runs in Terminal.app (TERM_PROGRAM=Apple_Terminal), even with COLORTERM=truecolor
     Then it emits 256-colour codes (ESC[38;5;N) instead of 24-bit
     And in iTerm2 (TERM_PROGRAM=iTerm.app) it emits 24-bit (ESC[38;2;R;G;B)
