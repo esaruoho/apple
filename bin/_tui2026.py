@@ -159,24 +159,32 @@ def hm(sec):
     return f"{d}d{h:02d}h" if d else f"{h}h{m:02d}m" if h else f"{m}m"
 
 # ── full-screen loop ─────────────────────────────────────────────────
-def live(fetch, draw, interval=2.0, on_key=None):
+def live(fetch, draw, interval=2.0, on_key=None, auto=True):
     """Alt-screen loop. fetch() -> state (slow: network/subprocess); draw(state, interval) -> str.
     on_key(k, state) -> 'quit' | 'refresh' | None (None = just redraw).
-    Built in: q/Esc/Ctrl-C quit, r refresh, +/- interval. Refetches every `interval` s."""
+    Built in: q/Esc/Ctrl-C quit, r refresh, +/- interval. Refetches every `interval` s.
+    auto=False: NO timer at all — fetch only on start and on r (for tools that must
+    never poll, e.g. guidance)."""
     fd = sys.stdin.fileno(); old = termios.tcgetattr(fd)
     sys.stdout.write("\033[?1049h\033[?25l")
     try:
         tty.setcbreak(fd)
-        st = fetch(); last = time.time()
+        st = fetch(); last = time.time(); dirty = True; size = None
         while True:
-            sys.stdout.write("\033[H\033[2J" + draw(st, interval)); sys.stdout.flush()
-            r, _, _ = select.select([sys.stdin], [], [], max(0.05, interval - (time.time() - last)))
+            cur = shutil.get_terminal_size((120, 40))
+            if dirty or cur != size:          # redraw on change or window resize
+                sys.stdout.write("\033[H\033[2J" + draw(st, interval)); sys.stdout.flush()
+                dirty, size = False, cur
+            r, _, _ = select.select([sys.stdin], [], [], 0.25)
             if not r:
-                st = fetch(); last = time.time(); continue
+                if auto and time.time() - last >= interval:
+                    st = fetch(); last = time.time(); dirty = True
+                continue
+            dirty = True
             k = os.read(fd, 8).decode(errors="ignore")
-            if k in ("q", "Q", "\x1b"): break
-            if k == "+": interval = min(60, interval + 1); continue
-            if k == "-": interval = max(1, interval - 1); continue
+            if k in ("q", "Q") or k == "\x1b": break
+            if auto and k == "+": interval = min(60, interval + 1); continue
+            if auto and k == "-": interval = max(1, interval - 1); continue
             act = on_key(k, st) if on_key else None
             if act == "quit": break
             if k in ("r", "R") or act == "refresh":

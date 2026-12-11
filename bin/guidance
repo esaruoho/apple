@@ -15,7 +15,8 @@ The 2026-07-05 wedge was a 4-SECOND TIMER firing un-timed-out full-buffer scrape
 that piled up into resource exhaustion. None of those three factors exist here.
 
 Usage:
-  guidance            # print the board once
+  guidance            # on a terminal: the 2026 agent board (↑↓ ⏎ fronts, r refresh, NO timer)
+  guidance --plain    # print the classic board once (also when piped)
   guidance --json     # machine-readable {agents, collisions} for Guidance.app
 """
 import glob
@@ -1543,6 +1544,88 @@ def schedule_cli(argv):
     return 2
 
 
+# ── 2026 TUI (shared look: apple/bin/_tui2026.py) ─────────────────────
+# Same safety design: NO timer. Data is fetched once at start and again only
+# when you press r. ⏎ fronts the selected session (one bounded osascript).
+def board_tui():
+    sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+    import _tui2026 as T
+    from _tui2026 import C, RST, BOLD
+    TOOL_COL = {"claude": "peach", "codex": "blue", "copilot": "green", "gemini": "teal",
+                "agy": "yellow", "antigravity": "yellow"}
+    ui = {"sel": 0, "top": 0, "flash": ""}
+
+    def fetch():
+        agents = collect()
+        save_session_ledger(agents)
+        agents.sort(key=lambda a: -int(a.get("last_ts") or 0))
+        return {"agents": agents, "coll": find_collisions(agents), "t": time.time()}
+
+    def draw(st, _iv):
+        W, H = T.width(), T.height()
+        A = st["agents"]
+        out = [T.header("guidance", "every agent in every terminal",
+                        "fetched " + time.strftime("%H:%M:%S", time.localtime(st["t"])), W), ""]
+        tools = defaultdict(int)
+        for a in A:
+            tools[a.get("tool", "?")] += 1
+        ch = [T.chip(t, n, TOOL_COL.get(t, "sub")) for t, n in sorted(tools.items(), key=lambda x: -x[1])]
+        lim = sum(1 for a in A if str(a.get("session_limit")) == "True")
+        if lim:
+            ch.append(T.chip("at session limit", lim, "red"))
+        out += [T.chips(ch)]
+        busy = [c for c in st["coll"] if c.get("count", 0) > 1]
+        if busy:
+            out.append(" " + T.dim("shared folders: ") + "  ".join(
+                f"{C['yellow']}{c['count']}×{RST} {C['text']}{c['key']}{RST}" for c in busy[:6]))
+        out.append("")
+        body_h = H - len(out) - 3
+        if ui["sel"] >= len(A):
+            ui["sel"] = max(0, len(A) - 1)
+        if ui["sel"] < ui["top"]:
+            ui["top"] = ui["sel"]
+        if ui["sel"] >= ui["top"] + body_h - 2:
+            ui["top"] = ui["sel"] - body_h + 3
+        sw = min(34, max(16, W // 5))
+        lines = []
+        for i in range(ui["top"], min(len(A), ui["top"] + body_h - 2)):
+            a = A[i]
+            tool = a.get("tool", "?")
+            tc = C.get(TOOL_COL.get(tool, "sub"))
+            ts = int(a.get("last_ts") or 0)
+            age = T.hm(time.time() - ts) if ts else "—"
+            syn = a.get("synopsis") or {}
+            turns = syn.get("turns", "") if isinstance(syn, dict) else ""
+            space = (a.get("name") or a.get("space") or "?")
+            space = space if len(space) <= sw else "…" + space[-(sw - 1):]
+            focus = " ".join(str(a.get("focus") or "").split())
+            flag = f"{C['red']}⏸ limit{RST} " if str(a.get("session_limit")) == "True" else ""
+            on = i == ui["sel"]
+            row = (f"{tc}{'▍' if on else ' '}{tool[:7]:<7}{RST} {C['text']}{BOLD}{space:<{sw}}{RST} "
+                   f"{C['sub']}{a.get('tty','').replace('/dev/',''):<8}{age:>6} {str(turns):>4}t{RST}  {flag}{C['sub']}{focus}{RST}")
+            lines.append((row, T.SEL_BG) if on else row)
+        if not A:
+            lines.append(T.dim("no agents running"))
+        out += T.panel(f"◉ AGENTS · {len(A)}", lines, W, body_h, accent="mauve")
+        out.append(T.keys([("↑↓", "move"), ("⏎", "bring to front"), ("r", "refresh"), ("q", "quit")],
+                          f"{C['green']}{ui['flash']}{RST}" if ui["flash"] else T.dim("no auto-refresh, by design")))
+        return "\n".join(out)
+
+    def on_key(k, st):
+        A = st["agents"]
+        ui["flash"] = ""
+        if k in ("j", "\x1b[B"):
+            ui["sel"] = min(len(A) - 1, ui["sel"] + 1)
+        elif k in ("k", "\x1b[A"):
+            ui["sel"] = max(0, ui["sel"] - 1)
+        elif k in ("\r", "\n") and A:
+            res = front_session(A[ui["sel"]].get("tty", ""))
+            ui["flash"] = "→ fronted" if res == "ok" else f"front: {res}"
+        return None
+
+    T.live(fetch, draw, on_key=on_key, auto=False)
+
+
 def main():
     # `guidance schedule ...` — durable, visible timed pings.
     if len(sys.argv) > 1 and sys.argv[1] == "schedule":
@@ -1586,6 +1669,9 @@ def main():
         print(report_markdown(load_full(path), tty=sys.argv[2]))
         return
 
+    if _want_tui():
+        board_tui()
+        return
     agents = collect()
     save_session_ledger(agents)
     collisions = find_collisions(agents)
@@ -1595,6 +1681,10 @@ def main():
                           "schedule": schedule_list_json()}, indent=2))
     else:
         print(board(agents, collisions))
+
+
+def _want_tui():
+    return sys.stdout.isatty() and sys.stdin.isatty() and len(sys.argv) == 1
 
 
 if __name__ == "__main__":
