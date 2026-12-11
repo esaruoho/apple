@@ -335,3 +335,13 @@ Feature: Capture one application's audio to a .wav without a loopback driver
   Boundary: "playing" means an open output stream, not audible sound
     kAudioProcessPropertyIsRunningOutput is true for an app holding an output stream
     even when it renders silence — hence the separate peak-based verdicts after capture.
+
+  @sim-verified
+  Scenario: wav follows the TUI rulebook — shared look + mouse (2026-12-11)
+    Given bin/wav takes its curses colours from _tui2026.curses_theme (play=green, selection, header=yellow)
+    And mouse reporting is on (curses.mousemask)
+    When I click a row it is selected; clicking the selected row = Enter; the wheel moves; a click on an "again" row repeats that combo
+    Then both screens (source list and "then" destination) respond the same way
+    # test-wav-paths.py cases 12a-c (press=click, release ignored, wheel); pty run under
+    # TERM_PROGRAM=Apple_Terminal: 38;5;N colours, ?1000h on, ?1000l restored on q, no traceback.
+    # Not yet clicked by a human / screenshotted in Terminal.app + iTerm2 (@hw-verified pending)

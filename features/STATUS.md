@@ -13,7 +13,7 @@
 | aimeat-email-pdf | 7 | ✓ | ~ partial | — | @built @code-verified @runtime-untested @runtime-verified @sim-verified @stock |
 | aimeat-roundtable | 10 | ✓ | ~ partial | — | @code-verified @runtime-untested @runtime-verified @stock |
 | aimeat-whiteboard | 6 | ✗ | ✓ | — | @built @designed @runtime-verified @stock @untested |
-| app-audio-record | 23 | ✗ | — | ✓ | @built @hw-verified @note |
+| app-audio-record | 24 | ✗ | — | ✓ | @built @hw-verified @note @sim-verified |
 | apple-energy | 17 | ✗ | — | — | @built @note @parser-verified |
 | apple-harness | 11 | ✓ | ~ partial | — | @built @code-verified @runtime-untested @runtime-verified |
 | applebar-karaoke | 5 | ✗ | — | — | @built @note @verified |

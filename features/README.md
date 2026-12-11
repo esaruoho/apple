@@ -156,7 +156,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 
 `features/app-audio-record.feature` · [session](app-audio-record.session.md)
 
-**Behaviour (23 scenarios):**
+**Behaviour (24 scenarios):**
 
 - all-system tap writes a real, non-silent WAV  (ran live 2026-07-29) — `@hw-verified`
 - app scoping really scopes — a silent app yields digital silence while other audio plays  (ran live 2026-07-29) — `@hw-verified`
@@ -181,8 +181,9 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - two MIDI buttons — fire a combo with no UI at all  (ran live 2026-07-29) — `@hw-verified`
 - the second MIDI button stops an open-ended capture  (ran live 2026-07-29) — `@hw-verified`
 - every entry path is smoke-tested, including the bare one  (ran live 2026-07-29) — `@hw-verified`
+- wav follows the TUI rulebook — shared look + mouse (2026-12-11) — `@sim-verified`
 
-**Grade:** @built ×3 · @hw-verified ×20
+**Grade:** @built ×3 · @hw-verified ×20 · @sim-verified ×1
 
 
 <a id="apple-energy"></a>

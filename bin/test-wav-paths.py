@@ -160,6 +160,15 @@ def main():
         check("all-system-audio pick uses --all",
               rc == 0 and launched and "--all" in launched[0], f"{launched} {txt[:100]}")
 
+        # 12. mouse decoding (rulebook rule 3): press = click, release ignored, wheel moves
+        m = load(home)
+        c = m.curses
+        ev = lambda b, y=7: m.mouse_event(lambda: (0, 5, y, 0, b))
+        check("mouse press = click at row", ev(c.BUTTON1_PRESSED) == ("click", 7))
+        check("mouse release is ignored (one click = one event)", ev(c.BUTTON1_RELEASED) is None)
+        check("wheel up/down move the selection",
+              ev(c.BUTTON4_PRESSED) == ("up", 7) and ev(m.BUTTON5) == ("down", 7))
+
     print()
     if failures:
         print(f"{len(failures)} FAILED: {', '.join(failures)}")

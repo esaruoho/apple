@@ -56,6 +56,9 @@ FEATURE-CARD >> features/app-audio-record.feature
 """
 import curses
 import json
+import os as _os, sys as _sys
+_sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
+import _tui2026 as T   # shared look — wiki/concepts/tui-rulebook.md
 import os
 import subprocess
 import sys
@@ -211,6 +214,24 @@ def safe_add(stdscr, y, x, text, width, attr=0):
         pass
 
 
+BUTTON5 = getattr(curses, "BUTTON5_PRESSED", 0x200000)
+
+
+def mouse_event(getmouse=None):
+    """KEY_MOUSE → ("click"|"up"|"down", y) or None. getmouse injectable for tests."""
+    try:
+        _, _x, y, _z, b = (getmouse or curses.getmouse)()
+    except curses.error:
+        return None
+    if b & curses.BUTTON4_PRESSED:
+        return ("up", y)
+    if b & BUTTON5:
+        return ("down", y)
+    if b & (curses.BUTTON1_CLICKED | curses.BUTTON1_PRESSED):   # not RELEASED: one click = one event
+        return ("click", y)
+    return None
+
+
 def picker(stdscr, seconds, outdir, show_all, after=0, then_spec=None):
     try:
         curses.curs_set(0)  # TERM=ansi and friends can't hide the cursor; 3.14 raises on ERR
@@ -218,19 +239,23 @@ def picker(stdscr, seconds, outdir, show_all, after=0, then_spec=None):
         pass
     stdscr.keypad(True)                 # so KEY_UP/KEY_DOWN arrive as keys, not escape soup
     stdscr.timeout(500)                 # redraw ~2x/sec so ● markers stay live
-    colors = False
     try:
         curses.start_color()
-        curses.use_default_colors()
-        curses.init_pair(1, curses.COLOR_GREEN, -1)     # playing marker
-        curses.init_pair(2, curses.COLOR_BLACK, curses.COLOR_CYAN)  # selection
-        curses.init_pair(3, curses.COLOR_YELLOW, -1)    # header/help
-        colors = True
     except curses.error:
         pass
+    th = T.curses_theme({"play": "green"})   # shared palette (256 in Terminal.app)
+    # 1 = playing marker (green), 2 = selected row, 3 = header/help (yellow)
+    PAIRS = {1: th["play"], 2: th["s_text"], 3: th["hit"]}
 
     def pair(n):
-        return curses.color_pair(n) if colors else 0
+        return PAIRS.get(n, 0)
+
+    # Mouse (rulebook rule 3): click selects, click the selected row = Enter, wheel moves.
+    try:
+        curses.mousemask(curses.ALL_MOUSE_EVENTS | curses.REPORT_MOUSE_POSITION)
+        curses.mouseinterval(0)
+    except curses.error:
+        pass
 
     def choose_then(source_name):
         """Screen 2 of the 'first, then': where does the finished .wav go?"""
@@ -259,6 +284,22 @@ def picker(stdscr, seconds, outdir, show_all, after=0, then_spec=None):
                 continue
             if k == 27:                       # Esc → back to the source list
                 return None
+            if k == curses.KEY_MOUSE:
+                ev = mouse_event()
+                if ev is None:
+                    continue
+                kind, y = ev
+                if kind == "up":
+                    tsel = max(0, tsel - 1)
+                elif kind == "down":
+                    tsel = min(len(items) - 1, tsel + 1)
+                elif kind == "click":
+                    i = y - 3
+                    if 0 <= i < min(len(items), max(1, h - 4)):
+                        if i == tsel:
+                            return items[tsel]
+                        tsel = i
+                continue
             if k in (curses.KEY_UP, ord("k")):
                 tsel = max(0, tsel - 1)
             elif k in (curses.KEY_DOWN, ord("j")):
@@ -326,6 +367,28 @@ def picker(stdscr, seconds, outdir, show_all, after=0, then_spec=None):
             continue
         if key in (ord("q"), 27):
             return None
+        if key == curses.KEY_MOUSE:
+            ev = mouse_event()
+            if ev is None:
+                continue
+            kind, y = ev
+            if kind == "up":
+                key = curses.KEY_UP
+            elif kind == "down":
+                key = curses.KEY_DOWN
+            elif kind == "click":
+                ri = y - 3
+                if recents and 0 <= ri < len(recents[:MAX_RECENT]):
+                    return dict(recents[ri], repeat=True)
+                li = y - top
+                if 0 <= li < room and first + li < len(shown):
+                    if first + li == sel:
+                        key = 10              # click on the selected row = Enter
+                    else:
+                        sel = first + li
+                        continue
+                else:
+                    continue
         if key == ord(" ") and recents:
             return dict(recents[0], repeat=True)
         if ord("1") <= key <= ord("9") and recents:
