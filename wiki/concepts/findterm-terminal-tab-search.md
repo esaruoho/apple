@@ -45,6 +45,12 @@ Report card: [`features/findterm-tui.feature`](../../features/findterm-tui.featu
 
 - **Mouse in a TUI = SGR reporting**: enable `DECSET 1000` + `1006`, parse `ESC[<b;x;yM`. Wheel
   scrolls; clicking either line of a result jumps.
+- **TUI colour rule (codified 2026-12-11): detect the terminal, pick the depth.** Every TUI
+  here builds colours with `fg()/bg()` from [`bin/_termcolor.py`](../../bin/_termcolor.py):
+  `TERM_PROGRAM=iTerm.app` → 24-bit; `TERM_PROGRAM=Apple_Terminal` → nearest xterm-256 colour,
+  **even if `COLORTERM=truecolor`** (it is often inherited from an iTerm parent shell and lies).
+  Unknown terminals trust COLORTERM. Override: `FINDTERM_COLOR=truecolor|256`. Never hand-write
+  `ESC[38;2;…` in a new TUI.
 - **Terminal.app can't render 24-bit colour.** A shell that inherits `COLORTERM=truecolor` (e.g.
   launched from an iTerm shell) makes TUIs paint garbage blocks and garble typing. Launch with
   `TERM=xterm-256color` and COLORTERM unset. Restore ONE session and screenshot it before the rest.

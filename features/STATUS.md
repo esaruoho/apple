@@ -30,7 +30,7 @@
 | filechat | 7 | ✗ | — | ✓ | @built @hw-verified @untested |
 | find-my | 10 | ✗ | — | ✓ | @built @dry-run-verified @hw-verified @note @verified |
 | finder-settings | 7 | ✗ | — | — | @built @note |
-| findterm-tui | 3 | ✗ | — | — | @built @sim-verified @untested |
+| findterm-tui | 4 | ✗ | — | — | @built @sim-verified @untested |
 | fleet-identity-and-view | 10 | ✓ | ✓ | — | @build-verified @ops-verified @runtime-verified |
 | fleet-tailnet | 8 | ✗ | — | ✓ | @built @hw-verified |
 | fm-converse | 13 | ✓ | ✓ | — | @build-verified @built @caveat @runtime-verified @self-test @untested @verified-live |

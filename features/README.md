@@ -531,13 +531,14 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 
 `features/findterm-tui.feature`
 
-**Behaviour (3 scenarios):**
+**Behaviour (4 scenarios):**
 
 - tabs are read once, then filtering is live and in-memory — `@sim-verified`
 - clicking a result row jumps to that tab — `@built @untested`
 - the findterm CLI keeps working after the refactor — `@built`
+- the TUI uses colours the current terminal can draw — `@sim-verified`
 
-**Grade:** @built ×2 · @sim-verified ×1 · @untested ×1
+**Grade:** @built ×2 · @sim-verified ×2 · @untested ×1
 
 
 <a id="fleet-identity-and-view"></a>
