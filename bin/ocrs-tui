@@ -1,15 +1,24 @@
 #!/usr/bin/env python3
 """ocrs-tui — the 2026 TUI of the Cloudcity OCR queue (variant B of `ocrs`).
 
-Same data as `ocrs` (live from the Mini over Tailscale, Syncthing fallback),
-drawn as a full-screen dashboard: truecolor, rounded panels, gradient progress
-bar, 24h throughput sparkline, queue-drain forecast, keyboard control.
+Live from the Mini over Tailscale (Syncthing mirror fallback). Every row
+carries its timing: done/failed show RUN time + queue WAIT, pending shows how
+long it has been waiting. Times marked ≈ are reconstructed for jobs finished
+before the worker stamped `started:` (start ≈ previous job's end).
 
-Keys:  q quit · r refresh now · f toggle failed/done · +/- refresh interval
+Selecting rows (instead of a mouse drag that bleeds across columns):
+  Tab        move focus between panels (NEXT · DONE/FAILED · PENDING)
+  ↑↓ / j k   move the cursor     PgUp/PgDn  page
+  space      mark/unmark row     y          copy marked rows (or the cursor
+                                            row) with timings to the clipboard
+  c          clear marks
+Other keys: f toggle done/failed · r refresh · +/- interval · q quit
+(Tip: in iTerm, ⌘⌥-drag makes a rectangular mouse selection too.)
+
 Usage: ocrs-tui [-n SECONDS] [--once]
 """
-import os, sys, time, shutil, select, termios, tty
-from datetime import datetime
+import json, os, re, sys, time, shutil, select, subprocess, termios, tty
+from datetime import datetime, timezone
 import importlib.util
 from importlib.machinery import SourceFileLoader
 
@@ -20,24 +29,19 @@ core = importlib.util.module_from_spec(_sp); _ld.exec_module(core)
 # ── palette (truecolor) ──────────────────────────────────────────────
 def fg(r, g, b): return f"\033[38;2;{r};{g};{b}m"
 def bg(r, g, b): return f"\033[48;2;{r};{g};{b}m"
-RST, BOLD, DIM = "\033[0m", "\033[1m", "\033[2m"
+RST, BOLD = "\033[0m", "\033[1m"
 C = dict(text=fg(205, 214, 244), sub=fg(127, 132, 156), line=fg(69, 71, 90),
          blue=fg(137, 180, 250), green=fg(166, 227, 161), red=fg(243, 139, 168),
          yellow=fg(249, 226, 175), mauve=fg(203, 166, 247), teal=fg(148, 226, 213),
          peach=fg(250, 179, 135))
 BAR_BG = bg(30, 30, 46)
+CUR_BG = bg(49, 50, 68)
+MARK_BG = bg(62, 56, 92)
 
 def vlen(s):
-    out, i = 0, 0
-    while i < len(s):
-        if s[i] == "\033":
-            while i < len(s) and s[i] != "m": i += 1
-            i += 1; continue
-        out += 1; i += 1
-    return out
+    return len(re.sub(r"\033\[[0-9;]*m", "", s))
 
 def fit(s, w):
-    """Truncate visible text to w cols, pad to w."""
     if vlen(s) <= w: return s + " " * (w - vlen(s))
     out, n, i = "", 0, 0
     while i < len(s) and n < w - 1:
@@ -46,21 +50,26 @@ def fit(s, w):
         out += s[i]; n += 1; i += 1
     return out + "…" + RST
 
-def panel(title, lines, w, h, accent):
+def panel(title, lines, w, h, accent, focused=False):
+    lc = accent if focused else C["line"]
     t = f" {accent}{BOLD}{title}{RST} "
-    top = C["line"] + "╭─" + RST + t + C["line"] + "─" * max(0, w - 3 - vlen(t)) + "╮" + RST
-    body = [C["line"] + "│" + RST + " " + fit(l, w - 4) + " " + C["line"] + "│" + RST
-            for l in (lines + [""] * h)[: h - 2]]
-    return [top] + body + [C["line"] + "╰" + "─" * (w - 2) + "╯" + RST]
+    top = lc + "╭─" + RST + t + lc + "─" * max(0, w - 3 - vlen(t)) + "╮" + RST
+    body = []
+    for l in (lines + [""] * h)[: h - 2]:
+        bgc = ""
+        if isinstance(l, tuple): l, bgc = l
+        inner = fit(l, w - 4)
+        if bgc: inner = bgc + inner.replace(RST, RST + bgc) + RST
+        body.append(lc + "│" + RST + " " + inner + " " + lc + "│" + RST)
+    return [top] + body + [lc + "╰" + "─" * (w - 2) + "╯" + RST]
 
 def gradient_bar(frac, w):
-    fill = frac * w
     out = ""
     for i in range(w):
         t = i / max(1, w - 1)
-        r, g, b = int(137 + (166 - 137) * t), int(180 + (227 - 180) * t), int(250 + (161 - 250) * t)
-        if i < int(fill): out += fg(r, g, b) + "█"
-        elif i < fill: out += fg(r, g, b) + "▌"
+        r, g, b = int(137 + 29 * t), int(180 + 47 * t), int(250 - 89 * t)
+        if i < int(frac * w): out += fg(r, g, b) + "█"
+        elif i < frac * w: out += fg(r, g, b) + "▌"
         else: out += C["line"] + "─"
     return out + RST
 
@@ -72,126 +81,275 @@ def sparkline(vals):
 def chip(label, n, color):
     return f"{color}●{RST} {BOLD}{n}{RST} {C['sub']}{label}{RST}"
 
+def hm(sec):
+    if sec is None or sec < 0: return "—"
+    sec = int(sec); d, sec = divmod(sec, 86400); h, sec = divmod(sec, 3600); m = sec // 60
+    return f"{d}d{h:02d}h" if d else f"{h}h{m:02d}m" if h else f"{m}m"
+
 # ── data ─────────────────────────────────────────────────────────────
+FIELDS = ("submitted", "started", "completed", "failed_at", "error", "interrupted")
+MINI_Q, MINI_HB = core.MINI_Q, core.MINI_HB
+# On the Mini: for each sub, [name, mtime, {fields}] — field parse capped for done/.
+REMOTE = r"""python3 -c '
+import json,os
+q=%s;F=%s;out={}
+def rd(p):
+    d={}
+    try:
+        for ln in open(p,errors="replace"):
+            k,_,v=ln.partition(":")
+            if k in F and k not in d: d[k]=v.strip()
+    except OSError: pass
+    return d
+for s in ("processing","priority","pending","done","failed"):
+    p=os.path.join(q,s)
+    try: es=[(f,os.path.getmtime(os.path.join(p,f))) for f in os.listdir(p) if f.endswith(".job")]
+    except OSError: es=[]
+    es.sort(key=lambda e:-e[1])
+    out[s]=[[f,m,rd(os.path.join(p,f)) if (s!="done" or i<400) else {}] for i,(f,m) in enumerate(es)]
+try: out["hb"]=json.load(open(%s))
+except Exception: out["hb"]=None
+print(json.dumps(out))'""" % (json.dumps(MINI_Q), json.dumps(list(FIELDS)), json.dumps(MINI_HB))
+
+def ts(v):
+    try: return datetime.fromisoformat(v.replace("Z", "+00:00")).timestamp()
+    except Exception: return None
+
+def fetch():
+    try:
+        r = subprocess.run(core.SSH + [REMOTE], capture_output=True, text=True, timeout=20)
+        if r.returncode == 0: return json.loads(r.stdout), True
+    except Exception: pass
+    snap = core.local_snapshot()  # mirror: names+mtimes; read fields locally
+    for s in core.SUBS:
+        rows = []
+        for i, (f, m) in enumerate(sorted(snap.get(s, []), key=lambda e: -e[1])):
+            d = {}
+            if s != "done" or i < 400:
+                try:
+                    for ln in open(os.path.join(core.WS, s, f), errors="replace"):
+                        k, _, v = ln.partition(":")
+                        if k in FIELDS and k not in d: d[k] = v.strip()
+                except OSError: pass
+            rows.append([f, m, d])
+        snap[s] = rows
+    return snap, False
+
 def gather():
-    snap = core.snapshot(); live = snap is not None
-    if not live: snap = core.local_snapshot()
-    s = dict(live=live,
-             processing=core.jobs(snap, "processing", lambda m, f: -m),
-             priority=core.jobs(snap, "priority", lambda m, f: -m),
-             pending=core.jobs(snap, "pending", lambda m, f: (core.epoch(f), f)),
-             failed=core.jobs(snap, "failed", lambda m, f: -m),
-             done=core.jobs(snap, "done", lambda m, f: -m),
-             hb=core.heartbeat(snap))
+    snap, live = fetch()
     now = time.time()
+    items = {}
+    for s in core.SUBS:
+        L = []
+        for f, m, d in snap.get(s, []):
+            it = dict(file=f, name=core.nice(f), sub=s, mtime=m,
+                      submitted=ts(d.get("submitted", "")) or (core.epoch(f) or None),
+                      started=ts(d.get("started", "")),
+                      end=ts(d.get("completed", "")) or ts(d.get("failed_at", "")) or (m if s in ("done", "failed") else None),
+                      error=d.get("error"), est=False)
+            L.append(it)
+        items[s] = L
+    # Reconstruct start for finished jobs without a `started:` stamp: the worker is
+    # serial, so start ≈ max(submitted, previous job's end).
+    fin = sorted([i for i in items["done"] + items["failed"] if i["end"]], key=lambda i: i["end"])
+    prev = None
+    for it in fin:
+        if not it["started"]:
+            cand = [x for x in (it["submitted"], prev) if x]
+            if cand: it["started"] = max(cand); it["est"] = True
+        prev = it["end"]
+    for it in fin:
+        it["run"] = (it["end"] - it["started"]) if it["started"] else None
+        it["wait"] = (it["started"] - it["submitted"]) if it["started"] and it["submitted"] else None
+    for s in ("pending", "priority"):
+        for it in items[s]:
+            it["wait"] = now - it["submitted"] if it["submitted"] else None
+    hb = core.heartbeat({"hb": snap.get("hb")})
     hours = [0] * 24
-    for _, m in snap.get("done", []):
-        age = (now - m) / 3600
+    for it in items["done"]:
+        e = it["end"] or it["mtime"]
+        age = (now - e) / 3600
         if 0 <= age < 24: hours[23 - int(age)] += 1
-    s["hours"] = hours
-    return s
+    for s_ in ("done", "failed"):
+        items[s_].sort(key=lambda i: -(i["end"] or i["mtime"]))
+    pend = items["pending"]; pend.sort(key=lambda i: (core.epoch(i["file"]), i["file"]))
+    runs = [i["run"] for i in fin[-30:] if i.get("run") and i["sub"] == "done"]
+    return dict(live=live, items=items, hb=hb, hours=hours, now=now,
+                avg_run=(sum(runs) / len(runs)) if runs else None)
+
+# ── rows ─────────────────────────────────────────────────────────────
+def timing(it):
+    a = "≈" if it.get("est") else ""
+    if it["sub"] in ("done", "failed"):
+        return f"ran {a}{hm(it.get('run'))} · waited {a}{hm(it.get('wait'))}"
+    return f"waiting {hm(it.get('wait'))}"
+
+def row_text(it, idx, w):
+    """Name on the left, timing right-aligned."""
+    if it["sub"] == "done":
+        mark, col = f"{C['green']}✓{RST}", C["text"]
+        t = f"{C['teal']}{'≈' if it['est'] else ''}{hm(it.get('run')):>6}{RST} {C['sub']}wait {hm(it.get('wait')):>6}{RST}"
+    elif it["sub"] == "failed":
+        mark, col = f"{C['red']}✗{RST}", C["text"]
+        t = f"{C['red']}{'≈' if it['est'] else ''}{hm(it.get('run')):>6}{RST} {C['sub']}{(it.get('error') or 'failed')[:14]}{RST}"
+    else:
+        mark = f"{C['peach'] if it['sub']=='priority' else C['sub']}{idx:>3}{RST}"; col = C["text"]
+        t = f"{C['sub']}waiting {RST}{C['yellow']}{hm(it.get('wait')):>6}{RST}"
+    room = w - vlen(t) - 6
+    name = it["name"] if len(it["name"]) <= room else it["name"][: room - 1] + "…"
+    return f"{mark} {col}{name}{RST}" + " " * max(1, room - len(name) + 1) + t
+
+def copy_text(its):
+    out = []
+    for it in its:
+        state = {"done": "OCR done", "failed": "OCR FAILED", "pending": "pending", "priority": "priority"}[it["sub"]]
+        extra = f" ({it['error']})" if it.get("error") else ""
+        out.append(f"- {it['name']} — {state}{extra}, {timing(it)}  [{it['file']}]")
+    return "\n".join(out) + "\n"
 
 # ── layout ───────────────────────────────────────────────────────────
-def render(s, show_failed=False, interval=5):
-    cols, rows = shutil.get_terminal_size((160, 45))
-    hb, out = s["hb"], []
-    # header bar
-    src = (f"{C['green']}● LIVE{RST}{BAR_BG} {C['sub']}mini · tailscale" if s["live"]
-           else f"{C['red']}{BOLD}▲ OFFLINE{RST}{BAR_BG} {C['yellow']}syncthing mirror — may be minutes stale")
-    left = f"{BAR_BG} {C['mauve']}{BOLD}◆ OCR{RST}{BAR_BG} {C['sub']}cloudcity queue   {src}{RST}{BAR_BG}"
-    right = f"{C['sub']}{datetime.now():%H:%M:%S} · every {interval:g}s {RST}{BAR_BG}"
-    out.append(left + BAR_BG + " " * max(1, cols - vlen(left) - vlen(right)) + right + RST)
-    chips = "  ".join([chip("running", len(s["processing"]), C["blue"]),
-                       chip("priority", len(s["priority"]), C["peach"]),
-                       chip("pending", len(s["pending"]), C["mauve"]),
-                       chip("failed", len(s["failed"]), C["red"]),
-                       chip("done", len(s["done"]), C["green"])])
-    out += ["", " " + chips, ""]
+PANELS = ("priority", "lower", "pending")
 
-    lw = max(40, int(cols * 0.56)); rw = cols - lw - 1
-    # NOW panel
-    now_l = []
-    cur = hb.get("current_job") if hb else None
-    if cur:
-        cp, tp = hb.get("current_page") or 0, hb.get("total_pages") or 0
-        frac = cp / tp if tp else 0
-        now_l.append(f"{C['text']}{BOLD}{core.nice(cur)}{RST}")
-        now_l.append("")
-        now_l.append(gradient_bar(frac, lw - 26) + f"  {BOLD}{frac*100:3.0f}%{RST} {C['sub']}{cp}/{tp}p{RST}")
-        meta = []
-        if hb.get("elapsed_ms"): meta.append(f"{C['sub']}elapsed{RST} {core.dur(hb['elapsed_ms'])}")
-        if hb.get("eta_ms"): meta.append(f"{C['sub']}eta{RST} {C['teal']}{core.dur(hb['eta_ms'])}{RST}")
-        age = hb.get("_age")
-        if age is not None:
-            col = C["red"] if age > 1800 else C["yellow"] if age > 600 else C["green"]
-            meta.append(f"{col}♥{RST} {C['sub']}{int(age//60)}m{int(age%60):02d}s ago{RST}"
-                        + (f" {C['red']}stale — guardian restarts at 30m{RST}" if age > 1800 else ""))
-        now_l.append("  ".join(meta))
-    elif s["processing"]:
-        now_l += [core.nice(j) for j in s["processing"]]
-    else:
-        now_l.append(f"{C['sub']}idle — nothing rendering{RST}")
-    top_h = 7
-    L = panel("▶ NOW", now_l, lw, top_h, C["blue"])
+class UI:
+    def __init__(s, interval):
+        s.interval, s.show_failed, s.focus = interval, False, 1
+        s.cur = {p: 0 for p in PANELS}; s.off = {p: 0 for p in PANELS}
+        s.marks = set(); s.flash = ""; s.flash_t = 0; s.heights = {}
 
-    # throughput panel (right top)
-    h = s["hours"]; last = sum(h[-1:]); tot = sum(h)
-    rate = tot / 24 if tot else 0
-    q = len(s["pending"]) + len(s["priority"])
-    drain = f"{q/rate:.0f}h" if rate else "∞"
-    tp_l = [sparkline(h[-(rw - 6):] if rw - 6 < 24 else h),
-            f"{C['sub']}-24h{' ' * max(0, min(24, rw - 6) - 7)}now{RST}",
-            f"{BOLD}{tot}{RST} {C['sub']}done/24h ·{RST} {BOLD}{rate:.1f}{RST}{C['sub']}/h ·{RST} {BOLD}{last}{RST} {C['sub']}this hour{RST}",
-            f"{C['sub']}queue drains in ≈{RST} {C['teal']}{BOLD}{drain}{RST}"]
-    R = panel("⌁ THROUGHPUT", tp_l, rw, top_h, C["teal"])
+    def lst(s, st, p):
+        if p == "lower": return st["items"]["failed" if s.show_failed else "done"]
+        return st["items"][p]
 
-    body_h = rows - len(out) - top_h - 2
-    # NEXT + done/failed (left), pending (right)
-    pr = s["priority"]
-    nl = [f"{C['peach']}{i:>2}{RST}  {core.nice(j)}" for i, j in enumerate(pr, 1)] or \
-         [f"{C['sub']}none — pending runs FIFO{RST}"]
-    nh = min(len(nl) + 2, max(4, body_h // 3))
-    L += panel(f"⏭ NEXT · priority {len(pr)}", nl, lw, nh, C["peach"])
-    rest = body_h - nh
-    if show_failed:
-        L += panel(f"✗ FAILED · {len(s['failed'])}", [f"{C['red']}✗{RST} {core.nice(j)}" for j in s["failed"]], lw, rest, C["red"])
-    else:
-        L += panel(f"✓ RECENTLY DONE · {len(s['done'])}", [f"{C['green']}✓{RST} {C['sub']}{core.nice(j)}{RST}" for j in s["done"]], lw, rest, C["green"])
+    def body(s, st, p, w, h):
+        L = s.lst(st, p); vis = h - 2
+        c = min(s.cur[p], max(0, len(L) - 1)); s.cur[p] = c
+        if c < s.off[p]: s.off[p] = c
+        if c >= s.off[p] + vis: s.off[p] = c - vis + 1
+        base = len(st["items"]["priority"]) if p == "pending" else 0
+        out = []
+        for i in range(s.off[p], min(len(L), s.off[p] + vis)):
+            it = L[i]; txt = row_text(it, base + i + 1, w)
+            bgc = ""
+            if it["file"] in s.marks: bgc = MARK_BG; txt = f"{C['mauve']}▍{RST}" + txt[1:] if False else txt
+            if s.focus == PANELS.index(p) and i == c: bgc = CUR_BG if not bgc else MARK_BG
+            out.append((txt, bgc) if bgc else txt)
+        if not L: out.append(f"{C['sub']}(none){RST}")
+        return out
 
-    ph = body_h; n0 = len(pr)
-    pend = s["pending"]; slots = ph - 2
-    pl = [f"{C['sub']}{i:>4}{RST}  {core.nice(j)}" for i, j in enumerate(pend[:slots - (1 if len(pend) > slots else 0)], n0 + 1)]
-    if len(pend) > slots: pl.append(f"{C['mauve']}      + {len(pend) - slots + 1} more{RST}")
-    R += panel(f"⋯ PENDING · {len(pend)} FIFO", pl, rw, ph, C["mauve"])
+    def render(s, st):
+        cols, rows = shutil.get_terminal_size((160, 45))
+        hb, out = st["hb"], []
+        src = (f"{C['green']}● LIVE{RST}{BAR_BG} {C['sub']}mini · tailscale" if st["live"]
+               else f"{C['red']}{BOLD}▲ OFFLINE{RST}{BAR_BG} {C['yellow']}syncthing mirror — may be minutes stale")
+        left = f"{BAR_BG} {C['mauve']}{BOLD}◆ OCR{RST}{BAR_BG} {C['sub']}cloudcity queue   {src}{RST}{BAR_BG}"
+        right = f"{C['sub']}{datetime.now():%H:%M:%S} · every {s.interval:g}s {RST}{BAR_BG}"
+        out.append(left + BAR_BG + " " * max(1, cols - vlen(left) - vlen(right)) + right + RST)
+        I = st["items"]
+        out += ["", " " + "  ".join([chip("running", len(I["processing"]), C["blue"]),
+                                    chip("priority", len(I["priority"]), C["peach"]),
+                                    chip("pending", len(I["pending"]), C["mauve"]),
+                                    chip("failed", len(I["failed"]), C["red"]),
+                                    chip("done", len(I["done"]), C["green"])])
+                + (f"    {C['mauve']}{len(s.marks)} marked{RST}" if s.marks else ""), ""]
 
-    for i in range(max(len(L), len(R))):
-        a = L[i] if i < len(L) else " " * lw
-        b = R[i] if i < len(R) else ""
-        out.append(a + " " + b)
-    foot = f"{C['sub']} {BOLD}q{RST}{C['sub']} quit  {BOLD}r{RST}{C['sub']} refresh  {BOLD}f{RST}{C['sub']} {'done' if show_failed else 'failed'}  {BOLD}+/-{RST}{C['sub']} interval{RST}"
-    out = out[: rows - 1] + [foot]
-    return "\n".join(out)
+        lw = max(40, int(cols * 0.56)); rw = cols - lw - 1
+        now_l = []
+        cur = hb.get("current_job") if hb else None
+        proc = I["processing"][0] if I["processing"] else None
+        if cur:
+            cp, tp = hb.get("current_page") or 0, hb.get("total_pages") or 0
+            frac = cp / tp if tp else 0
+            now_l += [f"{C['text']}{BOLD}{core.nice(cur)}{RST}", "",
+                      gradient_bar(frac, lw - 26) + f"  {BOLD}{frac*100:3.0f}%{RST} {C['sub']}{cp}/{tp}p{RST}"]
+            meta = []
+            if hb.get("elapsed_ms"): meta.append(f"{C['sub']}running{RST} {hm(hb['elapsed_ms']/1000)}")
+            if hb.get("eta_ms"): meta.append(f"{C['sub']}eta{RST} {C['teal']}{hm(hb['eta_ms']/1000)}{RST}")
+            if proc and proc["submitted"] and hb.get("elapsed_ms"):
+                meta.append(f"{C['sub']}waited{RST} {hm(st['now'] - hb['elapsed_ms']/1000 - proc['submitted'])}")
+            age = hb.get("_age")
+            if age is not None:
+                col = C["red"] if age > 1800 else C["yellow"] if age > 600 else C["green"]
+                meta.append(f"{col}♥{RST} {C['sub']}{hm(age) if age >= 60 else str(int(age))+'s'} ago{RST}")
+            now_l.append("  ".join(meta))
+        elif I["processing"]:
+            now_l += [i["name"] for i in I["processing"]]
+        else:
+            now_l.append(f"{C['sub']}idle — nothing rendering{RST}")
+        top_h = 7
+        L = panel("▶ NOW", now_l, lw, top_h, C["blue"])
+
+        h = st["hours"]; tot = sum(h); rate = tot / 24
+        q = len(I["pending"]) + len(I["priority"]); avg = st["avg_run"]
+        R = panel("⌁ THROUGHPUT", [
+            sparkline(h), f"{C['sub']}-24h{' ' * 17}now{RST}",
+            f"{BOLD}{tot}{RST} {C['sub']}done/24h ·{RST} {C['sub']}avg run (last 30){RST} {BOLD}{hm(avg)}{RST}",
+            f"{C['sub']}{q} queued × avg ≈{RST} {C['teal']}{BOLD}{hm(q * avg) if avg else '—'}{RST} {C['sub']}to drain{RST}"],
+            rw, top_h, C["teal"])
+
+        body_h = rows - len(out) - top_h - 2
+        nh = min(len(I["priority"]) + 2, max(4, body_h // 3)); nh = max(nh, 3)
+        L += panel(f"⏭ NEXT · priority {len(I['priority'])}", s.body(st, "priority", lw - 4, nh), lw, nh, C["peach"], s.focus == 0)
+        rest = body_h - nh
+        lt = f"✗ FAILED · {len(I['failed'])}" if s.show_failed else f"✓ DONE · {len(I['done'])}   run · wait"
+        L += panel(lt, s.body(st, "lower", lw - 4, rest), lw, rest, C["red"] if s.show_failed else C["green"], s.focus == 1)
+        R += panel(f"⋯ PENDING · {len(I['pending'])} FIFO", s.body(st, "pending", rw - 4, body_h), rw, body_h, C["mauve"], s.focus == 2)
+        s.heights = {"priority": nh - 2, "lower": rest - 2, "pending": body_h - 2}
+
+        for i in range(max(len(L), len(R))):
+            out.append((L[i] if i < len(L) else " " * lw) + " " + (R[i] if i < len(R) else ""))
+        k = lambda x: f"{BOLD}{C['text']}{x}{RST}{C['sub']}"
+        foot = (f"{C['sub']} {k('tab')} panel  {k('↑↓')} move  {k('space')} mark  {k('y')} copy  {k('c')} clear  "
+                f"{k('f')} {'done' if s.show_failed else 'failed'}  {k('r')} refresh  {k('q')} quit{RST}")
+        if s.flash and time.time() - s.flash_t < 4: foot += f"   {C['green']}{BOLD}{s.flash}{RST}"
+        return "\n".join(out[: rows - 1] + [foot])
+
+    def key(s, k, st):
+        p = PANELS[s.focus]; L = s.lst(st, p)
+        if k == "\t": s.focus = (s.focus + 1) % 3
+        elif k == "\x1b[Z": s.focus = (s.focus - 1) % 3
+        elif k in ("j", "\x1b[B"): s.cur[p] = min(len(L) - 1, s.cur[p] + 1)
+        elif k in ("k", "\x1b[A"): s.cur[p] = max(0, s.cur[p] - 1)
+        elif k == "\x1b[6~": s.cur[p] = min(len(L) - 1, s.cur[p] + s.heights.get(p, 10))
+        elif k == "\x1b[5~": s.cur[p] = max(0, s.cur[p] - s.heights.get(p, 10))
+        elif k == "g": s.cur[p] = 0
+        elif k == "G": s.cur[p] = max(0, len(L) - 1)
+        elif k == " " and L:
+            f = L[s.cur[p]]["file"]; s.marks.symmetric_difference_update({f})
+            s.cur[p] = min(len(L) - 1, s.cur[p] + 1)
+        elif k == "c": s.marks.clear()
+        elif k == "y":
+            allit = [i for sub in core.SUBS for i in st["items"][sub]]
+            sel = [i for i in allit if i["file"] in s.marks] or (L[s.cur[p]:s.cur[p] + 1] if L else [])
+            if sel:
+                subprocess.run(["pbcopy"], input=copy_text(sel), text=True)
+                s.flash, s.flash_t = f"⧉ copied {len(sel)} row{'s' * (len(sel) != 1)}", time.time()
+        elif k in "fF": s.show_failed = not s.show_failed; s.cur["lower"] = s.off["lower"] = 0
+        elif k == "+": s.interval = min(60, s.interval + 1)
+        elif k == "-": s.interval = max(1, s.interval - 1)
+
+def readkey():
+    k = os.read(sys.stdin.fileno(), 8).decode(errors="ignore")
+    return k
 
 def main():
     a = sys.argv[1:]
     if "-h" in a or "--help" in a: print(__doc__); return
-    interval = float(a[a.index("-n") + 1]) if "-n" in a else 5
-    if "--once" in a: print(render(gather(), interval=interval)); return
+    ui = UI(float(a[a.index("-n") + 1]) if "-n" in a else 5)
+    if "--once" in a: print(ui.render(gather())); return
     fd = sys.stdin.fileno(); old = termios.tcgetattr(fd)
-    sys.stdout.write("\033[?1049h\033[?25l"); show_failed = False
+    sys.stdout.write("\033[?1049h\033[?25l")
     try:
         tty.setcbreak(fd)
-        s = gather()
+        st = gather(); last = time.time()
         while True:
-            sys.stdout.write("\033[H\033[2J" + render(s, show_failed, interval)); sys.stdout.flush()
-            r, _, _ = select.select([sys.stdin], [], [], interval)
+            sys.stdout.write("\033[H\033[2J" + ui.render(st)); sys.stdout.flush()
+            r, _, _ = select.select([sys.stdin], [], [], max(0.1, ui.interval - (time.time() - last)))
             if r:
-                k = sys.stdin.read(1)
-                if k in "qQ": break
-                if k in "fF": show_failed = not show_failed; continue
-                if k == "+": interval = min(60, interval + 1); continue
-                if k == "-": interval = max(1, interval - 1); continue
-            s = gather()
+                k = readkey()
+                if k in ("q", "Q"): break
+                if k in ("r", "R"): st = gather(); last = time.time(); continue
+                ui.key(k, st); continue
+            st = gather(); last = time.time()
     except KeyboardInterrupt:
         pass
     finally:
