@@ -81,7 +81,7 @@ check came before them, so Esa hit stalls on app switching and nothing reacted. 
 **reaction** was missing. Also: during the 09:15 stall WindowServer wrote no log lines at all
 (main thread blocked), and loginwindow showed an osascript launch every ~20 s.
 
-Fix: `bin/ws-stall-guard [2000]` tails ws-ping.tsv; on any SLOW ≥ 2 s it runs
+Fix (superseded same day by `bin/ws-watch`, ONE process doing ping + snapshot + guard + notification): ws-stall-guard tailed ws-ping.tsv; on any SLOW ≥ 2 s it runs
 `claude-checkpoint stalled` (≤ once / 10 min), appends top/swap/pressure to
 `~/Library/Logs/ws-stall-captures.log`, and prints a STALL line to `ws-stall-guard.out`, which a
-Claude Monitor turns into an instant alert. Rearm = ws-ping + ws-snapshot + ws-stall-guard + Monitor + cron.
+Claude Monitor turned into an alert. **Rearm now = start `bin/ws-watch` only.** No cron, no Monitor.

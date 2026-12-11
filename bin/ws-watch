@@ -1,0 +1,51 @@
+#!/bin/bash
+# ws-watch — the ONE WindowServer watcher. Replaces running ws-ping, ws-snapshot --loop,
+# ws-stall-guard, a Claude Monitor and a 2-hourly cron side by side (Esa, 2026-12-11:
+# "why can't the stall monitor do all of it?"). Lesson: wiki/lessons/windowserver-monitoring.md
+#
+# One loop, once a second:
+#   - keeps bin/ws-ping alive (the 1/s WindowServer timer; restarted if it dies)
+#   - every 300 s runs bin/ws-snapshot once (memory/ports/swap context)
+#   - reads new ws-ping.tsv rows; on a SLOW row >= THRESH ms (default 2000) it
+#       * saves sessions with `claude-checkpoint stalled` (at most once per 10 min)
+#       * appends top/swap/pressure to ~/Library/Logs/ws-stall-captures.log
+#       * shows a macOS notification and prints a STALL line
+# Usage: ws-watch [THRESH_MS]
+THRESH=${1:-2000}
+BIN=/Users/esaruoho/work/apple/bin
+PING=~/Library/Logs/ws-ping.tsv
+CAP=~/Library/Logs/ws-stall-captures.log
+ping_pid=""; last_snap=0; last_ck=0
+touch "$PING"; offset=$(wc -c < "$PING")
+trap '[ -n "$ping_pid" ] && kill $ping_pid 2>/dev/null; exit' INT TERM EXIT
+
+while true; do
+  now=$(date +%s)
+  if [ -z "$ping_pid" ] || ! kill -0 "$ping_pid" 2>/dev/null; then
+    "$BIN/ws-ping" & ping_pid=$!
+  fi
+  if [ $((now - last_snap)) -ge 300 ]; then
+    "$BIN/ws-snapshot" >/dev/null 2>&1; last_snap=$now
+  fi
+  size=$(wc -c < "$PING")
+  [ "$size" -lt "$offset" ] && offset=0
+  if [ "$size" -gt "$offset" ]; then
+    tail -c +$((offset + 1)) "$PING" | head -c $((size - offset)) |
+      awk -F'\t' -v t="$THRESH" '$2=="SLOW" && $5+0>=t {print $1"\t"int($5)}' > /tmp/ws-watch.$$
+    offset=$size
+    while IFS=$'\t' read -r ts ms; do
+      ck="sessions saved <10 min ago"
+      if [ $((now - last_ck)) -ge 600 ]; then
+        "$BIN/claude-checkpoint" stalled >/dev/null 2>&1 && ck="sessions saved" || ck="session save FAILED"
+        last_ck=$now
+      fi
+      { echo "=== STALL $ts  ${ms} ms  ($ck)"; sysctl -n vm.swapusage
+        echo "pressure=$(sysctl -n kern.memorystatus_vm_pressure_level) load=$(sysctl -n vm.loadavg)"
+        top -l2 -o cpu -n 12 -stats pid,command,cpu,mem,ports | tail -13; } >> "$CAP" 2>&1
+      osascript -e "display notification \"${ms} ms freeze at ${ts#* } — $ck\" with title \"WindowServer stall\"" 2>/dev/null
+      echo "STALL $ts ${ms} ms — $ck"
+    done < /tmp/ws-watch.$$
+    rm -f /tmp/ws-watch.$$
+  fi
+  sleep 1
+done
