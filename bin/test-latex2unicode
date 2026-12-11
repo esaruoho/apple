@@ -1,0 +1,26 @@
+#!/usr/bin/env python3
+"""test-latex2unicode — the shared LaTeX-readability cases (same table as CHAT_BOOTSTRAP_claude.md §5 / convey chat tests).
+Every surface that shows model text must pass these: Notes #tag replies, fm-* / PCC replies, mail, chat."""
+import importlib.machinery, importlib.util, pathlib, sys
+p = pathlib.Path(__file__).with_name('latex2unicode')
+l = importlib.machinery.SourceFileLoader('l2u', str(p)); m = importlib.util.module_from_spec(importlib.util.spec_from_loader('l2u', l)); l.exec_module(m)
+C = [
+ ("display math stays in its list item", "- **Active Power:**\n  \\[\n  P = V \\times I \\times \\cos(\\phi) \\approx \\frac{\\sqrt{2}}{2} \\, \\text{W}\n  \\]\n- next item",
+  lambda o: "- **Active Power:**\n  P = V × I × cos(φ) ≈ √2/2 W\n- next item" in o),
+ ("inline \\( \\)", "Managing \\(Q\\) and \\(S^2 = P^2 + Q^2\\).", lambda o: o == "Managing Q and S² = P² + Q²."),
+ ("currency untouched", "It costs $50 and $100 today.", lambda o: o == "It costs $50 and $100 today."),
+ ("$..$ math", "Energy $E = mc^2$ here.", lambda o: o == "Energy E = mc² here."),
+ ("function spacing", "\\[ Q = S\\sin\\phi = V I \\cos(\\phi) \\]", lambda o: "Q = S sin φ = V I cos(φ)" in o),
+ ("subscripts", "\\( V_0/\\sqrt{2} \\) and \\( x_1 \\)", lambda o: o == "V₀/√2 and x₁"),
+ ("accents, cal, bb", "\\( \\mathcal{L} = \\hat{H} + \\mathbb{R} \\)", lambda o: o == "ℒ = Ĥ + ℝ"),
+ ("unknown command visible", "\\( \\foo{x} \\)", lambda o: "\\foo" in o),
+ ("frac atoms", "\\( \\frac{a+b}{2} \\)", lambda o: o == "(a+b)/2"),
+ ("code keeps raw TeX", "```tex\n\\frac{a}{b} $x^2$\n```", lambda o: "\\frac{a}{b} $x^2$" in o),
+ ("inline code keeps raw TeX", "use `$x^2$` literally", lambda o: o == "use `$x^2$` literally"),
+]
+bad = 0
+for name, src, ok in C:
+    out = m.convert(src)
+    if ok(out): print("  ✓", name)
+    else: bad += 1; print("  ✗", name, "→", repr(out))
+print(f"{len(C) - bad}/{len(C)} passed"); sys.exit(1 if bad else 0)

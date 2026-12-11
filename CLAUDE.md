@@ -45,6 +45,29 @@ in the app they ran in (Terminal stays Terminal), with `TERM=xterm-256color` and
 (truecolor garbles Terminal.app). Restore ONE session first, screenshot + Read it, then the rest.
 If it breaks right after your action, suspect your action, not WindowServer.
 
+## 🔴 RULE: LaTeX is formatted exactly like Markdown, on EVERY surface that shows model text
+
+A model reply never reaches a human with raw `\frac`, `\( … \)`, `\[ … \]`, `$$ … $$` or math `$x^2$` in it, just as it never shows raw `**bold**`. This applies everywhere a reply is shown or delivered: Apple Notes `#tag` replies, `fm-*` / `fm-chat` / PCC / MLX terminal output, spoken text (`say`), Discord/iMessage, email, convey chat (TUI + web), and any new tool. **Wire it in the same motion as the surface, never as a later fix.**
+
+One converter per runtime. Reuse it; don't write another:
+
+| Runtime | Converter | Tests |
+|---|---|---|
+| Python / shell (Notes, fm-*, PCC, say) | `~/work/apple/bin/latex2unicode` (`convert()`, or pipe through it); `fm_render.py` already applies it in `md_to_ansi` / `md_to_plain` / `emit_reply` | `~/work/apple/bin/test-latex2unicode` |
+| Email HTML | `~/work/apple/shared/format_email.py` (`LatexHTML`) | — |
+| Swift apps | `~/work/apple/shared/MarkdownAttributed.swift` | `test-markdown-attributed.sh` |
+| Node (convey chat TUI + web) | `~/work/convey/chat/lib/latex-math.mjs` (served to the browser as `/vendor/latex-math.mjs`) | `cd ~/work/convey/chat && npm test` |
+
+The expected outputs are shared (`CHAT_BOOTSTRAP_claude.md` §5 table):
+- **Readability:** `\cos(\phi)` → `cos(φ)`; `S\sin\phi` → `S sin φ`; `V_0` → `V₀`; `\frac{\sqrt2}{2}` → `√2/2`; `\hat H` → `Ĥ`; `\mathbb R` → `ℝ`.
+- **Layout:** display math inside a list item stays in the item.
+- **Left alone:** currency (`$50 and $100`) and raw TeX inside code blocks stay untouched.
+- **Unknown commands:** stay visible (`\foo`), never silently mangled.
+
+When a case is wrong, fix the converter and add the case to its test.
+
+---
+
 ## Session start
 
 On the first turn in this repo, invoke the `apple` skill via the Skill tool before responding.

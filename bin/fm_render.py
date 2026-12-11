@@ -33,12 +33,30 @@ DEFAULT_VOICE = os.environ.get("FM_MLX_VOICE", "Zoe (Premium)")
 # "voicebox" = bin/voicebox-say (local Voicebox Kokoro/Heart). Override per-call or via env.
 DEFAULT_BACKEND = os.environ.get("FM_SPEAK_BACKEND", "voicebox")  # the Voicebox (Kokoro/Heart), not macOS say
 
+# ── LaTeX → readable Unicode: EVERY reply passes through this before any rendering ──
+# Rule (apple + convey CLAUDE.md "LaTeX is formatted like Markdown"): a model reply never reaches a human
+# with raw \frac / \( … \) / $x^2$ in it. One converter: bin/latex2unicode (tests: bin/test-latex2unicode).
+_L2U = None
+def delatex(text: str) -> str:
+    global _L2U
+    try:
+        if _L2U is None:
+            import importlib.machinery, importlib.util
+            ldr = importlib.machinery.SourceFileLoader("latex2unicode", str(HERE / "latex2unicode"))
+            _L2U = importlib.util.module_from_spec(importlib.util.spec_from_loader("latex2unicode", ldr))
+            ldr.exec_module(_L2U)
+        return _L2U.convert(text)
+    except Exception:
+        return text  # never lose a reply over formatting
+
+
 # ── Markdown → ANSI (terminal) ───────────────────────────────────────────────
 _B, _I, _U, _DIM, _CODE, _R = "\033[1m", "\033[3m", "\033[4m", "\033[2m", "\033[96m", "\033[0m"
 
 
 def md_to_ansi(text: str) -> str:
-    """Render Markdown as ANSI styling for a real terminal."""
+    """Render Markdown (and its LaTeX) as ANSI styling for a real terminal."""
+    text = delatex(text)
     out, in_fence = [], False
     for line in text.split("\n"):
         if line.strip().startswith("```"):
@@ -69,7 +87,8 @@ def md_to_ansi(text: str) -> str:
 
 def md_to_plain(text: str) -> str:
     """Strip Markdown to clean spoken text — for `say` / `say-karaoke`.
-    No asterisks, no hashes, no backticks, no link URLs read aloud."""
+    No asterisks, no hashes, no backticks, no link URLs read aloud, no LaTeX."""
+    text = delatex(text)
     out, in_fence = [], False
     for line in text.split("\n"):
         if line.strip().startswith("```"):
@@ -92,7 +111,7 @@ def md_to_plain(text: str) -> str:
 def emit_reply(text: str, file=None):
     """Print the reply: ANSI-rendered Markdown on a TTY, plain when piped."""
     f = file or sys.stdout
-    f.write((md_to_ansi(text) if f.isatty() else text) + "\n")
+    f.write((md_to_ansi(text) if f.isatty() else delatex(text)) + "\n")
 
 
 # ── fm-chat-style framing — shared so fm-mlx looks the same as fm-chat ────────

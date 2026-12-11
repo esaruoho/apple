@@ -214,3 +214,25 @@ Each page: one H1, optional `description:` frontmatter, ≤250 lines, cross-link
 When you learn something new and durable, write it to the right subdir, then `/wiki-index`. The catalog is the source of truth for the LLM — keep it fresh.
 
 **Auto-regen on commit (added 2026-05-26):** the indexes (`wiki/INDEX.md`, `bin/INDEX.md`, `scripts/workflows/INDEX.md`, `dictionaries/INDEX.md`, `wiki/compiled/EXPORTERS.md`) rebuild themselves on every `git commit` via `hooks/pre-commit` (installed via `bin/install-git-hooks` after clone). Zero Claude tokens. If you add a wiki page or bin script and forget to run `/wiki-index`, the commit will regen + restage the index automatically — atomic with the source change. Don't fight it; trust the hook.
+
+
+## Rule: LaTeX is formatted exactly like Markdown, on EVERY surface that shows model text
+
+A model reply never reaches a human with raw `\frac`, `\( … \)`, `\[ … \]`, `$$ … $$` or math `$x^2$` in it, just as it never shows raw `**bold**`. This applies everywhere a reply is shown or delivered: Apple Notes `#tag` replies, `fm-*` / `fm-chat` / PCC / MLX terminal output, spoken text (`say`), Discord/iMessage, email, convey chat (TUI + web), and any new tool. **Wire it in the same motion as the surface, never as a later fix.**
+
+One converter per runtime. Reuse it; don't write another:
+
+| Runtime | Converter | Tests |
+|---|---|---|
+| Python / shell (Notes, fm-*, PCC, say) | `~/work/apple/bin/latex2unicode` (`convert()`, or pipe through it); `fm_render.py` already applies it in `md_to_ansi` / `md_to_plain` / `emit_reply` | `~/work/apple/bin/test-latex2unicode` |
+| Email HTML | `~/work/apple/shared/format_email.py` (`LatexHTML`) | — |
+| Swift apps | `~/work/apple/shared/MarkdownAttributed.swift` | `test-markdown-attributed.sh` |
+| Node (convey chat TUI + web) | `~/work/convey/chat/lib/latex-math.mjs` (served to the browser as `/vendor/latex-math.mjs`) | `cd ~/work/convey/chat && npm test` |
+
+The expected outputs are shared (`CHAT_BOOTSTRAP_claude.md` §5 table):
+- **Readability:** `\cos(\phi)` → `cos(φ)`; `S\sin\phi` → `S sin φ`; `V_0` → `V₀`; `\frac{\sqrt2}{2}` → `√2/2`; `\hat H` → `Ĥ`; `\mathbb R` → `ℝ`.
+- **Layout:** display math inside a list item stays in the item.
+- **Left alone:** currency (`$50 and $100`) and raw TeX inside code blocks stay untouched.
+- **Unknown commands:** stay visible (`\foo`), never silently mangled.
+
+When a case is wrong, fix the converter and add the case to its test.
