@@ -22,7 +22,7 @@ Building blocks
 Import from anywhere:
     sys.path.insert(0, os.path.expanduser("~/work/apple/bin")); import _tui2026 as T
 """
-import os, re, select, shutil, sys, termios, time, tty
+import os, re, select, shutil, sys, termios, time, tty, unicodedata
 from datetime import datetime
 
 # ── palette ──────────────────────────────────────────────────────────
@@ -58,7 +58,14 @@ BAR_BG, SEL_BG, MARK_BG = bg(30, 30, 46), bg(49, 50, 68), bg(62, 56, 92)
 _ANSI = re.compile(r"\033\[[0-9;:]*m|\033\]8;;[^\033]*\033\\")
 
 def strip(s): return _ANSI.sub("", s)
-def vlen(s): return len(strip(s))
+def vlen(s):
+    """Visible columns: emoji / CJK count as 2, combining marks as 0."""
+    n = 0
+    for ch in strip(s):
+        if unicodedata.combining(ch) or ch in "\u200b\u200c\u200d\ufe0f":
+            continue
+        n += 2 if unicodedata.east_asian_width(ch) in ("W", "F") else 1
+    return n
 
 def fit(s, w):
     """Clip to w visible columns (… if cut) and pad to exactly w."""
@@ -68,7 +75,9 @@ def fit(s, w):
     while i < len(s) and n < w - 1:
         if s[i] == "\033":
             j = s.index("m", i) + 1; out += s[i:j]; i = j; continue
-        out += s[i]; n += 1; i += 1
+        cw = vlen(s[i])
+        if n + cw > w - 1: break
+        out += s[i]; n += cw; i += 1
     return out + "…" + RST
 
 def width(cap=None):

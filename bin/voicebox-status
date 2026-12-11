@@ -16,6 +16,15 @@
 # Usage:
 #   voicebox-status           # one-shot
 #   voicebox-status --watch   # live updates every 10s
+#   voicebox-status --plain   # this classic text (also used when piped)
+
+# On a terminal: the 2026 look (shared apple/bin/_tui2026.py). --plain = this script.
+if [[ -t 1 && "${1:-}" != "--plain" ]]; then
+  _self="$(cd -P "$(dirname "$(readlink "$0" || echo "$0")")" && pwd)"
+  [[ -f "$_self/_voicebox_status_tui.py" ]] || _self="$(cd -P "$(dirname "$0")" && pwd)"
+  exec python3 "$_self/_voicebox_status_tui.py" "$@"
+fi
+[[ "${1:-}" == "--plain" ]] && shift
 
 if [[ -z "${COL_W:-}" ]]; then
   _c=$(stty size </dev/tty 2>/dev/null | awk '{print $2}')
