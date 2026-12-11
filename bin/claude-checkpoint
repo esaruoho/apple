@@ -81,6 +81,21 @@ end tell
 return out"""
 
 
+# The Stop hook saves after EVERY Claude reply: one quick try there. "stalled" retries longer.
+TRIES = (8,)
+
+
+def _log(msg):
+    """Position-capture problems go to a file instead of vanishing (2026-12-11:
+    hook saves silently lost every Terminal position and overwrote the good snapshot)."""
+    try:
+        OUT.mkdir(parents=True, exist_ok=True)
+        with open(OUT / "save-errors.log", "a") as f:
+            f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + msg + "\n")
+    except Exception:
+        pass
+
+
 def terminal_looks():
     """tty -> {bounds, bg, fg, cursor, profile, title} for every Terminal tab.
     Only asks Terminal if it is running; never launches it."""
@@ -90,12 +105,16 @@ def terminal_looks():
     out = ""
     # Retry: during a stall Terminal can be slow to answer (2026-12-11 10:15 this
     # returned nothing and 0 of 25 positions were saved, silently).
-    for tmo in (10, 30, 60):
+    for tmo in TRIES:
         try:
-            out = subprocess.run(["osascript", "-e", LOOK_OSA], capture_output=True,
-                                 text=True, timeout=tmo).stdout
-        except Exception:
+            r = subprocess.run(["osascript", "-e", LOOK_OSA], capture_output=True,
+                               text=True, timeout=tmo)
+            out = r.stdout
+            if not out.strip():
+                _log(f"Terminal positions empty (rc={r.returncode}) {r.stderr.strip()[:300]}")
+        except Exception as e:
             out = ""
+            _log(f"Terminal positions failed after {tmo}s: {e}")
         if out.strip():
             break
     looks = {}
@@ -130,12 +149,16 @@ return out"""
 def iterm_bounds():
     """tty -> window bounds for every iTerm2 session (only if iTerm2 runs)."""
     import subprocess
-    for tmo in (10, 30, 60):
+    for tmo in TRIES:
         try:
-            out = subprocess.run(["osascript", "-e", ITERM_OSA], capture_output=True,
-                                 text=True, timeout=tmo).stdout
-        except Exception:
+            r = subprocess.run(["osascript", "-e", ITERM_OSA], capture_output=True,
+                               text=True, timeout=tmo)
+            out = r.stdout
+            if not out.strip():
+                _log(f"iTerm2 positions empty (rc={r.returncode}) {r.stderr.strip()[:300]}")
+        except Exception as e:
             out = ""
+            _log(f"iTerm2 positions failed after {tmo}s: {e}")
         if out.strip():
             break
     res = {}
@@ -170,6 +193,22 @@ def save():
             r["look"] = looks[r["tty"]]
         elif r["app"] == "iTerm2" and r["tty"] in ibounds:
             r["look"] = ibounds[r["tty"]]
+    # A save that could not read positions must never erase good ones: carry each
+    # session's last known look forward from the previous snapshot.
+    try:
+        prev = json.loads((OUT / "latest.json").read_text())["sessions"]
+        known = {}
+        for p in prev:
+            if p.get("look", {}).get("bounds"):
+                known[(p.get("sessionId") or p.get("cwd"), p.get("app"))] = p["look"]
+                known.setdefault(("tty", p.get("tty")), p["look"])
+        for r in rows:
+            if r["app"] in ("Terminal", "iTerm2") and not r.get("look", {}).get("bounds"):
+                lk = known.get((r.get("sessionId") or r.get("cwd"), r["app"])) or known.get(("tty", r.get("tty")))
+                if lk:
+                    r["look"] = dict(lk, carried=True)
+    except Exception:
+        pass
     rows.sort(key=lambda r: (r["agent"], r["cwd"] or ""))
     OUT.mkdir(parents=True, exist_ok=True)
     snap = {"savedAt": time.strftime("%Y-%m-%d %H:%M:%S"), "epoch": time.time(), "sessions": rows}
@@ -317,6 +356,8 @@ def stalled():
         restore(False)
     else:
         print("STALL WARNING: everything is still running -> recording all terminals now")
+        global TRIES
+        TRIES = (10, 30, 60)
         save()
         os.system("ls -t /Library/Logs/DiagnosticReports/WindowServer_*watchdog* 2>/dev/null | head -1")
 
@@ -329,12 +370,20 @@ def terminal_open_osa(cmd, look):
         c = lambda v: "{" + ", ".join(map(str, v)) + "}"
         if look.get("profile"):
             lines.append(f'  try\n    set current settings of t to settings set {json.dumps(look["profile"], ensure_ascii=False)}\n  end try')
-        lines.append(f'  set background color of t to {c(look["bg"])}')
-        lines.append(f'  set normal text color of t to {c(look["fg"])}')
-        lines.append(f'  set cursor color of t to {c(look["cursor"])}')
+        if look.get("bg"):
+            lines.append(f'  try\n    set background color of t to {c(look["bg"])}\n  end try')
+        if look.get("fg"):
+            lines.append(f'  try\n    set normal text color of t to {c(look["fg"])}\n  end try')
+        if look.get("cursor"):
+            lines.append(f'  try\n    set cursor color of t to {c(look["cursor"])}\n  end try')
         if look.get("title") and look["title"] != "Terminal":
             lines.append(f'  set custom title of t to {json.dumps(look["title"], ensure_ascii=False)}')
-        lines.append(f'  set bounds of (first window whose tabs contains t) to {c(look["bounds"])}')
+        # The old `first window whose tabs contains t` moved no window on the
+        # 2026-12-11 restore (all cascaded). `do script` opens a new front window: size
+        # THAT one, twice, because Terminal may re-cascade a just-opened window.
+        if look.get("bounds"):
+          lines.append(f'  delay 0.3\n  try\n    set bounds of front window to {c(look["bounds"])}\n  end try')
+          lines.append(f'  delay 0.5\n  try\n    set bounds of front window to {c(look["bounds"])}\n  end try')
     lines.append('end tell')
     return "\n".join(lines)
 

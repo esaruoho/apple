@@ -97,3 +97,18 @@ Claude Monitor turned into an alert. **Rearm now = start `bin/ws-watch` only.** 
 - **"restore"** after boot → `restore --dry-run`, restore ONE session, screenshot it, then the rest
   (`claude --resume <id>` in its folder, same app), then `--dry-run` must say "0 to restore".
 - ws-watch is session-bound: after restore, start `bin/ws-watch` again.
+
+## Restore cascaded every window (2026-12-11 evening)
+
+Two faults, both silent:
+1. **Auto-saves dropped the positions.** The Stop hook saves after every Claude reply; from 14:40 on
+   its Terminal query came back empty (cause still unknown: errors went to /dev/null). Snapshots
+   at 14:40 and 15:43 had 1 position of 24 (iTerm2 only) and replaced the 13:14 one (23 of 23).
+   Restore used 15:43. Fix: a save that can't read positions now **carries each session's last
+   known position forward**, and failures go to `~/.claude/checkpoints/save-errors.log`.
+   The hook tries once (8 s); "stall" retries 10/30/60 s.
+2. **Restore never moved a window.** `set bounds of (first window whose tabs contains t)` moved
+   nothing. Now: `set bounds of front window` right after `do script`, done twice (0.3 s, then
+   0.5 s) because Terminal may re-cascade a new window. Colour errors are wrapped so they can't skip it.
+Not yet proven on a real restore. Next "restore": reopen ONE, screenshot, check its position against the snapshot.
+If `save-errors.log` fills up, the hook context can't script Terminal: look there first.
