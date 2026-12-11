@@ -160,7 +160,7 @@ def main():
     if args[:1] in (["-h"], ["--help"]): print(__doc__); return
     ex = "--exit" in args
     app = App([a for a in args if a != "--exit"], ex)
-    fd = sys.stdin.fileno(); old = termios.tcgetattr(fd)
+    fd = sys.stdin.fileno(); old = termios.tcgetattr(fd); err = None
     # alt screen, hide cursor, mouse: button events (1000) + SGR coords (1006)
     sys.stdout.write("\033[?1049h\033[?25l\033[?1000h\033[?1006h\033[2J"); sys.stdout.flush()
     try:
@@ -172,11 +172,15 @@ def main():
                     if ev[0] == "key": app.key(ev[1])
                     else: app.mouse(*ev[1:])
             app.render()
-    except (SystemExit, KeyboardInterrupt):
+    except KeyboardInterrupt:
         pass
+    except SystemExit as e:
+        err = e.code if isinstance(e.code, str) else None
     finally:
         termios.tcsetattr(fd, termios.TCSADRAIN, old)
         sys.stdout.write("\033[?1006l\033[?1000l\033[?25h\033[?1049l"); sys.stdout.flush()
+    if err:   # never let an error vanish with the alt screen
+        sys.exit(f"findterm: {err}")
 
 
 if __name__ == "__main__":

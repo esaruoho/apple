@@ -124,6 +124,13 @@ tell application "Terminal"
   end repeat
 end tell
 end if
+return out
+'''
+
+# iTerm2 is a SEPARATE script: when iTerm2 isn't running/resolvable its terms
+# ("is processing", "sessions") don't compile, which used to kill the whole dump.
+DUMP_ITERM = f'''
+set out to ""
 if application "iTerm2" is running then
 tell application "iTerm2"
   repeat with w in windows
@@ -212,11 +219,17 @@ def own_tty():
     return None
 
 
+def osa_soft(script):
+    """Like osa(), but a failure yields "" (one app's script must not sink the other)."""
+    r = subprocess.run(["osascript", "-e", script], capture_output=True, text=True)
+    return "" if r.returncode else r.stdout
+
+
 def collect():
     """Every open Terminal/iTerm2 tab except ours, with its searchable text (slow: one osascript dump)."""
     me = own_tty()
     tabs = []
-    for rec in osa(DUMP).split(SEP_REC):
+    for rec in (osa_soft(DUMP) + osa_soft(DUMP_ITERM)).split(SEP_REC):
         parts = rec.split(SEP_TAB, 6)
         if len(parts) < 7:
             continue
