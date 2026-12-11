@@ -26,9 +26,25 @@ _ld = SourceFileLoader("ocrs_core", os.path.join(os.path.dirname(os.path.realpat
 _sp = importlib.util.spec_from_loader("ocrs_core", _ld)
 core = importlib.util.module_from_spec(_sp); _ld.exec_module(core)
 
-# ── palette (truecolor) ──────────────────────────────────────────────
-def fg(r, g, b): return f"\033[38;2;{r};{g};{b}m"
-def bg(r, g, b): return f"\033[48;2;{r};{g};{b}m"
+# ── palette (truecolor; nearest xterm-256 on Terminal.app) ───────────
+# Terminal.app (2.14, macOS 15) cannot render 24-bit colour: it garbles it.
+TRUECOLOR = os.environ.get("TERM_PROGRAM") != "Apple_Terminal"
+
+def _x256(r, g, b):
+    """Nearest xterm-256 index: 6x6x6 cube or 24-step grey ramp."""
+    lv = [0, 95, 135, 175, 215, 255]
+    q = lambda v: min(range(6), key=lambda i: abs(lv[i] - v))
+    ci = 16 + 36 * q(r) + 6 * q(g) + q(b)
+    cd = (lv[q(r)] - r) ** 2 + (lv[q(g)] - g) ** 2 + (lv[q(b)] - b) ** 2
+    gi = max(0, min(23, round(((r + g + b) / 3 - 8) / 10)))
+    gv = 8 + 10 * gi
+    gd = (gv - r) ** 2 + (gv - g) ** 2 + (gv - b) ** 2
+    return 232 + gi if gd < cd else ci
+
+def fg(r, g, b):
+    return f"\033[38;2;{r};{g};{b}m" if TRUECOLOR else f"\033[38;5;{_x256(r, g, b)}m"
+def bg(r, g, b):
+    return f"\033[48;2;{r};{g};{b}m" if TRUECOLOR else f"\033[48;5;{_x256(r, g, b)}m"
 RST, BOLD = "\033[0m", "\033[1m"
 C = dict(text=fg(205, 214, 244), sub=fg(127, 132, 156), line=fg(69, 71, 90),
          blue=fg(137, 180, 250), green=fg(166, 227, 161), red=fg(243, 139, 168),
