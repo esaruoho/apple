@@ -43,5 +43,36 @@ check-in hangs has no answer. One public report (an openai/codex GitHub issue) t
 - When the 10 s freezes begin, log out and back in yourself. It does the same thing as the
   watchdog kill, but at a moment you choose.
 - **`bin/claude-checkpoint`** saves every live session (pid → sessionId → cwd) to
-  `~/.claude/checkpoints/latest.json`. After a crash, `claude-checkpoint restore` reopens each
-  one in an iTerm2 tab (`claude --resume <id>`), 1.5 s apart.
+  `~/.claude/checkpoints/latest.json`, including which app hosts it (`app`: Terminal / iTerm2 /
+  tmux) and, for Terminal, each window's bounds, colours, profile and title (`look`). After a
+  crash, `claude-checkpoint restore` reopens each one **in the app it came from**, puts the window
+  back, and launches it with `unset COLORTERM COLORFGBG; export TERM=xterm-256color` (`--in <app>`
+  forces one app). 1.5 s apart.
+
+## Stuck-menu incident, 2026-12-10: what went wrong and the rules it left
+
+**Symptom:** Terminal's Shell menu stuck open over everything (even Mission Control); no typing
+in any Terminal window. `sample` showed Terminal idle inside `NSMenuTrackingSession`, waiting for
+events that never came. The sidepulse status-bar item had started a minute before (suspect).
+Escape, Mission Control and killing sidepulse did not release it. Force-quitting Terminal did.
+
+**Mistakes (Claude's), in order:**
+1. Restore put every Terminal session into **iTerm2** (it used iTerm2 whenever iTerm2 was
+   running) and never recorded where a session ran. Fixed: `app` per session, restore into it.
+2. Moving them back: Terminal had been **launched from Claude's own iTerm shell**, and the new
+   shells carried `COLORTERM=truecolor`. With the profile's `TERM=ansi`, the TUIs sent 24-bit
+   colour Terminal.app can't render: red/teal/grey blocks, typing garbled. Fixed: the launch line
+   unsets COLORTERM/COLORFGBG and sets `TERM=xterm-256color`.
+3. Blamed WindowServer instead of the change Claude had just made. Rule: **when it breaks right
+   after your action, suspect your action first.**
+4. Mass-restarted 22 sessions three times without looking at one. Rule: **restore ONE session,
+   screenshot it, Read the screenshot, then do the rest.**
+5. Window colours and positions from before the crash weren't recorded, so they couldn't come
+   back. They are saved now.
+
+**Correct stall procedure:**
+1. `bin/claude-checkpoint stalled` (snapshot first, always).
+2. Diagnose read-only: `ps -o stat,%cpu -p <pid>`, `sample <pid> 2`. Stuck menu = menu tracking loop.
+3. Only with Esa's OK: force-quit the stuck app (`kill`, then `kill -9`).
+4. `restore --dry-run`, restore **one**, `screencapture` + Read, then the rest.
+5. Done when `--dry-run` says 0 to restore AND the screenshot is clean.

@@ -40,6 +40,11 @@ after every Claude reply. Background: `wiki/concepts/windowserver-watchdog-logou
 sessions from before the restart are missing → it restores them (same as "restore"); everything is still
 running (the 10 s wobble, before a crash) → it records all terminals right now. Report which branch ran.
 
+**Restore rules (learned 2026-12-10, see the wiki page's "Stuck-menu incident"):** sessions reopen
+in the app they ran in (Terminal stays Terminal), with `TERM=xterm-256color` and no `COLORTERM`
+(truecolor garbles Terminal.app). Restore ONE session first, screenshot + Read it, then the rest.
+If it breaks right after your action, suspect your action, not WindowServer.
+
 ## Session start
 
 On the first turn in this repo, invoke the `apple` skill via the Skill tool before responding.
