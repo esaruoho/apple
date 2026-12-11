@@ -27,3 +27,7 @@ Feature: findterm (TUI by default) — click a terminal tab to jump to it
     And in iTerm2 (TERM_PROGRAM=iTerm.app) it emits 24-bit (ESC[38;2;R;G;B)
     # env-matrix test 2026-12-11: Apple_Terminal+truecolor → 38;5;189 ; iTerm.app → 38;2;205;214;244
     # not yet eyeballed in a real Terminal.app window (@hw-verified pending)
+
+  @hw-verified
+  Scenario: renders cleanly in both Terminal.app and iTerm2
+    # screenshot check 2026-12-11, analysis/tui-rulebook-audit-2026-12-11.md

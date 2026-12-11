@@ -157,7 +157,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 
 `features/app-audio-record.feature` · [session](app-audio-record.session.md)
 
-**Behaviour (24 scenarios):**
+**Behaviour (25 scenarios):**
 
 - all-system tap writes a real, non-silent WAV  (ran live 2026-07-29) — `@hw-verified`
 - app scoping really scopes — a silent app yields digital silence while other audio plays  (ran live 2026-07-29) — `@hw-verified`
@@ -183,8 +183,9 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - the second MIDI button stops an open-ended capture  (ran live 2026-07-29) — `@hw-verified`
 - every entry path is smoke-tested, including the bare one  (ran live 2026-07-29) — `@hw-verified`
 - wav follows the TUI rulebook — shared look + mouse (2026-12-11) — `@sim-verified`
+- renders cleanly in both Terminal.app and iTerm2 — `@hw-verified`
 
-**Grade:** @built ×3 · @hw-verified ×20 · @sim-verified ×1
+**Grade:** @built ×3 · @hw-verified ×21 · @sim-verified ×1
 
 
 <a id="apple-energy"></a>
@@ -534,14 +535,15 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 
 `features/findterm-tui.feature`
 
-**Behaviour (4 scenarios):**
+**Behaviour (5 scenarios):**
 
 - tabs are read once, then filtering is live and in-memory — `@sim-verified`
 - clicking a result row jumps to that tab — `@built @untested`
 - the findterm CLI keeps working after the refactor — `@built`
 - the TUI uses colours the current terminal can draw — `@sim-verified`
+- renders cleanly in both Terminal.app and iTerm2 — `@hw-verified`
 
-**Grade:** @built ×2 · @sim-verified ×2 · @untested ×1
+**Grade:** @built ×2 · @hw-verified ×1 · @sim-verified ×2 · @untested ×1
 
 
 <a id="fleet-identity-and-view"></a>
@@ -751,14 +753,15 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 
 `features/guidance-mouse.feature`
 
-**Behaviour (4 scenarios):**
+**Behaviour (5 scenarios):**
 
 - wheel moves the selection — `@sim-verified`
 - click selects, click on the selected row fronts that session — `@sim-verified`
 - mouse reporting is opt-in and always switched off — `@sim-verified`
 - looks right in Terminal.app and iTerm2 — `@untested`
+- renders cleanly in both Terminal.app and iTerm2 — `@hw-verified`
 
-**Grade:** @sim-verified ×3 · @untested ×1
+**Grade:** @hw-verified ×1 · @sim-verified ×3 · @untested ×1
 
 
 <a id="hey-sal-fold"></a>
@@ -1611,14 +1614,15 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 
 `features/sessions-mouse.feature`
 
-**Behaviour (4 scenarios):**
+**Behaviour (5 scenarios):**
 
 - clicking a row selects it — `@sim-verified`
 - the wheel moves the selection — `@sim-verified`
 - clicking the selected row (or double-click) resumes it, like Enter — `@built @untested`
 - looks right in Terminal.app and iTerm2 (rule 9 screenshot check) — pending — `@untested`
+- renders cleanly in both Terminal.app and iTerm2 — `@hw-verified`
 
-**Grade:** @built ×1 · @sim-verified ×2 · @untested ×2
+**Grade:** @built ×1 · @hw-verified ×1 · @sim-verified ×2 · @untested ×2
 
 
 <a id="shell-toggles"></a>

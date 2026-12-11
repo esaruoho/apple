@@ -13,7 +13,7 @@
 | aimeat-email-pdf | 7 | ✓ | ~ partial | — | @built @code-verified @runtime-untested @runtime-verified @sim-verified @stock |
 | aimeat-roundtable | 10 | ✓ | ~ partial | — | @code-verified @runtime-untested @runtime-verified @stock |
 | aimeat-whiteboard | 6 | ✗ | ✓ | — | @built @designed @runtime-verified @stock @untested |
-| app-audio-record | 24 | ✗ | — | ✓ | @built @hw-verified @note @sim-verified |
+| app-audio-record | 25 | ✗ | — | ✓ | @built @hw-verified @note @sim-verified |
 | apple-energy | 17 | ✗ | — | — | @built @note @parser-verified |
 | apple-harness | 11 | ✓ | ~ partial | — | @built @code-verified @runtime-untested @runtime-verified |
 | applebar-karaoke | 5 | ✗ | — | — | @built @note @verified |
@@ -30,7 +30,7 @@
 | filechat | 7 | ✗ | — | ✓ | @built @hw-verified @untested |
 | find-my | 10 | ✗ | — | ✓ | @built @dry-run-verified @hw-verified @note @verified |
 | finder-settings | 7 | ✗ | — | — | @built @note |
-| findterm-tui | 4 | ✗ | — | — | @built @sim-verified @untested |
+| findterm-tui | 5 | ✗ | — | ✓ | @built @hw-verified @sim-verified @untested |
 | fleet-identity-and-view | 10 | ✓ | ✓ | — | @build-verified @ops-verified @runtime-verified |
 | fleet-tailnet | 8 | ✗ | — | ✓ | @built @hw-verified |
 | fm-converse | 13 | ✓ | ✓ | — | @build-verified @built @caveat @runtime-verified @self-test @untested @verified-live |
@@ -40,7 +40,7 @@
 | folder-memory | 8 | ✗ | — | — | @built @design @known-limitation @todo @verified |
 | free-energy-lens-voices | 7 | ✗ | — | — | @built |
 | freellmask-mail-anti-loop-and-video-gate | 9 | ✗ | — | — | @built @untested @verified-against-live-inbox @verified-on-mini |
-| guidance-mouse | 4 | ✗ | — | — | @sim-verified @untested |
+| guidance-mouse | 5 | ✗ | — | ✓ | @hw-verified @sim-verified @untested |
 | hey-sal-fold | 7 | ✗ | — | — | @built @note @verified |
 | homepod-live-climate | 7 | ✗ | ~ partial | — | @built @runtime-untested @runtime-verified |
 | icdcopy | 26 | ✗ | — | — | @built @sim-verified |
@@ -78,7 +78,7 @@
 | screen-audio-record | 20 | ✗ | — | ✓ | @built @hw-verified @note @untested |
 | secret-scan | 5 | ✗ | — | ✓ | @hw-verified @note |
 | sesh | 11 | ✗ | — | ✓ | @built @hw-verified @todo @untested |
-| sessions-mouse | 4 | ✗ | — | — | @built @sim-verified @untested |
+| sessions-mouse | 5 | ✗ | — | ✓ | @built @hw-verified @sim-verified @untested |
 | shell-toggles | 3 | ✗ | — | — | @built @verified |
 | spotlight-suggestions | 5 | ✗ | — | — | @built @note @verified |
 | transcript-vault-email-analysis | 4 | ✓ | ~ partial | — | @code-verified @runtime-untested @runtime-verified @stock |
@@ -93,5 +93,5 @@
 - Cards: 78
 - Build-verified: 9
 - Runtime-verified: 10 full + 5 partial
-- **Hardware-verified: 34**  ·  hardware-untested: 0
+- **Hardware-verified: 37**  ·  hardware-untested: 0
 

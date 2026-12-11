@@ -27,3 +27,7 @@ Feature: guidance board — click an agent row, click again to bring it to front
   @untested
   Scenario: looks right in Terminal.app and iTerm2
     # screenshot check pending (rulebook rule 9)
+
+  @hw-verified
+  Scenario: renders cleanly in both Terminal.app and iTerm2
+    # screenshot check 2026-12-11, analysis/tui-rulebook-audit-2026-12-11.md

@@ -345,3 +345,7 @@ Feature: Capture one application's audio to a .wav without a loopback driver
     # test-wav-paths.py cases 12a-c (press=click, release ignored, wheel); pty run under
     # TERM_PROGRAM=Apple_Terminal: 38;5;N colours, ?1000h on, ?1000l restored on q, no traceback.
     # Not yet clicked by a human / screenshotted in Terminal.app + iTerm2 (@hw-verified pending)
+
+  @hw-verified
+  Scenario: renders cleanly in both Terminal.app and iTerm2
+    # screenshot check 2026-12-11, analysis/tui-rulebook-audit-2026-12-11.md

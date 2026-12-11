@@ -21,3 +21,7 @@ Feature: sessions picker — click and scroll with the mouse
 
   @untested
   Scenario: looks right in Terminal.app and iTerm2 (rule 9 screenshot check) — pending
+
+  @hw-verified
+  Scenario: renders cleanly in both Terminal.app and iTerm2
+    # screenshot check 2026-12-11, analysis/tui-rulebook-audit-2026-12-11.md

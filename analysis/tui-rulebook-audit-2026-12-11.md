@@ -26,3 +26,14 @@ Note: `Guidance.app` is a SwiftUI app, not a TUI; `bin/guidance` is the terminal
 2. **wav** is the one tool off the shared look (plain curses pairs). Safe, but inconsistent.
 3. **Mouse (rule 3):** only findterm-tui supports clicks. Pickers (sessions, wav) would benefit.
 4. **Verification (rule 9):** none of them has been screenshotted in both Terminal.app and iTerm2.
+
+## Follow-up, same day — fixes + screenshot check (rule 9)
+
+- Mouse added: sessions (`2056059c`), guidance (`ed1c328d`, plus opt-in `on_mouse` in `_tui2026.live()`),
+  ocrs finished/failed clickable (`39870c9c`), wav (`c992f8f6`, also moved onto `curses_theme`).
+- Screenshot check: findterm, sessions, guidance, ocrs, wav each opened in a real Terminal.app
+  window AND a real iTerm2 window, captured and looked at. **All 10 render cleanly**: no colour
+  blocks, no garbled text; Terminal.app shows its 256-colour approximation on the profile's
+  background, iTerm2 the full palette.
+- Not checked on screen: actual clicking (tested in a fake terminal only).
+- Small gap seen: the `sessions` and `wav` footers don't mention click yet (guidance + ocrs do).

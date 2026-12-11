@@ -188,7 +188,7 @@
 - Resume: `claude --resume d05e8778-3439-4afb-97f4-2061ab886c97`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/d05e8778-3439-4afb-97f4-2061ab886c97.jsonl
 - Tooling touched: INDEX.md, STATUS.md, cards.conf, gen-sessions.py, gen-status.py, print-card.py
-- Cards touched (20): aimeat-email-pdf.feature, aimeat-roundtable.feature, aimeat-whiteboard.feature, app-audio-record.feature, apple-harness.feature, converse-to-obsidian.feature, filechat.feature, find-my.feature, findterm-tui.feature, fm-converse.feature, fm-mlx-dry.feature, guidance-mouse.feature, iphone-compass.feature, me-address.feature … (+6)
+- Cards touched (21): aimeat-email-pdf.feature, aimeat-roundtable.feature, aimeat-whiteboard.feature, app-audio-record.feature, apple-harness.feature, converse-to-obsidian.feature, filechat.feature, find-my.feature, findterm-tui.feature, fm-converse.feature, fm-mlx-dry.feature, guidance-mouse.feature, iphone-compass.feature, me-address.feature … (+7)
 
 ### `152abe13-3a0f-474c-87f4-7bc3045d2aea`  (2026-12-11)
 - Resume: `claude --resume 152abe13-3a0f-474c-87f4-7bc3045d2aea`
