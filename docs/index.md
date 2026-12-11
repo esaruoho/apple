@@ -53,6 +53,10 @@ Every place the Mac already holds the capability and refuses to hand it over —
 
 Find My.app has no AppleScript dictionary, no device URL and no search field, so it looked unautomatable. It isn't: its interface is fully readable over Accessibility, just too slowly through System Events (which crashed it). A 0.1-second direct read lets `findme` press **Play Sound** on your iPhone, and `findwife` locates your wife's. It only ever presses a button labelled Play Sound, because Erase This Device shares the same internal ID.
 
+### [findterm: find the terminal tab, jump back into it](./findterm)
+
+Forty tabs open, and one of them was talking about Kron an hour ago. `findterm kron` searches every tab and split pane in Terminal.app **and** iTerm2, including the full transcripts of Claude Code sessions that the scrollback doesn't hold. Click a match and you're back in that exact tab, with one soft blink to show you where.
+
 ### [Seven trigger surfaces](./triggers)
 
 Every automation needs a trigger. Slash command / Spotlight .app / AppleToolbox menu / global Carbon hotkey / Vocal Shortcuts / hardware controller / passive watcher. The [triggers page](./triggers) compares latency, hands-free property, and use case for each, with links into the in-repo implementation of every one.
