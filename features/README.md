@@ -74,6 +74,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - [Record screen + system audio to one .mov with no loopback driver](#screen-audio-record) — `screen-audio-record.feature`
 - [Refuse to commit an account id, bank last-4, key or token](#secret-scan) — `secret-scan.feature`
 - [The master session list is bootable with one word](#sesh) — `sesh.feature`
+- [sessions picker — click and scroll with the mouse](#sessions-mouse) — `sessions-mouse.feature`
 - [Desktop & Dock visibility from the command bar](#shell-toggles) — `shell-toggles.feature`
 - [Live Spotlight-style suggestions in AppleBar](#spotlight-suggestions) — `spotlight-suggestions.feature`
 - [A conveyed video yields a readable transcript and its analyses](#transcript-vault-email-analysis) — `transcript-vault-email-analysis.feature`
@@ -1603,6 +1604,21 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - Boot sessions that were closed rather than only those live at save — `@todo`
 
 **Grade:** @built ×9 · @hw-verified ×7 · @todo ×2 · @untested ×2
+
+
+<a id="sessions-mouse"></a>
+## sessions picker — click and scroll with the mouse
+
+`features/sessions-mouse.feature`
+
+**Behaviour (4 scenarios):**
+
+- clicking a row selects it — `@sim-verified`
+- the wheel moves the selection — `@sim-verified`
+- clicking the selected row (or double-click) resumes it, like Enter — `@built @untested`
+- looks right in Terminal.app and iTerm2 (rule 9 screenshot check) — pending — `@untested`
+
+**Grade:** @built ×1 · @sim-verified ×2 · @untested ×2
 
 
 <a id="shell-toggles"></a>

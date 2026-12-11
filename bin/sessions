@@ -1154,6 +1154,12 @@ def run_picker(stdscr, folder):
         pass
     stdscr.keypad(True)
     stdscr.timeout(REFRESH_MS)
+    # mouse (TUI rulebook rule 3): click a row = select, click it again = Enter, wheel = move
+    curses.mousemask(curses.ALL_MOUSE_EVENTS | curses.REPORT_MOUSE_POSITION)
+    curses.mouseinterval(0)
+    # macOS ncurses 6.0 = mouse API v1: no BUTTON5; wheel-down arrives as
+    # REPORT_MOUSE_POSITION (0x8000000) alone (measured 2026-12-11)
+    WHEEL_DOWN = getattr(curses, "BUTTON5_PRESSED", 0) or curses.REPORT_MOUSE_POSITION
     TH = init_theme()
 
     all_rows = list_all(folder)
@@ -1372,6 +1378,24 @@ def run_picker(stdscr, folder):
                 last_refresh = time.time()
             continue
 
+        if k == curses.KEY_MOUSE:
+            try:
+                _, mx, my, _, bst = curses.getmouse()
+            except curses.error:
+                continue
+            if bst & curses.BUTTON4_PRESSED:
+                if rows: sel = max(0, sel - 1)
+            elif bst & WHEEL_DOWN:
+                if rows: sel = min(len(rows) - 1, sel + 1)
+            elif bst & (curses.BUTTON1_PRESSED | curses.BUTTON1_CLICKED | curses.BUTTON1_DOUBLE_CLICKED):
+                pt = 4                       # same panel top as draw_list
+                i = top + (my - pt - 1)
+                if rows and my > pt and my < h - 2 and 0 <= i < len(rows):
+                    if i == sel or bst & curses.BUTTON1_DOUBLE_CLICKED:
+                        r = rows[sel]
+                        return ("resume", r.provider, r.uuid, r.path)
+                    sel = i
+            continue
         if k in (curses.KEY_UP, ord('k')):
             if rows: sel = (sel - 1) % len(rows)
         elif k in (curses.KEY_DOWN, ord('j')):
