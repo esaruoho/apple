@@ -10,6 +10,7 @@ Usage:
     disk-overview              full overview (all volumes + USB section)
     disk-overview --usb        only the removable-USB section
     disk-overview --json       machine-readable dump
+    disk-overview --plain      classic text (also used when piped)
 
 Read-only — never mounts, unmounts, erases, or repairs anything.
 """
@@ -232,12 +233,81 @@ def print_overview(usb_only=False):
         print(f"    mount:   {v['mount'] or 'not mounted'}")
 
 
+def print_tui(vols, usb):
+    """The 2026 look (shared apple/bin/_tui2026.py). APFS volumes that share one
+    container are folded into one row — they share the same space."""
+    import os
+    sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+    import _tui2026 as T
+    from _tui2026 import C, RST, BOLD
+    W = T.width(160)
+    groups, seen = [], {}
+    for v in vols:
+        key = (v["kind"], v["total"], v["used"], v["free"]) if v["used"] is not None else (v["id"],)
+        if key in seen:
+            g = seen[key]
+            if v["name"] not in g["names"]:
+                g["names"].append(v["name"])
+            if v["mount"] == "/" or (v["mount"] and not g["mount"]):
+                g["mount"] = v["mount"]
+            continue
+        g = dict(v, names=[v["name"]])
+        seen[key] = g
+        groups.append(g)
+    full = [g for g in groups if g["total"] and g["used"] is not None]
+    fullest = max(full, key=lambda g: g["used"] / g["total"], default=None)
+    boot = next((g for g in groups if g["mount"] == "/"), None)
+    ch = [T.chip("volumes", len(vols), "blue")]
+    if boot and boot["free"] is not None:
+        f = 1 - boot["used"] / boot["total"]
+        ch.append(T.chip(f"free on boot disk ({f*100:.0f}%)", human(boot["free"]), "red" if f < .1 else "green"))
+    if fullest:
+        pf = fullest["used"] / fullest["total"]
+        ch.append(T.chip(f"fullest: {fullest['names'][0]}", f"{pf*100:.0f}%", "red" if pf > .9 else "yellow"))
+    usb_vols = [g for g in groups if g["kind"].startswith("USB")]
+    ch.append(T.chip("USB sticks", len(usb_vols), "peach"))
+    print(T.header("disks", "everything connected to this Mac · read-only", w=W))
+    print()
+    print(T.chips(ch))
+    print()
+    nw, mw, bw = 28, 26, 22
+    order = [("Internal", "💻", "blue"), ("USB (removable)", "USB", "peach"),
+             ("External", "EXT", "teal"), ("Disk image", "DMG", "mauve")]
+    for kind, _icon, acc in order:
+        gs = [g for g in groups if g["kind"] == kind]
+        if not gs:
+            continue
+        lines = []
+        for g in sorted(gs, key=lambda g: g["id"]):
+            name = " + ".join(g["names"])
+            name = name if len(name) <= nw else name[: nw - 1] + "…"
+            mnt = g["mount"] or "not mounted"
+            mnt = mnt if len(mnt) <= mw else "…" + mnt[-(mw - 1):]
+            if g["total"] and g["used"] is not None:
+                fr = g["used"] / g["total"]
+                usage = (T.meter(fr, bw) + f" {T.heat(fr)}{BOLD}{fr*100:3.0f}%{RST} "
+                         f"{C['sub']}{human(g['used']):>8} of {human(g['total']):>8} · {human(g['free'])} free{RST}")
+            else:
+                usage = T.dim(f"{'·' * bw}  {human(g['total'])} total, usage unknown")
+            nc = C["text"] if g["mount"] else C["sub"]
+            lines.append(f"{nc}{BOLD}{name:<{nw}}{RST} {C['sub']}{(g['fs'] or '—')[:12]:<12} "
+                         f"{g['id']:<10} {mnt:<{mw}}{RST} {usage}")
+        print("\n".join(T.panel(f"{kind.upper()} · {len(gs)}", lines, W, accent=acc)))
+    if not usb_vols:
+        print(T.dim("  no removable USB drives connected"))
+
+
+
 def main():
     args = sys.argv[1:]
     if "--json" in args:
         usb = usb_devices()
         vols = collect_volumes(removable_bsd_set(usb))
         print(json.dumps({"volumes": vols, "usb": usb}, indent=2))
+        return
+    if sys.stdout.isatty() and not ({"--plain", "--usb"} & set(args)):
+        usb = usb_devices()
+        print_tui(collect_volumes(removable_bsd_set(usb)), usb)
         return
     print_overview(usb_only="--usb" in args)
 
