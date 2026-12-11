@@ -40,6 +40,7 @@
 | folder-memory | 8 | ✗ | — | — | @built @design @known-limitation @todo @verified |
 | free-energy-lens-voices | 7 | ✗ | — | — | @built |
 | freellmask-mail-anti-loop-and-video-gate | 9 | ✗ | — | — | @built @untested @verified-against-live-inbox @verified-on-mini |
+| guidance-mouse | 4 | ✗ | — | — | @sim-verified @untested |
 | hey-sal-fold | 7 | ✗ | — | — | @built @note @verified |
 | homepod-live-climate | 7 | ✗ | ~ partial | — | @built @runtime-untested @runtime-verified |
 | icdcopy | 26 | ✗ | — | — | @built @sim-verified |
@@ -88,7 +89,7 @@
 | ws-snapshot | 4 | ✗ | — | ✓ | @built @hw-verified @todo @untested |
 
 ## Tally (computed)
-- Cards: 76
+- Cards: 77
 - Build-verified: 9
 - Runtime-verified: 10 full + 5 partial
 - **Hardware-verified: 34**  ·  hardware-untested: 0

@@ -1621,7 +1621,7 @@ def board_tui():
     from _tui2026 import C, RST, BOLD
     TOOL_COL = {"claude": "peach", "codex": "blue", "copilot": "green", "gemini": "teal",
                 "agy": "yellow", "antigravity": "yellow"}
-    ui = {"sel": 0, "top": 0, "flash": ""}
+    ui = {"sel": 0, "top": 0, "flash": "", "row0": 0, "rows": 0}
 
     def fetch():
         agents = collect()
@@ -1674,8 +1674,10 @@ def board_tui():
             lines.append((row, T.SEL_BG) if on else row)
         if not A:
             lines.append(T.dim("no agents running"))
+        ui["row0"] = len(out) + 2          # 1-based screen row of the first agent (after the border)
+        ui["rows"] = len(lines) if A else 0
         out += T.panel(f"◉ AGENTS · {len(A)}", lines, W, body_h, accent="mauve")
-        out.append(T.keys([("↑↓", "move"), ("⏎", "bring to front"), ("r", "refresh"), ("q", "quit")],
+        out.append(T.keys([("↑↓/wheel", "move"), ("click", "select · again = front"), ("⏎", "bring to front"), ("r", "refresh"), ("q", "quit")],
                           f"{C['green']}{ui['flash']}{RST}" if ui["flash"] else T.dim("no auto-refresh, by design")))
         return "\n".join(out)
 
@@ -1691,7 +1693,24 @@ def board_tui():
             ui["flash"] = "→ fronted" if res == "ok" else f"front: {res}"
         return None
 
-    T.live(fetch, draw, on_key=on_key, auto=False)
+    def on_mouse(b, x, y, pressed, st):
+        A = st["agents"]
+        if not A or not pressed:
+            return None
+        if b in (64, 65):                                  # wheel moves the selection
+            return on_key("\x1b[A" if b == 64 else "\x1b[B", st)
+        if b != 0:
+            return None
+        j = y - ui["row0"]
+        if not (0 <= j < ui["rows"]):
+            return None
+        i = ui["top"] + j
+        if i == ui["sel"]:                                 # click the selected row = ⏎
+            return on_key("\r", st)
+        ui["sel"], ui["flash"] = i, ""
+        return None
+
+    T.live(fetch, draw, on_key=on_key, auto=False, on_mouse=on_mouse)
 
 
 def main():

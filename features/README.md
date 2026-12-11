@@ -36,6 +36,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - [Give a folder a voice — the per-folder sidecar triad](#folder-memory) — `folder-memory.feature`
 - [Free-energy lens voices are a shared switch](#free-energy-lens-voices) — `free-energy-lens-voices.feature`
 - [freellmask-mail answers each email once, and never speaks for an untranscribed video](#freellmask-mail-anti-loop-and-video-gate) — `freellmask-mail-anti-loop-and-video-gate.feature`
+- [guidance board — click an agent row, click again to bring it to front](#guidance-mouse) — `guidance-mouse.feature`
 - [Hey Sal folded into AppleBar — hands-free voice over the one routing pipeline](#hey-sal-fold) — `hey-sal-fold.feature`
 - [Read HomePod temperature + humidity from the laptop, live and on demand](#homepod-live-climate) — `homepod-live-climate.feature`
 - [Copy iCloud Drive files and folders to external storage without Finder errors](#icdcopy) — `icdcopy.feature`
@@ -741,6 +742,21 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - a Short with no speech reports itself — `@untested`
 
 **Grade:** @built ×8 · @untested ×1
+
+
+<a id="guidance-mouse"></a>
+## guidance board — click an agent row, click again to bring it to front
+
+`features/guidance-mouse.feature`
+
+**Behaviour (4 scenarios):**
+
+- wheel moves the selection — `@sim-verified`
+- click selects, click on the selected row fronts that session — `@sim-verified`
+- mouse reporting is opt-in and always switched off — `@sim-verified`
+- looks right in Terminal.app and iTerm2 — `@untested`
+
+**Grade:** @sim-verified ×3 · @untested ×1
 
 
 <a id="hey-sal-fold"></a>
