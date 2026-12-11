@@ -43,6 +43,8 @@ Report card: [`features/findterm-tui.feature`](../../features/findterm-tui.featu
 
 ## TUI rules learned the same week
 
+The full set lives in the **[TUI rulebook](tui-rulebook.md)**; the ones findterm taught:
+
 - **Mouse in a TUI = SGR reporting**: enable `DECSET 1000` + `1006`, parse `ESC[<b;x;yM`. Wheel
   scrolls; clicking either line of a result jumps.
 - **TUI colour rule (codified 2026-12-11): detect the terminal, pick the depth.** Every TUI
