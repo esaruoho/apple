@@ -1,5 +1,5 @@
 # Report card — bin/findterm-tui (2026 TUI of bin/findterm). Session 2026-12-11.
-Feature: findterm-tui — click a terminal tab to jump to it
+Feature: findterm (TUI by default) — click a terminal tab to jump to it
 
   @sim-verified
   Scenario: tabs are read once, then filtering is live and in-memory

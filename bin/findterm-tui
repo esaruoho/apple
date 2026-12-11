@@ -13,7 +13,7 @@ Keys:   type                → search (several words = tab must contain ALL)
         ^R                  → re-read all tabs     Esc / ^C  quit
 Stays open after a jump (so you can hop on); add --exit to quit on jump.
 
-Usage: findterm-tui [--exit] [words…]
+Usage: findterm [--exit] [words…]      (findterm -l words… = plain list, no TUI)
 """
 import os, sys, time, shutil, select, termios, tty
 import importlib.util
@@ -57,7 +57,7 @@ class App:
 
     def refilter(s):
         s.hits = core.match(s.tabs, s.query.split())
-        s.cur = min(s.cur, max(0, len(s.hits) - 1)); s.top = 0
+        s.cur = s.top = 0   # new query → back to the best match
 
     def size(s):
         c, r = shutil.get_terminal_size()
@@ -91,7 +91,11 @@ class App:
             head = f"{'▶' if sel else ' '} {i + 1:>2} {state} {BOLD}{TXT}{where}{RST}{rowbg}{tags}  {SUB}{prog} · {term} {ttyn.replace('/dev/', '')} · {cnt} hit(s){RST}{rowbg}"
             w0 = s.query.split()[0].lower() if s.query.split() else ""
             j = last.lower().find(w0) if w0 else -1
-            snip = last[max(0, j - 40):] if j > 40 else last
+            if j > 40:   # start the snippet at a word boundary, not mid-word
+                k0 = last.rfind(" ", 0, j - 30)
+                snip = "…" + last[k0 + 1 if k0 >= 0 else j - 30:]
+            else:
+                snip = last
             o.append(f"{rowbg}{head}\033[K{RST}\n")
             o.append(f"{rowbg}      {SUB}{fit(snip, W - 7)}{RST}\033[K{RST}\n")
         o.append("\033[J")

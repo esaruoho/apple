@@ -26,7 +26,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - [FileChat: one named live Claude session, talked to through a file](#filechat) — `filechat.feature`
 - [Find My — open the right tab and surface the right person/device](#find-my) — `find-my.feature`
 - [Read & control Finder Settings from the command line](#finder-settings) — `finder-settings.feature`
-- [findterm-tui — click a terminal tab to jump to it](#findterm-tui) — `findterm-tui.feature`
+- [findterm (TUI by default) — click a terminal tab to jump to it](#findterm-tui) — `findterm-tui.feature`
 - [Fleet shows each Mac once, correctly named, and one click screen-shares to it](#fleet-identity-and-view) — `fleet-identity-and-view.feature`
 - [Fleet finds every machine through Tailscale and probes it, whatever OS it runs](#fleet-tailnet) — `fleet-tailnet.feature`
 - [fm-converse — a remembering conversation with the on-device LLM](#fm-converse) — `fm-converse.feature`
@@ -526,7 +526,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 
 
 <a id="findterm-tui"></a>
-## findterm-tui — click a terminal tab to jump to it
+## findterm (TUI by default) — click a terminal tab to jump to it
 
 `features/findterm-tui.feature`
 

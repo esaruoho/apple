@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""findterm — find which open Terminal.app or iTerm2 tab(s) contain a word, and jump there.
+"""findterm — opens the clickable TUI (bin/findterm-tui). Plain CLI below:
 
-  findterm heaviside          list matching tabs, jump to the first, flash it red
+findterm — find which open Terminal.app or iTerm2 tab(s) contain a word, and jump there.
+
+  findterm heaviside          open the TUI with "heaviside" typed in (click a row to jump)
   findterm heaviside 2        jump to match #2 instead
   findterm -l heaviside       list only, don't jump
   findterm partco radioduo    only tabs that mention ALL the words
@@ -261,6 +263,11 @@ def match(tabs, words):
 
 def main():
     args = sys.argv[1:]
+    # findterm IS the TUI when run interactively; -l / -h / "word N" / piped keep the plain CLI
+    if sys.stdin.isatty() and sys.stdout.isatty() and not ({"-l", "-h", "--help"} & set(args)) \
+            and not (len(args) > 1 and args[-1].isdigit()):
+        tui = os.path.join(os.path.dirname(os.path.realpath(__file__)), "findterm-tui")
+        os.execv(sys.executable, [sys.executable, tui] + args)
     list_only = "-l" in args
     args = [a for a in args if a != "-l"]
     if not args or args[0] in ("-h", "--help"):
