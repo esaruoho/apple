@@ -1013,46 +1013,39 @@ def draw_swindle(stdscr, row, agents, profiles, a_sel, p_sel, col):
 # Catppuccin-ish palette on xterm-256: rounded panel, header bar, provider
 # chips, accent bar on the selected row, key-hint footer. Falls back to the
 # 8-colour set on dumb terminals.
-PROV_COLOR256 = {"claude": 216, "copilot": 151, "codex": 111, "gemini": 116,
-                 "antigravity": 223, "agy": 223, "fm-chat": 211, "converse": 183}
-PROV_COLOR8 = {"claude": curses.COLOR_YELLOW, "copilot": curses.COLOR_GREEN,
-               "codex": curses.COLOR_BLUE, "gemini": curses.COLOR_CYAN,
-               "antigravity": curses.COLOR_YELLOW, "agy": curses.COLOR_YELLOW,
-               "fm-chat": curses.COLOR_RED, "converse": curses.COLOR_MAGENTA}
+PROV_TUI = {"claude": "peach", "copilot": "green", "codex": "blue", "gemini": "teal",
+            "antigravity": "yellow", "agy": "yellow", "fm-chat": "red", "converse": "mauve"}
 PROV_LABEL = {"claude": "claude", "copilot": "copilot", "codex": "codex", "gemini": "gemini",
               "antigravity": "agy", "agy": "agy", "fm-chat": "fm-chat", "converse": "converse"}
 
 
 def init_theme():
-    th = {}
+    """Palette lives in apple/bin/_tui2026.py — the one shared look."""
+    sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
     try:
-        curses.use_default_colors()
-        rich = curses.COLORS >= 256
-        c = (lambda x256, x8: x256 if rich else x8)
-        TEXT, SUB, LINE = c(189, curses.COLOR_WHITE), c(103, 8), c(239, 8)
-        BAR, SEL = c(235, curses.COLOR_BLACK), c(237, curses.COLOR_BLUE)
-        MAUVE, TEAL, YEL = c(183, curses.COLOR_MAGENTA), c(116, curses.COLOR_CYAN), c(223, curses.COLOR_YELLOW)
-        n = [10]
-        def pair(f, b=-1, extra=0):
-            curses.init_pair(n[0], f, b); n[0] += 1
-            return curses.color_pair(n[0] - 1) | extra
-        th.update(bar=pair(SUB, BAR), bar_hi=pair(MAUVE, BAR, curses.A_BOLD), bar_txt=pair(TEXT, BAR),
-                  line=pair(LINE), line_hi=pair(MAUVE), text=pair(TEXT), sub=pair(SUB),
-                  title=pair(MAUVE, -1, curses.A_BOLD), key=pair(TEXT, -1, curses.A_BOLD),
-                  hit=pair(YEL, -1, curses.A_BOLD), teal=pair(TEAL),
-                  s_text=pair(TEXT, SEL, curses.A_BOLD), s_sub=pair(SUB, SEL),
-                  s_title=pair(MAUVE, SEL, curses.A_BOLD), s_hit=pair(YEL, SEL, curses.A_BOLD))
-        for prov in PROV_COLOR256:
-            pc = c(PROV_COLOR256[prov], PROV_COLOR8[prov])
-            th["p_" + prov] = pair(pc, -1, curses.A_BOLD)
-            th["ps_" + prov] = pair(pc, SEL, curses.A_BOLD)
-        # legacy pairs still used by prompt_query / "searching…"
-        curses.init_pair(2, TEAL, -1); curses.init_pair(3, SUB, -1)
-    except Exception:
-        for k in ("bar", "bar_hi", "bar_txt", "line", "line_hi", "text", "sub", "title", "key", "hit",
-                  "teal", "s_text", "s_sub", "s_title", "s_hit"):
-            th[k] = curses.A_REVERSE if k.startswith("s_") else 0
+        import _tui2026
+    except ImportError:            # standalone repo copy without the module beside it
+        return _fallback_theme()
+    th = _tui2026.curses_theme({"p_" + p: c for p, c in PROV_TUI.items()})
+    for prov in PROV_TUI:
+        th["ps_" + prov] = th.pop("s_p_" + prov)
     return th
+
+
+def _fallback_theme():
+    th = {k: 0 for k in ("bar", "bar_hi", "bar_txt", "line", "line_hi", "text", "sub", "title", "key", "hit", "teal")}
+    th.update({k: curses.A_REVERSE for k in ("s_text", "s_sub", "s_title", "s_hit")})
+    for prov in PROV_TUI:
+        th["p_" + prov] = curses.A_BOLD; th["ps_" + prov] = curses.A_REVERSE | curses.A_BOLD
+    return th
+
+
+def _box(put, top, bottom, W, title, tattr, lattr):
+    try:
+        import _tui2026
+        return _tui2026.curses_box(put, top, bottom, W, title, tattr, lattr)
+    except ImportError:
+        put(top, 0, "+" + title + "-" * max(0, W - len(title) - 2) + "+", lattr)
 
 
 def draw_list(stdscr, TH, folder, rows, all_rows, sel, top, query, text_cache, excerpt):
@@ -1097,13 +1090,7 @@ def draw_list(stdscr, TH, folder, rows, all_rows, sel, top, query, text_cache, e
     pt, pb = 4, h - 2
     title = f" ? “{query}” · {len(rows)} of {len(all_rows)} " if query else f" SESSIONS · {len(rows)} "
     lc = TH.get("line_hi" if query else "line", 0)
-    put(pt, 0, "╭─", lc)
-    x = put(pt, 2, title, TH.get("hit" if query else "title", 0))
-    put(pt, x, "─" * max(0, W - x - 1), lc)
-    put(pt, W - 1, "╮", lc)
-    for y in range(pt + 1, pb):
-        put(y, 0, "│", lc); put(y, W - 1, "│", lc)
-    put(pb, 0, "╰" + "─" * max(0, W - 2) + "╯", lc)
+    _box(put, pt, pb, W, title, TH.get("hit" if query else "title", 0), lc)
 
     body_h = max(1, pb - pt - 1)
     if sel < top: top = sel

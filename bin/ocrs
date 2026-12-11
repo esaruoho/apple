@@ -26,81 +26,12 @@ _ld = SourceFileLoader("ocrs_core", os.path.join(os.path.dirname(os.path.realpat
 _sp = importlib.util.spec_from_loader("ocrs_core", _ld)
 core = importlib.util.module_from_spec(_sp); _ld.exec_module(core)
 
-# ── palette (truecolor; nearest xterm-256 on Terminal.app) ───────────
-# Terminal.app (2.14, macOS 15) cannot render 24-bit colour: it garbles it.
-TRUECOLOR = os.environ.get("TERM_PROGRAM") != "Apple_Terminal"
-
-def _x256(r, g, b):
-    """Nearest xterm-256 index: 6x6x6 cube or 24-step grey ramp."""
-    lv = [0, 95, 135, 175, 215, 255]
-    q = lambda v: min(range(6), key=lambda i: abs(lv[i] - v))
-    ci = 16 + 36 * q(r) + 6 * q(g) + q(b)
-    cd = (lv[q(r)] - r) ** 2 + (lv[q(g)] - g) ** 2 + (lv[q(b)] - b) ** 2
-    gi = max(0, min(23, round(((r + g + b) / 3 - 8) / 10)))
-    gv = 8 + 10 * gi
-    gd = (gv - r) ** 2 + (gv - g) ** 2 + (gv - b) ** 2
-    return 232 + gi if gd < cd else ci
-
-def fg(r, g, b):
-    return f"\033[38;2;{r};{g};{b}m" if TRUECOLOR else f"\033[38;5;{_x256(r, g, b)}m"
-def bg(r, g, b):
-    return f"\033[48;2;{r};{g};{b}m" if TRUECOLOR else f"\033[48;5;{_x256(r, g, b)}m"
-RST, BOLD = "\033[0m", "\033[1m"
-C = dict(text=fg(205, 214, 244), sub=fg(127, 132, 156), line=fg(69, 71, 90),
-         blue=fg(137, 180, 250), green=fg(166, 227, 161), red=fg(243, 139, 168),
-         yellow=fg(249, 226, 175), mauve=fg(203, 166, 247), teal=fg(148, 226, 213),
-         peach=fg(250, 179, 135))
-BAR_BG = bg(30, 30, 46)
-CUR_BG = bg(49, 50, 68)
-MARK_BG = bg(62, 56, 92)
-
-def vlen(s):
-    return len(re.sub(r"\033\[[0-9;]*m", "", s))
-
-def fit(s, w):
-    if vlen(s) <= w: return s + " " * (w - vlen(s))
-    out, n, i = "", 0, 0
-    while i < len(s) and n < w - 1:
-        if s[i] == "\033":
-            j = s.index("m", i) + 1; out += s[i:j]; i = j; continue
-        out += s[i]; n += 1; i += 1
-    return out + "…" + RST
-
-def panel(title, lines, w, h, accent, focused=False):
-    lc = accent if focused else C["line"]
-    t = f" {accent}{BOLD}{title}{RST} "
-    top = lc + "╭─" + RST + t + lc + "─" * max(0, w - 3 - vlen(t)) + "╮" + RST
-    body = []
-    for l in (lines + [""] * h)[: h - 2]:
-        bgc = ""
-        if isinstance(l, tuple): l, bgc = l
-        inner = fit(l, w - 4)
-        if bgc: inner = bgc + inner.replace(RST, RST + bgc) + RST
-        body.append(lc + "│" + RST + " " + inner + " " + lc + "│" + RST)
-    return [top] + body + [lc + "╰" + "─" * (w - 2) + "╯" + RST]
-
-def gradient_bar(frac, w):
-    out = ""
-    for i in range(w):
-        t = i / max(1, w - 1)
-        r, g, b = int(137 + 29 * t), int(180 + 47 * t), int(250 - 89 * t)
-        if i < int(frac * w): out += fg(r, g, b) + "█"
-        elif i < frac * w: out += fg(r, g, b) + "▌"
-        else: out += C["line"] + "─"
-    return out + RST
-
-SPARK = "▁▂▃▄▅▆▇█"
-def sparkline(vals):
-    m = max(vals) or 1
-    return "".join((C["teal"] + SPARK[min(7, int(v / m * 7.999))]) if v else (C["line"] + "·") for v in vals) + RST
-
-def chip(label, n, color):
-    return f"{color}●{RST} {BOLD}{n}{RST} {C['sub']}{label}{RST}"
-
-def hm(sec):
-    if sec is None or sec < 0: return "—"
-    sec = int(sec); d, sec = divmod(sec, 86400); h, sec = divmod(sec, 3600); m = sec // 60
-    return f"{d}d{h:02d}h" if d else f"{h}h{m:02d}m" if h else f"{m}m"
+# ── shared 2026 look: apple/bin/_tui2026.py (one file for every tool) ──
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import _tui2026 as T
+from _tui2026 import C, RST, BOLD, BAR_BG, vlen, fit, panel, sparkline, chip, hm, fg, bg
+CUR_BG, MARK_BG = T.SEL_BG, T.MARK_BG
+gradient_bar = T.bar
 
 # ── data ─────────────────────────────────────────────────────────────
 FIELDS = ("submitted", "started", "completed", "failed_at", "error", "interrupted")
