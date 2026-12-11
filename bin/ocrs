@@ -13,6 +13,14 @@ Selecting rows (instead of a mouse drag that bleeds across columns):
                                             row) with timings to the clipboard
   c          clear marks
 Other keys: f toggle done/failed · r refresh · +/- interval · q quit
+  ⏎          open the cursor row (done → reveal its OCR result in Finder;
+             failed → show every error line + reveal its .job file)
+Mouse (wiki/concepts/tui-rulebook.md rule 3):
+  click a row          select it (and focus that panel)
+  click it again       open it, same as ⏎
+  click a chip         "failed" / "done" chip switches the lower panel
+  wheel                scroll the panel under the pointer
+OCRS_OPEN=<cmd> replaces `open` (tests use OCRS_OPEN=true).
 (Tip: in iTerm, ⌘⌥-drag makes a rectangular mouse selection too.)
 
 Usage: ocrs-tui [-n SECONDS] [--once]
@@ -162,6 +170,9 @@ class UI:
         s.interval, s.show_failed, s.focus = interval, False, 1
         s.cur = {p: 0 for p in PANELS}; s.off = {p: 0 for p in PANELS}
         s.marks = set(); s.flash = ""; s.flash_t = 0; s.heights = {}
+        s.geo = []          # [(panel, first_item_row (1-based), n_rows, x0, x1)]
+        s.chip_x = {}       # chip name -> (x0, x1) on s.chip_row
+        s.chip_row = 3
 
     def lst(s, st, p):
         if p == "lower": return st["items"]["failed" if s.show_failed else "done"]
@@ -192,11 +203,16 @@ class UI:
         right = f"{C['sub']}{datetime.now():%H:%M:%S} · every {s.interval:g}s {RST}{BAR_BG}"
         out.append(left + BAR_BG + " " * max(1, cols - vlen(left) - vlen(right)) + right + RST)
         I = st["items"]
-        out += ["", " " + "  ".join([chip("running", len(I["processing"]), C["blue"]),
-                                    chip("priority", len(I["priority"]), C["peach"]),
-                                    chip("pending", len(I["pending"]), C["mauve"]),
-                                    chip("failed", len(I["failed"]), C["red"]),
-                                    chip("done", len(I["done"]), C["green"])])
+        chs = [("running", chip("running", len(I["processing"]), C["blue"])),
+               ("priority", chip("priority", len(I["priority"]), C["peach"])),
+               ("pending", chip("pending", len(I["pending"]), C["mauve"])),
+               ("failed", chip("failed", len(I["failed"]), C["red"])),
+               ("done", chip("done", len(I["done"]), C["green"]))]
+        x = 2; s.chip_x = {}
+        for nm, c_ in chs:
+            s.chip_x[nm] = (x, x + vlen(c_) - 1); x += vlen(c_) + 2
+        s.chip_row = len(out) + 2
+        out += ["", " " + "  ".join(c_ for _, c_ in chs)
                 + (f"    {C['mauve']}{len(s.marks)} marked{RST}" if s.marks else ""), ""]
 
         lw = max(40, int(cols * 0.56)); rw = cols - lw - 1
@@ -241,11 +257,15 @@ class UI:
         L += panel(lt, s.body(st, "lower", lw - 4, rest), lw, rest, C["red"] if s.show_failed else C["green"], s.focus == 1)
         R += panel(f"⋯ PENDING · {len(I['pending'])} FIFO", s.body(st, "pending", rw - 4, body_h), rw, body_h, C["mauve"], s.focus == 2)
         s.heights = {"priority": nh - 2, "lower": rest - 2, "pending": body_h - 2}
+        top = len(out) + 1                       # 1-based screen row of the first panel line
+        s.geo = [("priority", top + top_h + 1, nh - 2, 1, lw),
+                 ("lower", top + top_h + nh + 1, rest - 2, 1, lw),
+                 ("pending", top + top_h + 1, body_h - 2, lw + 2, cols)]
 
         for i in range(max(len(L), len(R))):
             out.append((L[i] if i < len(L) else " " * lw) + " " + (R[i] if i < len(R) else ""))
         k = lambda x: f"{BOLD}{C['text']}{x}{RST}{C['sub']}"
-        foot = (f"{C['sub']} {k('tab')} panel  {k('↑↓')} move  {k('space')} mark  {k('y')} copy  {k('c')} clear  "
+        foot = (f"{C['sub']} {k('click')} select/open  {k('tab')} panel  {k('↑↓')} move  {k('⏎')} open  {k('space')} mark  {k('y')} copy  "
                 f"{k('f')} {'done' if s.show_failed else 'failed'}  {k('r')} refresh  {k('q')} quit{RST}")
         if s.flash and time.time() - s.flash_t < 4: foot += f"   {C['green']}{BOLD}{s.flash}{RST}"
         return "\n".join(out[: rows - 1] + [foot])
@@ -270,12 +290,93 @@ class UI:
             if sel:
                 subprocess.run(["pbcopy"], input=copy_text(sel), text=True)
                 s.flash, s.flash_t = f"⧉ copied {len(sel)} row{'s' * (len(sel) != 1)}", time.time()
+        elif k in ("\r", "\n") and L: s.open_item(L[s.cur[p]])
         elif k in "fF": s.show_failed = not s.show_failed; s.cur["lower"] = s.off["lower"] = 0
         elif k == "+": s.interval = min(60, s.interval + 1)
         elif k == "-": s.interval = max(1, s.interval - 1)
 
+    def open_item(s, it):
+        """done → reveal its OCR result (else the .job); failed → errors + reveal the .job."""
+        job = os.path.join(core.WS, it["sub"], it["file"])
+        fields = {}
+        errs = []
+        try:
+            for ln in open(job, errors="replace"):
+                k_, _, v = ln.partition(":")
+                v = v.strip()
+                if k_ == "error": errs.append(v)
+                elif k_ not in fields: fields[k_] = v
+        except OSError:
+            pass
+        target = job
+        if it["sub"] == "done":
+            od = fields.get("output_dir", "")
+            stem = os.path.splitext(os.path.basename(fields.get("target", "")))[0]
+            try:
+                hits = [e for e in os.listdir(od) if stem and stem in e] if od else []
+            except OSError:
+                hits = []
+            if hits:
+                target = os.path.join(od, max(hits, key=lambda e: os.path.getmtime(os.path.join(od, e))))
+            msg = f"↗ {os.path.basename(target)}" + ("" if hits else "  (result not in mirror — showing .job)")
+        else:
+            uniq = list(dict.fromkeys(errs)) or [it.get("error") or "no error recorded"]
+            msg = "✗ " + " · ".join(uniq)[:120]
+        if not os.path.exists(target):
+            msg += "  (not in local mirror)"
+        else:
+            subprocess.run([os.environ.get("OCRS_OPEN", "open"), "-R", target],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        s.flash, s.flash_t, s.last_open = msg, time.time(), target
+
+    def mouse(s, seq, st):
+        """One SGR report: '\x1b[<b;x;yM' (press) or ...m (release)."""
+        try:
+            b, x, y = (int(v) for v in seq[3:-1].split(";"))
+        except ValueError:
+            return
+        if seq[-1] != "M":
+            return                                   # ignore releases
+        if b in (64, 65):                            # wheel
+            for p, y0, n, x0, x1 in s.geo:
+                if x0 <= x <= x1 and y0 - 1 <= y <= y0 + n:
+                    L = s.lst(st, p)
+                    s.cur[p] = max(0, min(len(L) - 1, s.cur[p] + (3 if b == 65 else -3)))
+            return
+        if b != 0:
+            return
+        if y == s.chip_row:
+            for nm, (x0, x1) in s.chip_x.items():
+                if x0 <= x <= x1 and nm in ("failed", "done"):
+                    s.show_failed = nm == "failed"; s.cur["lower"] = s.off["lower"] = 0
+                    s.focus = 1
+            return
+        for p, y0, n, x0, x1 in s.geo:
+            if x0 <= x <= x1 and y0 <= y < y0 + n:
+                i = s.off[p] + (y - y0); L = s.lst(st, p)
+                if i >= len(L):
+                    return
+                again = s.focus == PANELS.index(p) and s.cur[p] == i
+                s.focus, s.cur[p] = PANELS.index(p), i
+                if again:
+                    s.open_item(L[i])
+                return
+
+def split_input(k):
+    """Split a read into keys, keeping each SGR mouse report whole."""
+    out = []
+    while k:
+        if k.startswith("\x1b[<"):
+            j = min([i for i in (k.find("M", 3), k.find("m", 3)) if i != -1] or [len(k) - 1])
+            out.append(k[: j + 1]); k = k[j + 1:]
+        else:
+            nxt = k.find("\x1b[<", 1)
+            if nxt == -1: out.append(k); break
+            out.append(k[:nxt]); k = k[nxt:]
+    return out
+
 def readkey():
-    k = os.read(sys.stdin.fileno(), 8).decode(errors="ignore")
+    k = os.read(sys.stdin.fileno(), 256).decode(errors="ignore")
     return k
 
 def main():
@@ -284,7 +385,7 @@ def main():
     ui = UI(float(a[a.index("-n") + 1]) if "-n" in a else 5)
     if "--once" in a: print(ui.render(gather())); return
     fd = sys.stdin.fileno(); old = termios.tcgetattr(fd)
-    sys.stdout.write("\033[?1049h\033[?25l")
+    sys.stdout.write("\033[?1049h\033[?25l\033[?1000h\033[?1006h")
     try:
         tty.setcbreak(fd)
         st = gather(); last = time.time()
@@ -292,16 +393,20 @@ def main():
             sys.stdout.write("\033[H\033[2J" + ui.render(st)); sys.stdout.flush()
             r, _, _ = select.select([sys.stdin], [], [], max(0.1, ui.interval - (time.time() - last)))
             if r:
-                k = readkey()
-                if k in ("q", "Q"): break
-                if k in ("r", "R"): st = gather(); last = time.time(); continue
-                ui.key(k, st); continue
+                quit_ = False
+                for k in split_input(readkey()):
+                    if k.startswith("\x1b[<"): ui.mouse(k, st); continue
+                    if k in ("q", "Q"): quit_ = True; break
+                    if k in ("r", "R"): st = gather(); last = time.time(); continue
+                    ui.key(k, st)
+                if quit_: break
+                continue
             st = gather(); last = time.time()
     except KeyboardInterrupt:
         pass
     finally:
         termios.tcsetattr(fd, termios.TCSADRAIN, old)
-        sys.stdout.write("\033[?25h\033[?1049l"); sys.stdout.flush()
+        sys.stdout.write("\033[?1006l\033[?1000l\033[?25h\033[?1049l"); sys.stdout.flush()
 
 if __name__ == "__main__":
     main()
