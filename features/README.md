@@ -70,6 +70,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - [Lift the voice against the app audio, measured not guessed](#recburn-voice-balance) — `recburn-voice-balance.feature`
 - [Install and verify compatible Whisper dependencies](#recburn-whisper-deps) — `recburn-whisper-deps.feature`
 - [Burn a live click counter into a screen recording](#recburnclick) — `recburnclick.feature`
+- [rest-brain — one registry says which brain answers each hashtag](#rest-brain) — `rest-brain.feature`
 - [Identify which Safari tab is eating power, and act on it](#safari-hogs) — `safari-hogs.feature`
 - [Record screen + system audio to one .mov with no loopback driver](#screen-audio-record) — `screen-audio-record.feature`
 - [Refuse to commit an account id, bank last-4, key or token](#secret-scan) — `secret-scan.feature`
@@ -1515,6 +1516,26 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - ⌃⌥⌘Space zeroes the counter from anywhere — `@built`
 
 **Grade:** @built ×4 · @hw-verified ×9
+
+
+<a id="rest-brain"></a>
+## rest-brain — one registry says which brain answers each hashtag
+
+`features/rest-brain.feature`
+
+**What it does:** Implementation: bin/rest-brain · Registry: ~/.config/rest/brains.yaml Design: wiki/concepts/rest-anywhere-design.md (build step 1)
+
+**Behaviour (7 scenarios):**
+
+- A tag is sent to the brain the registry names — `@hw-verified`
+- A failing brain falls through to the next one, Apple FM last — `@built`
+- A new device is one registry line, no code — `@built`
+- notes-process uses one watcher for every registry tag (notes-dispatch) — `@todo`
+- rest-vault answers tags in an Obsidian vault folder — `@todo`
+- #zb #applefm in one note gives one labelled answer per tag — `@todo`
+- named sessions (#rest @exp001) over a Syncthing queue folder — `@todo`
+
+**Grade:** @built ×2 · @hw-verified ×1 · @todo ×4
 
 
 <a id="safari-hogs"></a>

@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""rest-brain — ask whichever brain a hashtag points to, with a fallback chain.
+
+  echo "what is a square wave?" | rest-brain '#zb'
+  rest-brain --list                 show tags -> brains from the registry
+  rest-brain --system "ctx" '#mlx' < q.txt
+
+Registry: ~/.config/rest/brains.yaml (override with REST_BRAINS). A tag lists brains
+tried in order; Apple on-device FM ("fm") is always tried last, so a bare Mac answers.
+Contract it obeys AND requires of each brain: prompt on stdin -> answer on stdout, exit 0.
+Exit 75 = every brain busy/unreachable (notes-process parks the note and retries).
+A tag not in the registry may also be a brain name itself ('#groq' -> brain 'groq').
+
+Design: wiki/concepts/rest-anywhere-design.md
+REPORT-CARD >> features/rest-brain.feature
+"""
+import argparse
+import os
+import shlex
+import subprocess
+import sys
+from pathlib import Path
+
+REG = Path(os.environ.get('REST_BRAINS', Path.home() / '.config/rest/brains.yaml'))
+
+
+def load(path=REG):
+    """Tiny parser for the flat registry: 'brains:' / 'tags:' sections of key: value lines."""
+    brains, tags, sect = {}, {}, None
+    for raw in path.read_text().splitlines():
+        line = raw.split(' #', 1)[0].rstrip() if not raw.lstrip().startswith('"#') else raw.rstrip()
+        if not line.strip() or line.lstrip().startswith('#'):
+            continue
+        if not raw.startswith((' ', '\t')):
+            sect = line.rstrip(':').strip()
+            continue
+        key, _, val = line.strip().partition(':')
+        key = key.strip().strip('"\'')
+        val = val.strip()
+        if sect == 'brains':
+            brains[key] = val
+        elif sect == 'tags':
+            tags[key.lower()] = [b.strip() for b in val.split(',') if b.strip()]
+    return brains, tags
+
+
+def chain_for(tag, brains, tags):
+    t = tag if tag.startswith('#') else '#' + tag
+    names = list(tags.get(t.lower()) or ([t[1:]] if t[1:] in brains else []))
+    if not names:
+        return []
+    if 'fm' in brains and 'fm' not in names:
+        names.append('fm')
+    return names
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    ap.add_argument('tag', nargs='?')
+    ap.add_argument('--system', default='')
+    ap.add_argument('--timeout', type=int, default=300, help='seconds per brain')
+    ap.add_argument('--list', action='store_true')
+    a = ap.parse_args()
+    brains, tags = load()
+    if a.list or not a.tag:
+        for t, names in tags.items():
+            print(f'{t:12} -> {" > ".join(chain_for(t, brains, tags))}')
+        return 0
+    chain = chain_for(a.tag, brains, tags)
+    if not chain:
+        print(f'rest-brain: no brain for {a.tag} in {REG}', file=sys.stderr)
+        return 2
+    prompt = sys.stdin.read()
+    for name in chain:
+        cmd = brains.get(name)
+        if not cmd:
+            print(f'rest-brain: brain "{name}" not defined', file=sys.stderr)
+            continue
+        argv = shlex.split(cmd) + (['--system', a.system] if a.system else [])
+        try:
+            r = subprocess.run(argv, input=prompt, capture_output=True, text=True, timeout=a.timeout)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            print(f'rest-brain: {name} failed: {e}', file=sys.stderr)
+            continue
+        if r.returncode == 0 and r.stdout.strip():
+            print(f'rest-brain: answered by {name}', file=sys.stderr)
+            sys.stdout.write(r.stdout)
+            return 0
+        print(f'rest-brain: {name} exit {r.returncode}: {r.stderr.strip()[-200:]}', file=sys.stderr)
+    return 75
+
+
+if __name__ == '__main__':
+    sys.exit(main())
