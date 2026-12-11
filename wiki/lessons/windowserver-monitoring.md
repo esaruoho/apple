@@ -85,3 +85,15 @@ Fix (superseded same day by `bin/ws-watch`, ONE process doing ping + snapshot + 
 `claude-checkpoint stalled` (≤ once / 10 min), appends top/swap/pressure to
 `~/Library/Logs/ws-stall-captures.log`, and prints a STALL line to `ws-stall-guard.out`, which a
 Claude Monitor turned into an alert. **Rearm now = start `bin/ws-watch` only.** No cron, no Monitor.
+
+## The "stall" → restart → "restore" contract (as run 2026-12-11 10:15)
+
+- **"stall"** → `bin/claude-checkpoint stalled`. All running → records every Claude/Codex/Gemini/etc.
+  session in Terminal.app, iTerm2 and tmux (session id, name, folder, app) to
+  `~/.claude/checkpoints/latest.json` (10:15: 25 saved — 22 Terminal, 1 iTerm2, 2 tmux).
+  Report the count + list. Then Esa restarts.
+- Saves *which conversation in which folder in which app*, not scrollback, window positions or
+  plain shell tabs. Every conversation's full history is already on disk; resuming reloads it.
+- **"restore"** after boot → `restore --dry-run`, restore ONE session, screenshot it, then the rest
+  (`claude --resume <id>` in its folder, same app), then `--dry-run` must say "0 to restore".
+- ws-watch is session-bound: after restore, start `bin/ws-watch` again.
