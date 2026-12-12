@@ -1,0 +1,3 @@
+#!/bin/bash
+# Attach THIS terminal to the live FE Archivist Claude CLI on the Mini (tmux). Detach: Ctrl-b then d.
+exec ssh -t cloudcity /opt/homebrew/bin/tmux attach -t fe-archivist
