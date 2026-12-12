@@ -1,0 +1,12 @@
+#!/bin/bash
+# Keep the Mini's archivist skills identical to this laptop's (laptop = source of truth).
+# Copies free-energy, every what-would-*-say voice, and the archive skills the FE Archivist uses.
+# launchd org.esaruoho.skills-to-mini runs it every 10 min; if the Mini is unreachable it just tries next time.
+set -u
+S=$HOME/.claude/skills
+LOG=$HOME/work/comms/queue/skills-to-mini.log
+ssh -o ConnectTimeout=5 -o BatchMode=yes cloudcity true 2>/dev/null || exit 0
+cd "$S" || exit 1
+LIST=(free-energy new-quote-ledger bookloop convey-book convey-pdf convey-video whiteboard scihub rhythmic-balanced-interchange report-card $(ls -d what-would-*))
+/usr/bin/rsync -a --delete --exclude .git --exclude '__pycache__' "${LIST[@]}" cloudcity:.claude/skills/ \
+  && echo "$(date '+%F %T') synced ${#LIST[@]} skills ($(git -C "$S" rev-parse --short HEAD) + local edits)" >> "$LOG"
