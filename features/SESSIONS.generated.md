@@ -8,7 +8,7 @@
 > Metadata only -- no conversation content is copied into the repo. The list
 > reflects the machine it was generated on (transcripts are local).
 
-**35 card conversations** plugged in:
+**37 card conversations** plugged in:
 
 ### `4d241c66-1825-4abe-86eb-abd5cd78289e`  (2026-11-15)
 - Resume: `claude --resume 4d241c66-1825-4abe-86eb-abd5cd78289e`
@@ -148,7 +148,7 @@
 - Tooling touched: INDEX.md
 - Cards touched (2): filechat.feature, obsidian-process.feature
 
-### `df335c90-22ed-4f7f-83b9-48aade18de1b`  (2026-12-06 → 2026-12-11)
+### `df335c90-22ed-4f7f-83b9-48aade18de1b`  (2026-12-06 → 2026-12-12)
 - Resume: `claude --resume df335c90-22ed-4f7f-83b9-48aade18de1b`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/df335c90-22ed-4f7f-83b9-48aade18de1b.jsonl
 - Tooling touched: INDEX.md, STATUS.md, cards.conf, gen-sessions.py, gen-status.py, print-card.py
@@ -196,6 +196,12 @@
 - Tooling touched: INDEX.md, STATUS.md
 - Cards touched (10): aimeat-roundtable.feature, filechat.feature, find-my.feature, finder-settings.feature, findterm-tui.feature, fleet-identity-and-view.feature, fleet-tailnet.feature, fm-converse.feature, obsidian-process.feature, transcript-vault-email-analysis.feature
 
+### `35cabfcb-70b2-485e-9259-f10ee8746f0f`  (2026-12-11)
+- Resume: `claude --resume 35cabfcb-70b2-485e-9259-f10ee8746f0f`
+- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/35cabfcb-70b2-485e-9259-f10ee8746f0f.jsonl
+- Tooling touched: INDEX.md
+- Cards touched (3): filechat.feature, obsidian-process.feature, transcript-vault-email-analysis.feature
+
 ### `8c16d475-52f0-4541-90bf-17b647960906`  (2026-12-11)
 - Resume: `claude --resume 8c16d475-52f0-4541-90bf-17b647960906`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/8c16d475-52f0-4541-90bf-17b647960906.jsonl
@@ -207,3 +213,9 @@
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/f84a1ffa-6141-498d-b120-3cc8db097e42.jsonl
 - Tooling touched: INDEX.md, STATUS.md
 - Cards touched (15): aimeat-roundtable.feature, ccfm-rename.feature, filechat.feature, find-my.feature, finder-settings.feature, findterm-tui.feature, fleet-identity-and-view.feature, fleet-tailnet.feature, fm-converse.feature, notes-process.feature, obsidian-process.feature, recburn-voice-balance.feature, recburn-whisper-deps.feature, recburnclick.feature … (+1)
+
+### `da5ef26f-218e-436a-89a2-17b9ee45fa46`  (2026-12-12)
+- Resume: `claude --resume da5ef26f-218e-436a-89a2-17b9ee45fa46`
+- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/da5ef26f-218e-436a-89a2-17b9ee45fa46.jsonl
+- Tooling touched: INDEX.md
+- Cards touched (4): filechat.feature, notes-process.feature, obsidian-process.feature, transcript-vault-email-analysis.feature
