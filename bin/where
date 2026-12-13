@@ -1,0 +1,32 @@
+#!/bin/bash
+# where — zero-token file finder for merlib-dump.
+#   where is penttonen        -> list hits, open best PDF in Preview + reveal in Finder
+#   where penttonen magnet    -> all words must appear in the filename (any order, case-insensitive)
+#   where -l penttonen        -> list only, open nothing
+#   where -n 3 kron diakoptics-> open the 3rd hit
+ROOT="${WHERE_ROOT:-$HOME/work/merlib-dump}"
+listonly=0; pick=1
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -l) listonly=1; shift;;
+    -n) pick="$2"; shift 2;;
+    is|are|the|a) shift;;
+    *) break;;
+  esac
+done
+[ $# -eq 0 ] && { echo "usage: where [is] <word> [word...]  (-l list only, -n N open Nth)"; exit 1; }
+args=()
+for w in "$@"; do args+=( -iname "*$w*" ); done
+tmp=$(mktemp)
+find "$ROOT/sources" "$ROOT/articles" "$ROOT/diary" \( -name .git -o -name node_modules \) -prune -o -type f "${args[@]}" -print 2>/dev/null > "$tmp"
+# rank: originals (.pdf/.epub/.djvu) first, then deep-reads, then the rest
+{ grep -i -E '\.(pdf|epub|djvu)$' "$tmp" | grep -v -F '_ocr.pdf'; grep -F -e '-deep-read.md' -e 'SYNTHESIS.md' "$tmp"; grep -i -v -E '\.(pdf|epub|djvu)$' "$tmp" | grep -v -F -e '-deep-read.md' -e 'SYNTHESIS.md' -e '.receipt.json' -e '-quotes.json'; } | awk '!s[$0]++' > "$tmp.r"
+n=$(wc -l < "$tmp.r" | tr -d ' ')
+if [ "$n" = 0 ]; then echo "nothing named *$**  under $ROOT"; rm -f "$tmp" "$tmp.r"; exit 1; fi
+awk -v R="$ROOT/" '{sub(R,""); printf "%3d  %s\n", NR, $0}' "$tmp.r" | head -40
+[ "$n" -gt 40 ] && echo "     … $n hits total (add a word to narrow)"
+if [ $listonly = 0 ]; then
+  f=$(sed -n "${pick}p" "$tmp.r")
+  [ -n "$f" ] && { open "$f"; open -R "$f"; echo "→ opened #$pick"; }
+fi
+rm -f "$tmp" "$tmp.r"
