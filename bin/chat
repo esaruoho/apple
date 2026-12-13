@@ -1,0 +1,17 @@
+#!/bin/bash
+# chat — open convey chat (Ink TUI) from anywhere. Code: ~/work/convey/chat (npm test there).
+#   chat                 one brain (#gemma, falls back to #zb → #mlx if it's down)
+#   chat compare         compare mode: #applefm #pcc #zb #mlx side by side
+#   chat web             the browser version (http://127.0.0.1:3456)
+#   chat check           which brains are answering right now
+#   chat --resume [id]   any other args go straight to chat.mjs
+# Shadows macOS's old /usr/sbin/chat (a PPP modem dialer) on purpose.
+DIR="$HOME/work/convey/chat"
+NODE=/opt/homebrew/bin/node; [ -x "$NODE" ] || NODE=node
+cd "$DIR" || { echo "convey chat not found at $DIR" >&2; exit 1; }
+case "$1" in
+  compare) shift; exec "$NODE" chat.mjs --compare "$@" ;;
+  web)     shift; exec "$NODE" server.mjs --open "$@" ;;
+  check)   shift; exec "$NODE" chat.mjs --check "$@" ;;
+  *)       exec "$NODE" chat.mjs "$@" ;;
+esac
