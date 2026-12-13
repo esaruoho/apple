@@ -8,6 +8,8 @@ C = [
  ("display math stays in its list item", "- **Active Power:**\n  \\[\n  P = V \\times I \\times \\cos(\\phi) \\approx \\frac{\\sqrt{2}}{2} \\, \\text{W}\n  \\]\n- next item",
   lambda o: "- **Active Power:**\n  P = V × I × cos(φ) ≈ √2/2 W\n- next item" in o),
  ("inline \\( \\)", "Managing \\(Q\\) and \\(S^2 = P^2 + Q^2\\).", lambda o: o == "Managing Q and S² = P² + Q²."),
+ ("padded $ .. $ math", "resistance $ R = \\frac{V}{I} $ and $ V $", lambda o: o == "resistance R = V/I and V"),
+ ("bare symbol outside $", "V \\uparrow → I \\downarrow, C:\\Users", lambda o: o == "V ↑ → I ↓, C:\\Users"),
  ("currency untouched", "It costs $50 and $100 today.", lambda o: o == "It costs $50 and $100 today."),
  ("$..$ math", "Energy $E = mc^2$ here.", lambda o: o == "Energy E = mc² here."),
  ("function spacing", "\\[ Q = S\\sin\\phi = V I \\cos(\\phi) \\]", lambda o: "Q = S sin φ = V I cos(φ)" in o),
