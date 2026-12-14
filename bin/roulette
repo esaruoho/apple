@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """roulette — bring a random Terminal.app / iTerm2 tab to the front.
 
-For when 34 Claude sessions are open and you can't choose which one to read.
+For when 34 sessions are open and you can't choose which one to read.
 
-  roulette          random Claude tab (shuffle bag: every tab once before any repeats)
-  roulette -a       random tab of any kind, not just Claude
+  roulette          random tab of ANY kind, Terminal.app + iTerm2 (every window, tab, split pane)
+                    shuffle bag: every tab once before any repeats
+  roulette --agents only tabs running an AI CLI: Claude, Codex, Gemini, Copilot, aider, opencode
   roulette -l       list the candidate tabs, don't jump
   roulette --reset  forget the bag and start a fresh round
 
@@ -56,6 +57,27 @@ end tell
 return out'''
 
 
+AGENTS = ("claude", "codex", "gemini", "copilot", "aider", "opencode")
+
+
+def agent_on(tty):
+    """Which AI CLI runs on this tty, by full command line (gemini/copilot show up as `node .../gemini`)."""
+    args = subprocess.run(["ps", "-t", tty.replace("/dev/", ""), "-o", "args="],
+                          capture_output=True, text=True).stdout.lower()
+    for line in args.splitlines():
+        argv = line.split()
+        if not argv:
+            continue
+        prog = argv[:1]
+        if os.path.basename(argv[0]) in ("node", "bun", "deno", "python", "python3") and len(argv) > 1:
+            prog = argv[1:2]          # the script the runtime runs is the real program
+        segs = prog[0].split("/")
+        for a in AGENTS:
+            if any(g == a or g.startswith(a + "-") or g == "@" + a for g in segs):
+                return a
+    return ""
+
+
 def tabs():
     me = ft.own_tty()
     raw = ft.osa_soft(LIST_T, "Terminal") + (ft.osa_soft(LIST_I, "iTerm2") if ft.iterm_running() else "")
@@ -65,8 +87,7 @@ def tabs():
         if len(p) != 4 or p[3] == me:
             continue
         app, wid, idx, tty = p
-        procs = ft.tty_procs(tty)
-        out.append(dict(app=app, wid=wid, idx=idx, tty=tty, claude="claude" in procs.lower()))
+        out.append(dict(app=app, wid=wid, idx=idx, tty=tty, agent=agent_on(tty)))
     return out
 
 
@@ -75,10 +96,10 @@ def key(t):
 
 
 def label(t):
-    name = ft.claude_name(t["tty"]) if t["claude"] else ""
+    name = ft.claude_name(t["tty"]) if t["agent"] == "claude" else ""
     where = ft.tab_cwd(t["tty"]) or ""
     app = "iTerm2" if t["app"] == "I" else "Terminal"
-    return f"{app} {t['tty'].replace('/dev/', '')}  {name or '-'}  {where}"
+    return f"{app} {t['tty'].replace('/dev/', '')}  [{t['agent'] or 'shell'}]  {name or '-'}  {where}"
 
 
 def main():
@@ -90,12 +111,13 @@ def main():
             os.remove(BAG)
         print("roulette: fresh round"); return
     pool = tabs()
-    if "-a" not in a:
-        pool = [t for t in pool if t["claude"]]
+    agents_only = "--agents" in a
+    if agents_only:
+        pool = [t for t in pool if t["agent"]]
     for w in ft.WARNINGS:
         print("warning:", w, file=sys.stderr)
     if not pool:
-        sys.exit("roulette: no candidate tabs" + ("" if "-a" in a else " running Claude (try -a)"))
+        sys.exit("roulette: no candidate tabs" + (" running an AI CLI" if agents_only else ""))
     if "-l" in a:
         for t in pool:
             print(label(t))

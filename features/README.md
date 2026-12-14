@@ -1546,9 +1546,9 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 
 **Behaviour (3 scenarios):**
 
-- list Claude tabs in Terminal.app + iTerm2, skipping our own — `@built @hw-verified`
+- list every tab (all windows, tabs, iTerm2 split panes); --agents = Claude/Codex/Gemini/Copilot/aider/opencode only, skipping our own — `@built @hw-verified`
 - spin raises a random tab with one soft blink (findterm.jump) — `@built @hw-verified`
-- shuffle bag visits every tab once per round (~/.cache/roulette-seen.json); --reset; -a any tab — `@built @untested`
+- shuffle bag visits every tab once per round (~/.cache/roulette-seen.json); --reset; agent detection by argv (node-wrapped CLIs), tested on 8 command lines — `@built @untested`
 
 **Grade:** @built ×3 · @hw-verified ×2 · @untested ×1
 
