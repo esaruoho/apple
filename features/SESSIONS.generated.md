@@ -224,4 +224,4 @@
 - Resume: `claude --resume e72f84a0-ebc4-4361-bb6f-d637afbbef48`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/e72f84a0-ebc4-4361-bb6f-d637afbbef48.jsonl
 - Tooling touched: INDEX.md, STATUS.md
-- Cards touched (12): aimeat-roundtable.feature, filechat.feature, notes-process.feature, obsidian-process.feature, recburn-whisper-deps.feature, recburnclick.feature, rest-brain.feature, roulette.feature, safari-hogs.feature, screen-audio-record.feature, secret-scan.feature, transcript-vault-email-analysis.feature
+- Cards touched (13): aimeat-roundtable.feature, apple-harness.feature, filechat.feature, notes-process.feature, obsidian-process.feature, recburn-whisper-deps.feature, recburnclick.feature, rest-brain.feature, roulette.feature, safari-hogs.feature, screen-audio-record.feature, secret-scan.feature, transcript-vault-email-analysis.feature

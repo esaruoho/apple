@@ -35,6 +35,7 @@
 #
 # RESULT-LOG >> (auto-maintained by the report-card hooks — newest below)
 #   2026-12-14  direct-commit  touched: extract
+#   2026-12-14  direct-commit  touched: extract
 #   2026-12-11  direct-commit  touched: describe
 #   2026-12-09  direct-commit  touched: apple-harness fmremote judge
 #   2026-12-06  direct-commit  touched: commit Config resolve

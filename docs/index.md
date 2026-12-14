@@ -13,7 +13,7 @@ title: Automation for the Rest of Us
 
 Apple ships an extraordinary automation stack — AppleScript, Automator, Shortcuts, App Intents, JXA, ASObjC, sdef, NSUserScriptTask, Vocal Shortcuts, Apple Foundation Models — and almost no one outside the power-user circle knows how to wire it together. This site (and the [esaruoho/apple](https://github.com/esaruoho/apple) repo behind it) is the working pattern book: every layer, every trigger surface, every recipe, in one place, runnable today.
 
-**Start here:** [Painpoints](./painpoints/) · [Trigger surfaces](./triggers) · [Eleven-tier atlas](./tiers) · [Sal corpus](./sal-corpus) · [Trigger→worker chassis](./chassis) · [ASObjC](./asobjc) · [Finder-tag pipeline](./finder-tag-pipeline) · [Spotlight](./spotlight) · [WWSD](./wwsd) · [Automator vs Shortcuts](./automator-vs-shortcuts) · [Locate your iPhone (Find My)](./locate-iphone)
+**Start here:** [Painpoints](./painpoints/) · [Trigger surfaces](./triggers) · [Eleven-tier atlas](./tiers) · [Sal corpus](./sal-corpus) · [Trigger→worker chassis](./chassis) · [ASObjC](./asobjc) · [Finder-tag pipeline](./finder-tag-pipeline) · [Spotlight](./spotlight) · [WWSD](./wwsd) · [Automator vs Shortcuts](./automator-vs-shortcuts) · [Locate your iPhone (Find My)](./locate-iphone) · [roulette](./roulette)
 
 One verb. One result. Local first. The Mac doing what the Mac is already capable of, without a roundtrip across the world to fetch a value it already holds.
 
@@ -56,6 +56,10 @@ Find My.app has no AppleScript dictionary, no device URL and no search field, so
 ### [findterm: find the terminal tab, jump back into it](./findterm)
 
 Forty tabs open, and one of them was talking about Kron an hour ago. `findterm kron` searches every tab and split pane in Terminal.app **and** iTerm2, including the full transcripts of Claude Code sessions that the scrollback doesn't hold. Click a match and you're back in that exact tab, with one soft blink to show you where.
+
+### [roulette: 34 sessions open, let the wheel pick](./roulette)
+
+Too many terminal tabs to choose from? `roulette` brings a random Terminal.app or iTerm2 tab or split pane to the front and blinks it once. It works like a shuffled deck, so every tab comes up once before any repeats. `roulette --agents` picks only AI sessions (Claude, Codex, Gemini, Copilot, aider, opencode).
 
 ### [Seven trigger surfaces](./triggers)
 
