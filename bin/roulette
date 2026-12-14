@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+"""roulette — bring a random Terminal.app / iTerm2 tab to the front.
+
+For when 34 Claude sessions are open and you can't choose which one to read.
+
+  roulette          random Claude tab (shuffle bag: every tab once before any repeats)
+  roulette -a       random tab of any kind, not just Claude
+  roulette -l       list the candidate tabs, don't jump
+  roulette --reset  forget the bag and start a fresh round
+
+Skips the tab you run it from. Says which tab it picked (Claude /rename name and cwd),
+then gives the tab one soft blink like findterm. Plain script, no LLM.
+Reuses findterm's jump/own_tty/claude_name/tab_cwd so there's only one copy of each.
+"""
+import importlib.machinery, importlib.util, json, os, random, subprocess, sys
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+_l = importlib.machinery.SourceFileLoader("findterm", os.path.join(HERE, "findterm"))
+_s = importlib.util.spec_from_loader("findterm", _l)
+ft = importlib.util.module_from_spec(_s)
+_l.exec_module(ft)
+
+BAG = os.path.expanduser("~/.cache/roulette-seen.json")
+SEP = "\x1f"
+
+LIST_T = '''
+set out to ""
+tell application "Terminal"
+  repeat with w in windows
+    set wid to id of w
+    set i to 0
+    repeat with t in tabs of w
+      set i to i + 1
+      set out to out & "T" & (ASCII character 31) & wid & (ASCII character 31) & i & (ASCII character 31) & (tty of t) & linefeed
+    end repeat
+  end repeat
+end tell
+return out'''
+
+LIST_I = '''
+set out to ""
+tell application id "com.googlecode.iterm2"
+  repeat with w in windows
+    set wid to id of w
+    set ti to 0
+    repeat with t in tabs of w
+      set ti to ti + 1
+      set si to 0
+      repeat with s in sessions of t
+        set si to si + 1
+        set out to out & "I" & (ASCII character 31) & wid & (ASCII character 31) & ti & "." & si & (ASCII character 31) & (tty of s) & linefeed
+      end repeat
+    end repeat
+  end repeat
+end tell
+return out'''
+
+
+def tabs():
+    me = ft.own_tty()
+    raw = ft.osa_soft(LIST_T, "Terminal") + (ft.osa_soft(LIST_I, "iTerm2") if ft.iterm_running() else "")
+    out = []
+    for line in raw.splitlines():
+        p = line.split(SEP)
+        if len(p) != 4 or p[3] == me:
+            continue
+        app, wid, idx, tty = p
+        procs = ft.tty_procs(tty)
+        out.append(dict(app=app, wid=wid, idx=idx, tty=tty, claude="claude" in procs.lower()))
+    return out
+
+
+def key(t):
+    return f"{t['app']}:{t['wid']}:{t['idx']}:{t['tty']}"
+
+
+def label(t):
+    name = ft.claude_name(t["tty"]) if t["claude"] else ""
+    where = ft.tab_cwd(t["tty"]) or ""
+    app = "iTerm2" if t["app"] == "I" else "Terminal"
+    return f"{app} {t['tty'].replace('/dev/', '')}  {name or '-'}  {where}"
+
+
+def main():
+    a = sys.argv[1:]
+    if "-h" in a or "--help" in a:
+        print(__doc__); return
+    if "--reset" in a:
+        if os.path.exists(BAG):
+            os.remove(BAG)
+        print("roulette: fresh round"); return
+    pool = tabs()
+    if "-a" not in a:
+        pool = [t for t in pool if t["claude"]]
+    for w in ft.WARNINGS:
+        print("warning:", w, file=sys.stderr)
+    if not pool:
+        sys.exit("roulette: no candidate tabs" + ("" if "-a" in a else " running Claude (try -a)"))
+    if "-l" in a:
+        for t in pool:
+            print(label(t))
+        print(f"{len(pool)} tabs"); return
+    try:
+        seen = set(json.load(open(BAG)))
+    except (OSError, ValueError):
+        seen = set()
+    fresh = [t for t in pool if key(t) not in seen]
+    if not fresh:                       # everything visited: new round
+        seen, fresh = set(), pool
+    pick = random.choice(fresh)
+    seen.add(key(pick))
+    os.makedirs(os.path.dirname(BAG), exist_ok=True)
+    json.dump(sorted(seen), open(BAG, "w"))
+    print(f"🎰 {label(pick)}   ({len(fresh) - 1} left this round of {len(pool)})")
+    ft.jump(pick["wid"], pick["idx"], pick["app"])
+
+
+if __name__ == "__main__":
+    main()

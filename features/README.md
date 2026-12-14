@@ -71,6 +71,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - [Install and verify compatible Whisper dependencies](#recburn-whisper-deps) — `recburn-whisper-deps.feature`
 - [Burn a live click counter into a screen recording](#recburnclick) — `recburnclick.feature`
 - [rest-brain — one registry says which brain answers each hashtag](#rest-brain) — `rest-brain.feature`
+- [roulette picks a session to read when too many are open](#roulette) — `roulette.feature`
 - [Identify which Safari tab is eating power, and act on it](#safari-hogs) — `safari-hogs.feature`
 - [Record screen + system audio to one .mov with no loopback driver](#screen-audio-record) — `screen-audio-record.feature`
 - [Refuse to commit an account id, bank last-4, key or token](#secret-scan) — `secret-scan.feature`
@@ -1536,6 +1537,20 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - named sessions (#rest @exp001) over a Syncthing queue folder — `@todo`
 
 **Grade:** @built ×1 · @hw-verified ×2 · @todo ×4
+
+
+<a id="roulette"></a>
+## roulette picks a session to read when too many are open
+
+`features/roulette.feature`
+
+**Behaviour (3 scenarios):**
+
+- list Claude tabs in Terminal.app + iTerm2, skipping our own — `@built @hw-verified`
+- spin raises a random tab with one soft blink (findterm.jump) — `@built @hw-verified`
+- shuffle bag visits every tab once per round (~/.cache/roulette-seen.json); --reset; -a any tab — `@built @untested`
+
+**Grade:** @built ×3 · @hw-verified ×2 · @untested ×1
 
 
 <a id="safari-hogs"></a>

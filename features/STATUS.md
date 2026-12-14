@@ -75,6 +75,7 @@
 | recburn-whisper-deps | 4 | ✗ | ✓ | — | @built @runtime-verified |
 | recburnclick | 13 | ✗ | — | ✓ | @built @hw-verified @note |
 | rest-brain | 7 | ✗ | — | ✓ | @built @hw-verified @todo |
+| roulette | 3 | ✗ | — | ✓ | @built @hw-verified @untested |
 | safari-hogs | 6 | ✗ | — | ✓ | @built @hw-verified @untested |
 | screen-audio-record | 20 | ✗ | — | ✓ | @built @hw-verified @note @untested |
 | secret-scan | 5 | ✗ | — | ✓ | @hw-verified @note |
@@ -91,8 +92,8 @@
 | ws-snapshot | 4 | ✗ | — | ✓ | @built @hw-verified @todo @untested |
 
 ## Tally (computed)
-- Cards: 79
+- Cards: 80
 - Build-verified: 9
 - Runtime-verified: 10 full + 5 partial
-- **Hardware-verified: 38**  ·  hardware-untested: 0
+- **Hardware-verified: 39**  ·  hardware-untested: 0
 
