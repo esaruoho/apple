@@ -1,10 +1,7 @@
 ---
-title: "Roulette: when you have 34 AI sessions open and can't pick one"
-date: 2026-12-14
-tags: [macos, terminal, iterm2, applescript, claude-code, workflow]
+description: roulette — bring a random Terminal.app / iTerm2 tab or split pane to the front (shuffle bag, every tab once per round); --agents limits to Claude/Codex/Gemini/Copilot/aider/opencode, detected by argv incl. node-wrapped CLIs. For when 34 sessions are open and choosing which to read is the bottleneck.
 ---
-
-# Roulette: when you have 34 AI sessions open and can't pick one
+# Roulette — bring a random terminal tab to the front
 
 At one point today I counted 34 Claude Code sessions running across my Terminal and iTerm2 windows.
 Each one was off working on something: archive extraction, an Arduino explanation, a Bloch-wall
@@ -86,7 +83,6 @@ tab in front of you properly, spin again, and over a round you've seen every ses
 It's a one-word command, which also makes it a natural fit for a hardware button, a Loupedeck key
 or a global hotkey. Press it, read, press again.
 
----
-
-*Source: [`bin/roulette`](https://github.com/esaruoho/apple/blob/main/bin/roulette) ·
-report card: [`features/roulette.feature`](https://github.com/esaruoho/apple/blob/main/features/roulette.feature)*
+## Related
+- [findterm — search open terminal tabs, jump to one](findterm-terminal-tab-search.md) (the sibling; shared jump/blink code)
+- Source: [`bin/roulette`](../../bin/roulette) · report card: [`features/roulette.feature`](../../features/roulette.feature)
