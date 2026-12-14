@@ -83,6 +83,15 @@ tab in front of you properly, spin again, and over a round you've seen every ses
 It's a one-word command, which also makes it a natural fit for a hardware button, a Loupedeck key
 or a global hotkey. Press it, read, press again.
 
+## Menu-bar button
+
+AppleToolbox puts a 🎲 just left of the 🧰. One click runs a spin, with no menu in between
+(`spinRoulette` in `topbar/AppleToolbox.swift`). **Notch trap:** on a full menu bar on a MacBook
+with a notch, a new status item is placed *under the notch* and is invisible (it got position
+5675). The fix is to give the item an `autosaveName` and seed `NSStatusItem Preferred Position roulette`
+just left of 🧰 once. A ⌘-drag afterwards is remembered. The first click asks
+for Automation permission (AppleToolbox → Terminal / iTerm2).
+
 ## Related
 - [findterm — search open terminal tabs, jump to one](findterm-terminal-tab-search.md) (the sibling; shared jump/blink code)
 - Source: [`bin/roulette`](../../bin/roulette) · report card: [`features/roulette.feature`](../../features/roulette.feature)

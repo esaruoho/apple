@@ -75,7 +75,7 @@
 | recburn-whisper-deps | 4 | ✗ | ✓ | — | @built @runtime-verified |
 | recburnclick | 13 | ✗ | — | ✓ | @built @hw-verified @note |
 | rest-brain | 7 | ✗ | — | ✓ | @built @hw-verified @todo |
-| roulette | 3 | ✗ | — | ✓ | @built @hw-verified @untested |
+| roulette | 4 | ✗ | — | ✓ | @built @hw-verified @untested |
 | safari-hogs | 6 | ✗ | — | ✓ | @built @hw-verified @untested |
 | screen-audio-record | 20 | ✗ | — | ✓ | @built @hw-verified @note @untested |
 | secret-scan | 5 | ✗ | — | ✓ | @hw-verified @note |

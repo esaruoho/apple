@@ -2724,6 +2724,9 @@ struct MailFlagStatus {
 
 class AppDelegate: NSObject, NSApplicationDelegate {
     var statusItem: NSStatusItem!
+    /// 🎰 one-click button beside 🧰: bin/roulette brings a random Terminal/iTerm2 tab forward.
+    /// See wiki/concepts/roulette-random-terminal-tab.md · features/roulette.feature
+    var rouletteItem: NSStatusItem!
     var refreshTimer: Timer?
     // "Arm iPhone → Clipboard" one-shot watcher (bin/iphone-clip --watch). While
     // armed, you take a photo on the iPhone and it lands on the macOS clipboard;
@@ -2773,6 +2776,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         try? go.run()
     }
 
+    @objc func spinRoulette(_ sender: Any?) {
+        // Detached: roulette's osascript raises the tab itself; nothing to wait for.
+        runDetached("\(APPLE_DIR)/bin/roulette")
+    }
+
     @objc func revealPinnedInFinder(_ sender: Any?) {
         guard let p = UserDefaults.standard.string(forKey: AppDelegate.pinnedFileDefaultsKey) else { return }
         NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: p)])
@@ -2794,6 +2802,26 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         rebuildMenu()
+        // A crowded notched menu bar parks new items UNDER the notch (invisible). Seed a
+        // preferred position just left of 🧰 once; ⌘-drag moves it and macOS remembers.
+        let rouletteKey = "NSStatusItem Preferred Position roulette"
+        if UserDefaults.standard.object(forKey: rouletteKey) == nil {
+            let tb = UserDefaults.standard.double(forKey: "NSStatusItem Preferred Position Item-0")
+            UserDefaults.standard.set((tb > 0 ? tb : 336) + 30, forKey: rouletteKey)
+        }
+        rouletteItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        rouletteItem.autosaveName = "roulette"
+        if let b = rouletteItem.button {
+            if #available(macOS 13.0, *),
+               let img = NSImage(systemSymbolName: "dice", accessibilityDescription: "Roulette") {
+                b.image = img
+            } else {
+                b.title = "🎰\u{FE0F}"
+            }
+            b.toolTip = "Roulette: bring a random Terminal/iTerm2 tab to the front"
+            b.target = self
+            b.action = #selector(spinRoulette(_:))
+        }
         // Pre-warm the temperature reader off the main thread: bin/mac-temps
         // compiles its Swift helper to a cached binary on first run (~3-4 s).
         // Doing it now means the 🔥 Temperature row is instant when the menu
