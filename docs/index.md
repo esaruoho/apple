@@ -59,7 +59,7 @@ Forty tabs open, and one of them was talking about Kron an hour ago. `findterm k
 
 ### [roulette: 34 sessions open, let the wheel pick](./roulette)
 
-Too many terminal tabs to choose from? `roulette` brings a random Terminal.app or iTerm2 tab or split pane to the front and blinks it once. It works like a shuffled deck, so every tab comes up once before any repeats. `roulette --agents` picks only AI sessions (Claude, Codex, Gemini, Copilot, aider, opencode).
+Too many terminal tabs to choose from? `roulette` brings a random Terminal.app or iTerm2 tab or split pane to the front and blinks it once. It works like a shuffled deck, so every tab comes up once before any repeats. `roulette --agents` picks only AI sessions (Claude, Codex, Gemini, Copilot, aider, opencode). Or just click the 🎲 in the menu bar.
 
 ### [Seven trigger surfaces](./triggers)
 

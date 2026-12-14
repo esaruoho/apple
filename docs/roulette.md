@@ -64,6 +64,20 @@ Gemini session.
 
 It skips the tab you run it from, since sending you to the tab you're already in would be silly.
 
+## One click in the menu bar
+
+You don't even have to type it. The AppleToolbox menu-bar app puts a 🎲 right next to its 🧰.
+Click it and a random tab comes forward, with no menu to open first. It's the same round
+as the command, so the button and `roulette` in a terminal take turns from one deck.
+
+One catch: on a MacBook with a notch and a full menu bar, macOS places a brand-new
+menu-bar icon *under the notch*, where you can't see it. The dice landed there at first.
+The fix is to give the icon a name and set its starting position just left of the 🧰.
+If you ⌘-drag it somewhere else, macOS remembers.
+
+The first click makes macOS ask whether AppleToolbox may control Terminal and iTerm2. Allow
+it once and it just spins after that.
+
 ## One honest correction
 
 The first version I had built only picked Claude sessions, because that's what the 34 tabs
@@ -84,8 +98,8 @@ When you're running a lot of agents in parallel, reading what they did becomes t
 and deciding what to read next is part of that. A coin flip removes the decision. You read the
 tab in front of you properly, spin again, and over a round you've seen every session.
 
-It's a one-word command, which also makes it a natural fit for a hardware button, a Loupedeck key
-or a global hotkey. Press it, read, press again.
+It's a single click on the 🎲, or one word in a terminal, and it would work just as well on a
+Loupedeck key or a global hotkey. Press it, read, press again.
 
 ## Related
 - [findterm: find the terminal tab, jump back into it](./findterm) (the sibling; shared jump/blink code)
