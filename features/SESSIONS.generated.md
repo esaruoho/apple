@@ -8,7 +8,7 @@
 > Metadata only -- no conversation content is copied into the repo. The list
 > reflects the machine it was generated on (transcripts are local).
 
-**38 card conversations** plugged in:
+**40 card conversations** plugged in:
 
 ### `4d241c66-1825-4abe-86eb-abd5cd78289e`  (2026-11-15)
 - Resume: `claude --resume 4d241c66-1825-4abe-86eb-abd5cd78289e`
@@ -225,3 +225,15 @@
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/e72f84a0-ebc4-4361-bb6f-d637afbbef48.jsonl
 - Tooling touched: INDEX.md, STATUS.md
 - Cards touched (13): aimeat-roundtable.feature, apple-harness.feature, filechat.feature, notes-process.feature, obsidian-process.feature, recburn-whisper-deps.feature, recburnclick.feature, rest-brain.feature, roulette.feature, safari-hogs.feature, screen-audio-record.feature, secret-scan.feature, transcript-vault-email-analysis.feature
+
+### `b537b9f3-05da-414d-b2e7-c95b3f3b61b4`  (2026-12-15)
+- Resume: `claude --resume b537b9f3-05da-414d-b2e7-c95b3f3b61b4`
+- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/b537b9f3-05da-414d-b2e7-c95b3f3b61b4.jsonl
+- Tooling touched: INDEX.md
+- Cards touched (4): filechat.feature, obsidian-process.feature, safari-hogs.feature, transcript-vault-email-analysis.feature
+
+### `d2a84db4-18cb-4040-91c7-dbe20830d106`  (2026-12-15)
+- Resume: `claude --resume d2a84db4-18cb-4040-91c7-dbe20830d106`
+- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/d2a84db4-18cb-4040-91c7-dbe20830d106.jsonl
+- Tooling touched: INDEX.md
+- Cards touched (3): filechat.feature, obsidian-process.feature, transcript-vault-email-analysis.feature

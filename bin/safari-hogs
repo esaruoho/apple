@@ -3,20 +3,27 @@
 
 Report card: features/safari-hogs.feature
 
-  safari-hogs procs        rank Safari processes by CPU / energy / RAM (no side effects)
-  safari-hogs tabs         every tab that lives in a busy process, worst first
-  safari-hogs worst        select the next-worst tab (skips the one you're on and the
-                           last one picked, so repeated presses walk down the list)
+  safari-hogs              report: headline (is Safari busy at all?) + one verdict per hot
+                           page process, saying HOW SURE the tab mapping is
+  safari-hogs worst        bring the hog's tab to the front — ONLY when the mapping is
+                           exact or unique; if Safari is quiet or the match is ambiguous it
+                           tells you and touches nothing (--force to look below 5% CPU)
   safari-hogs close-worst  same, then ask y/N before closing it
-  safari-hogs reset        forget the last pick
+  safari-hogs procs        rank Safari processes by CPU / energy / RAM (no side effects)
+  safari-hogs tabs --flat  every candidate tab, one per line
   options: --sample N (seconds of CPU sampling, default 3)  --json  --no-probe
+
+Power belongs to PROCESSES, not tabs. A tab is only blamed when that is honest:
+  exact (CPU fingerprint) · unique (the only open tab on the process's site).
+  Ambiguous ("one of 47 youtube.com tabs") is reported, never guessed.
 
 How tabs are mapped to processes (no public API exists):
   1. Front tabs: a 400 ms JS busy loop; the WebContent PID whose CPU jumps hosts it.
   2. Background tabs: never touched with JS (`do JavaScript` RELOADS a sleeping tab).
      Instead each busy process's mmapped WebKit network-cache records are read; the first
-     string in a record is its partition = the top-level site that loaded it. Tabs whose
-     site matches are attributed to that process. Read-only, wakes nothing.
+     string in a record is its partition = the top-level site that loaded it. WebKit opens
+     a body as Records/…-blob OR Blobs/<sha1> (a hard link) — both are resolved, by inode.
+     The cache only knows SITES (shared fonts/player JS), never which tab. Read-only.
 """
 import json, os, subprocess, sys
 from urllib.parse import urlparse
@@ -121,10 +128,41 @@ def url_site(url):
         return ""
 
 
+_INODES = None
+
+
+def record_for_blob(path):
+    """WebKit opens a cached body either as Records/<p>/Resource/<k>-blob or as
+    Blobs/<sha1> — the SAME file (hard link). Map a Blobs/ path back to its record."""
+    global _INODES
+    if _INODES is None:
+        _INODES = {}
+        root = path.split("/Blobs/")[0] + "/Records"
+        for dp, _, fs in os.walk(root):
+            for f in fs:
+                if f.endswith("-blob"):
+                    try:
+                        _INODES[os.stat(os.path.join(dp, f)).st_ino] = os.path.join(dp, f)
+                    except OSError:
+                        pass
+    try:
+        return _INODES.get(os.stat(path).st_ino)
+    except OSError:
+        return None
+
+
 def sites_for_pid(pid, limit=400):
     """{top-level site: count} from the WebKit cache records this process has open."""
-    files = [l[1:] for l in sh(["lsof", "-Fn", "-p", str(pid)]).splitlines()
-             if l.startswith("n") and l.endswith("-blob") and "/WebKitCache/" in l]
+    files = []
+    for l in sh(["lsof", "-Fn", "-p", str(pid)]).splitlines():
+        if not (l.startswith("n") and "/WebKitCache/" in l):
+            continue
+        if l.endswith("-blob"):
+            files.append(l[1:])
+        elif "/Blobs/" in l:
+            r = record_for_blob(l[1:])
+            if r:
+                files.append(r)
     sites = {}
     for f in files[:limit]:
         try:
@@ -157,8 +195,8 @@ def js(w, t, code):
     return osa(f'tell application "Safari" to do JavaScript "{code}" in tab {t} of window {w}', timeout=20)
 
 
-def tabs(sample, probe_front=True):
-    ranking = procs(sample)
+def tabs(sample, probe_front=True, ranking=None):
+    ranking = ranking or procs(sample)
     hot = {r["pid"]: r for r in ranking}
     wc = [p for p, r in hot.items() if "Web Content" in r["name"]]
     all_ = all_tabs()
@@ -207,54 +245,144 @@ def tabs(sample, probe_front=True):
     return out, orphans
 
 
+QUIET_CPU = 5.0   # below this, a Web Content process is not "hogging" anything
+
+
 def score(t):
     return (t["proc_power"] + t["proc_cpu"] + 30 * t.get("playing", 0)
             + (0.5 if t.get("how") == "fingerprint" else 0))
 
 
-def pick_next(ts):
-    try:
-        last = open(STATE).read().strip()
-    except OSError:
-        last = ""
+def verdicts(ts, orphans, ranking):
+    """One verdict per hot Web Content process, hottest first. Power is a PROCESS fact;
+    a tab only inherits it when the mapping is honest:
+      exact     — the CPU fingerprint pinned this very tab (front tabs only)
+      unique    — the process's site matches exactly one open tab
+      ambiguous — the site matches N tabs; WebKit does not say which one is loaded
+      unknown   — busy, but no open tab matched its sites"""
+    groups = {}
     for t in ts:
-        key = f'{t["url"]}'
-        if (t["front"] and t["window"] == 1) or key == last:
-            continue
-        os.makedirs(os.path.dirname(STATE), exist_ok=True)
-        with open(STATE, "w") as fh:
-            fh.write(key)
-        return t
-    return None
+        groups.setdefault(t["pid"], []).append(t)
+    out = []
+    for pid, g in groups.items():
+        exact = [t for t in g if t["how"] == "fingerprint"]
+        sites = list(dict.fromkeys(t["how"][5:] for t in g if t["how"] != "fingerprint"))  # most-cached site first
+        if exact:
+            kind, cands = "exact", exact
+        elif len(g) == 1:
+            kind, cands = "unique", g
+        else:
+            # loaded-for-sure first: a window's current tab is always resident
+            kind, cands = "ambiguous", sorted(g, key=lambda t: (not t["front"], t["window"], t["tab"]))
+        h = g[0]
+        out.append(dict(pid=pid, cpu=h["proc_cpu"], power=h["proc_power"], rss_mb=h["proc_rss_mb"],
+                        kind=kind, sites=sites, tabs=cands))
+    for r in orphans:
+        out.append(dict(pid=r["pid"], cpu=r["cpu"], power=r["power"], rss_mb=r["rss_mb"],
+                        kind="unknown", sites=r["sites"], tabs=[]))
+    out.sort(key=lambda v: (v["power"], v["cpu"]), reverse=True)
+    return out
 
 
-def select(t):
-    osa(f'''tell application "Safari"
-set current tab of window {t["window"]} to tab {t["tab"]} of window {t["window"]}
-set index of window {t["window"]} to 1
-activate
-end tell''')
+def headline(ranking):
+    wc = [r for r in ranking if "Web Content" in r["name"]]
+    total = sum(r["cpu"] for r in ranking)
+    top = max((r["cpu"] for r in wc), default=0)
+    state = "quiet" if top < QUIET_CPU else "BUSY"
+    return state, (f"Safari total {total:.1f}% CPU across {len(ranking)} processes — "
+                   f"hottest page process {top:.1f}% → {state}")
 
 
-def close(t):
-    osa(f'tell application "Safari" to close tab {t["tab"]} of window {t["window"]}')
+def by_site(vs, ts):
+    """Roll process load up to the site. Several processes can serve one site (one per
+    loaded tab), and a site's tabs are only listed under the first — so sum them here."""
+    tabs_on = {}
+    for t in ts:
+        if t["how"] != "fingerprint":
+            tabs_on.setdefault(t["how"][5:], []).append(t)
+    roll = {}
+    for v in vs:
+        site = (v["sites"] or ["?"])[0]
+        r = roll.setdefault(site, dict(site=site, cpu=0.0, procs=0, tabs=[]))
+        r["cpu"] += v["cpu"]; r["procs"] += 1
+        if len(v["tabs"]) > len(r["tabs"]):
+            r["tabs"] = v["tabs"]
+    for r in roll.values():
+        r["tabs"] = tabs_on.get(r["site"], r["tabs"])   # this site's own tabs only
+        titles = {}
+        for t in r["tabs"]:
+            titles[t["title"]] = titles.get(t["title"], 0) + 1
+        r["common_title"] = max(titles.items(), key=lambda kv: kv[1]) if titles else ("", 0)
+    return sorted(roll.values(), key=lambda r: -r["cpu"])
 
 
-def fmt_tab(t):
-    star = "●" if t["front"] else " "
-    media = f' ▶{t["playing"]}' if t.get("playing") else ""
-    return (f'{star} w{t["window"]} t{t["tab"]:<4} {t["proc_cpu"]:5.1f}% cpu  pid {t["pid"]} '
-            f'({t["shares"]} tabs, {t["proc_rss_mb"]} MB) [{t["how"]}]{media}\n'
-            f'      {t["title"][:70]}\n      {t["url"][:100]}')
+def fmt_sites(rolls, limit=5):
+    lines = ["By site (where the CPU actually goes):"]
+    for r in rolls[:limit]:
+        t, n = r["common_title"]
+        same = f'   {n} of them titled "{t[:40]}"' if n >= 3 else ""
+        lines.append(f'  {r["cpu"]:6.1f}% CPU  {r["site"]:<24} {r["procs"]:>2} processes  {len(r["tabs"]):>3} tabs{same}')
+    return "\n".join(lines)
+
+
+def where(t):
+    return f'w{t["window"]} t{t["tab"]}{" (current tab)" if t["front"] else ""}'
+
+
+def fmt_verdict(v):
+    head = f'pid {v["pid"]}  {v["cpu"]:.1f}% CPU  {v["rss_mb"]} MB  — {", ".join(v["sites"][:3]) or "?"}'
+    n = len(v["tabs"])
+    if v["kind"] in ("exact", "unique"):
+        t = v["tabs"][0]
+        why = "measured" if v["kind"] == "exact" else "only open tab on this site"
+        return f'{head}\n   ✔ {where(t)}  {t["title"][:70]}   [{why}]'
+    if v["kind"] == "ambiguous":
+        lines = [f'{head}\n   ? one of {n} tabs on this site — Safari does not reveal which is loaded:']
+        for t in v["tabs"][:5]:
+            lines.append(f'     {where(t):<22} {t["title"][:60]}')
+        if n > 5:
+            lines.append(f'     … +{n - 5} more  (safari-hogs tabs --flat lists all)')
+        return "\n".join(lines)
+    return f'{head}\n   ? another process for this site (its tabs are listed under the first) — or an extension / closed tab'
+
+
+def run_worst(a, sample, probe):
+    ranking = procs(sample)
+    state, line = headline(ranking)
+    print(line)
+    if state == "quiet" and "--force" not in a:
+        print("Nothing is hogging. Not touching your tabs.  (--force to look anyway)")
+        return
+    ts, orphans = tabs(sample, probe, ranking)
+    vs = [v for v in verdicts(ts, orphans, ranking) if v["cpu"] >= QUIET_CPU or "--force" in a]
+    if not vs:
+        print("The load is in Safari itself / GPU / networking, not a page.  (`safari-hogs procs`)")
+        return
+    print(fmt_sites(by_site(vs, ts), 3))
+    v = vs[0]
+    print(fmt_verdict(v))
+    if v["kind"] not in ("exact", "unique"):
+        print("→ Not jumping: I'd be guessing. Close/inspect the tabs above, or use the current-tab ones first.")
+        return
+    t = v["tabs"][0]
+    if t["front"] and t["window"] == 1:
+        print("→ That is the tab you are looking at.")
+    else:
+        select(t)
+        print(f"→ Brought {where(t)} to the front.")
+    if a[0] == "close-worst" and input("Close it? [y/N] ").strip().lower() == "y":
+        close(t); print("closed.")
 
 
 def main():
-    a = sys.argv[1:]
-    cmd = a[0] if a and not a[0].startswith("-") else "tabs"
+    a = sys.argv[1:] or ["report"]
+    cmd = a[0] if not a[0].startswith("-") else "report"
+    if a[0].startswith("-"):
+        a = ["report"] + a
     sample = int(a[a.index("--sample") + 1]) if "--sample" in a else 3
     as_json, probe = "--json" in a, "--no-probe" not in a
 
-    if cmd == "reset":
+    if cmd == "reset":       # kept for compatibility; there is no walk-down state any more
         if os.path.exists(STATE):
             os.remove(STATE)
         return
@@ -266,41 +394,29 @@ def main():
         for r in rows:
             print(f"{r['pid']:>6} {r['power']:>6.1f} {r['cpu']:>6.1f} {r['rss_mb']:>7} {r['cpu_total_s']:>7}  {r['name']}")
         return
-    if cmd not in ("tabs", "worst", "close-worst"):
+    if cmd in ("worst", "close-worst"):
+        return run_worst(a, sample, probe)
+    if cmd not in ("report", "tabs"):
         print(__doc__); return
 
-    ts, orphans = tabs(sample, probe)
+    ranking = procs(sample)
+    ts, orphans = tabs(sample, probe, ranking)
+    vs = verdicts(ts, orphans, ranking)
     if as_json:
-        print(json.dumps(dict(tabs=ts, unmapped_hot_procs=orphans), indent=1)); return
-    if cmd == "tabs" and "--flat" in a:
+        print(json.dumps(dict(headline=headline(ranking)[1], verdicts=vs), indent=1)); return
+    if "--flat" in a:
         for t in ts:
             print(fmt_tab(t))
-    elif cmd == "tabs":
-        groups = {}
-        for t in ts:
-            groups.setdefault(t["pid"], []).append(t)
-        for pid, g in groups.items():
-            h = g[0]
-            print(f'■ pid {pid}  {h["proc_cpu"]:.1f}% cpu  {h["proc_rss_mb"]} MB  — {len(g)} candidate tabs')
-            for t in [t for t in g if t["how"] == "fingerprint"]:
-                print(f'   ● exact: w{t["window"]} t{t["tab"]}  {t["title"][:70]}')
-            by = {}
-            for t in g:
-                if t["how"] != "fingerprint":
-                    by.setdefault(t["how"][5:], []).append(t)
-            for site, st in by.items():
-                eg = st[0]
-                print(f'   ~ {site:<22} {len(st):>3} tabs  e.g. w{eg["window"]} t{eg["tab"]} {eg["title"][:50]}')
-        for r in orphans:
-            print(f"? pid {r['pid']} {r['cpu']:.1f}% cpu {r['rss_mb']} MB — no tab matched; sites seen: {', '.join(r['sites']) or 'none'}")
         return
-    t = pick_next(ts)
-    if not t:
-        print("no other busy tab found (run `safari-hogs reset` to start over)"); return
-    print(fmt_tab(t))
-    select(t)
-    if cmd == "close-worst" and input("Close it? [y/N] ").strip().lower() == "y":
-        close(t); print("closed.")
+    print(headline(ranking)[1])
+    hot = [v for v in vs if v["cpu"] >= 1]
+    if hot:
+        print(fmt_sites(by_site(hot, ts)))
+        print()
+    for v in vs:
+        print(fmt_verdict(v))
+    if not vs:
+        print("No page process is doing anything worth naming.")
 
 
 if __name__ == "__main__":

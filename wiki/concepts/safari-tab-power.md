@@ -37,4 +37,12 @@ Each WebContent process mmaps WebKit network-cache bodies (`…/WebKitCache/Vers
 The sibling record file (same path without `-blob`) starts with the **partition string**, which is the top-level site (e.g. `google.com`).
 So `lsof -Fn -p PID` → records → sites tells you which sites a process is serving. Tabs whose site matches become candidates.
 Limit: every tab of that site matches, sleeping ones included, so this gives site-level precision, not tab-level.
-`worst` skips the tab you're on and the last pick (`~/.cache/safari-hogs-last`), so repeated presses walk down the list. `reset` clears it.
+**`worst` never guesses (rewritten 2026-12-15).** The old version scored tabs by their *process's*
+power, so every tab on a busy site tied, and the "walk down the list" jumped to whichever came first
+— a tab untouched for weeks. Now: if no page process is above 5% CPU it says "Nothing is hogging"
+and touches nothing; if the hog is one of N same-site tabs it **lists** them (current tabs first) and
+does not jump; it only brings a tab forward when the match is exact (fingerprint) or unique. The
+report leads with a **By site** rollup (summed CPU, process count, tab count, repeated titles), because
+one site can run many processes — e.g. 8 `annas-archive.gl` processes at 72% CPU, 10 tabs stuck on
+"DDoS-Guard" challenge pages. Also fixed: WebKit opens cache bodies as `Blobs/<sha1>`, a hard link
+to `Records/…-blob`; both are now resolved (by inode), so busy processes stop showing as unmatched.

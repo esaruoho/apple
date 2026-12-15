@@ -76,7 +76,7 @@
 | recburnclick | 13 | ✗ | — | ✓ | @built @hw-verified @note |
 | rest-brain | 7 | ✗ | — | ✓ | @built @hw-verified @todo |
 | roulette | 4 | ✗ | — | ✓ | @built @hw-verified @untested |
-| safari-hogs | 6 | ✗ | — | ✓ | @built @hw-verified @untested |
+| safari-hogs | 10 | ✗ | — | ✓ | @built @hw-verified @untested |
 | screen-audio-record | 20 | ✗ | — | ✓ | @built @hw-verified @note @untested |
 | secret-scan | 5 | ✗ | — | ✓ | @hw-verified @note |
 | sesh | 11 | ✗ | — | ✓ | @built @hw-verified @todo @untested |
