@@ -55,6 +55,23 @@ without reading anything. (Caught live while writing this: the prompt went yello
 `16.4/18GB used, 11% free, WARN`.) `normal` = relax, whatever the GB says. `WARN` = close something heavy (Safari tabs:
 [`bin/safari-hogs`](../../bin/safari-hogs)). `CRITICAL` = you're swapping; act now.
 
+## "But it says 37% free — why WARN?" (real case, 2026-12-15)
+
+`[mem 14.7/18GB used, 37% free, WARN]` looks contradictory. It isn't. The kernel's verdict also
+weighs things neither number shows:
+
+```
+sysctl vm.swapusage           -> used = 16534M of 17408M      (16 GB already pushed to disk)
+vm_stat "stored in compressor" -> 3,124,000 pages ≈ 51 GB of data squeezed into ≈ 5.8 GB
+vm_stat "Pages free"           -> 4,314 pages ≈ 70 MB actually empty
+```
+
+"% free" is an *estimate of what could be reclaimed*. The truth is: the Mac is holding ~51 GB of
+stuff in 18 GB of RAM by compressing it and paging 16 GB out to SSD. That's working hard, so the
+kernel says WARN, and it stays WARN (hysteresis) until the pressure really drops. **Trust the word,
+not the percentage.** The fix is to close things (hundreds of Safari tabs, a tracker of Electron
+apps) — swap only shrinks as those processes exit.
+
 ## The recipe — paste into `~/.bash_profile`
 
 ```bash
