@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+"""claudest — bring the OLDEST running Claude session's terminal tab to the front.
+
+"The Claude that has been running the longest." Good for a stall: the oldest
+session is the likeliest to be finished, idle, or safe to close.
+
+  claudest        jump to the oldest Claude tab (Terminal.app + iTerm2, split panes too)
+  claudest 3      jump to the 3rd oldest
+  claudest -l     list every Claude tab, oldest first, with its age
+
+Age = elapsed time of the `claude` process on that tab's tty (ps etime).
+Skips the tab you run it from. Plain script, no LLM.
+Reuses roulette's tab listing and findterm's jump + soft blink (one copy of each).
+"""
+import importlib.machinery, importlib.util, os, subprocess, sys
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+
+
+def _load(name):
+    l = importlib.machinery.SourceFileLoader(name, os.path.join(HERE, name))
+    m = importlib.util.module_from_spec(importlib.util.spec_from_loader(name, l))
+    l.exec_module(m)
+    return m
+
+
+rl = _load("roulette")
+ft = rl.ft
+
+
+def secs(etime):
+    """ps etime [[dd-]hh:]mm:ss -> seconds."""
+    d, _, rest = etime.strip().rpartition("-")
+    n = 0
+    for p in rest.split(":"):
+        n = n * 60 + int(p)
+    return n + (int(d) * 86400 if d else 0)
+
+
+def human(s):
+    d, s = divmod(s, 86400)
+    h, s = divmod(s, 3600)
+    m = s // 60
+    return f"{d}d {h:02d}h" if d else f"{h}h {m:02d}m"
+
+
+def claude_age(tty):
+    """Longest-running claude process on this tty, in seconds (0 = none)."""
+    out = subprocess.run(["ps", "-t", tty.replace("/dev/", ""), "-o", "etime=,args="],
+                         capture_output=True, text=True).stdout
+    best = 0
+    for line in out.splitlines():
+        et, _, args = line.strip().partition(" ")
+        argv = args.split()
+        if not argv:
+            continue
+        prog = argv[1] if os.path.basename(argv[0]) in ("node", "bun") and len(argv) > 1 else argv[0]
+        if os.path.basename(prog) == "claude":
+            best = max(best, secs(et))
+    return best
+
+
+def main():
+    a = sys.argv[1:]
+    if "-h" in a or "--help" in a:
+        print(__doc__); return
+    pool = [t for t in rl.tabs() if t["agent"] == "claude"]
+    for t in pool:
+        t["age"] = claude_age(t["tty"])
+    pool = sorted((t for t in pool if t["age"]), key=lambda t: -t["age"])
+    for w in ft.WARNINGS:
+        print("warning:", w, file=sys.stderr)
+    if not pool:
+        sys.exit("claudest: no Claude tabs found")
+    if "-l" in a:
+        for i, t in enumerate(pool, 1):
+            print(f"{i:>3}. {human(t['age']):>8}  {rl.label(t)}")
+        print(f"{len(pool)} Claude tabs"); return
+    n = int(a[0]) if a and a[0].isdigit() else 1
+    pick = pool[min(n, len(pool)) - 1]
+    print(f"👴 #{min(n, len(pool))} of {len(pool)}  running {human(pick['age'])}  {rl.label(pick)}")
+    ft.jump(pick["wid"], pick["idx"], pick["app"])
+
+
+if __name__ == "__main__":
+    main()
