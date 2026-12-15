@@ -1,0 +1,177 @@
+#!/usr/bin/env python3
+"""tab-hunt — walk every Safari tab on one site, front-and-centre, one at a time.
+
+Report card: features/tab-hunt.feature   (annas-hunt = tab-hunt annas-archive)
+
+  tab-hunt <site> [--secs 45] [--stuck] [--list]
+    <site>    substring of the tab URL's host, e.g. annas-archive, youtube.com
+    --secs N  how long each tab stays in front (default 45)
+    --stuck   only tabs whose title is a bot-check page (DDoS-Guard, Just a moment…)
+    --list    just list the matching tabs, touch nothing
+
+While a tab is in front, in SAFARI:
+    ⌘W            close it  -> hunt moves to the next tab at once
+    just watch    a DDoS-Guard / Cloudflare check usually passes by itself while the
+                  tab is visible (background tabs are throttled, so they never finish)
+  In the terminal: Ctrl-C stops the hunt.
+
+Why it exists: safari-hogs showed 8 annas-archive.gl processes at ~72% CPU with
+10 tabs stuck on "DDoS-Guard". A challenge page in a background tab spins forever;
+put it in front for long enough and it either passes or you close it.
+Tabs are tracked by (window id, URL), never by index, so closing tabs shifts nothing.
+"""
+import os, subprocess, sys, time
+
+STUCK = ("ddos-guard", "just a moment", "checking your browser", "attention required")
+
+
+def osa(script, timeout=30):
+    r = subprocess.run(["osascript", "-"], input=script, capture_output=True, text=True, timeout=timeout)
+    if r.returncode:
+        raise RuntimeError(r.stderr.strip())
+    return r.stdout.rstrip("\n")
+
+
+LIST_AS = """tell application "Safari"
+set TB to character id 9
+set o to ""
+repeat with w in windows
+  set wid to id of w
+  set us to URL of every tab of w
+  set ns to name of every tab of w
+  repeat with k from 1 to count us
+    set o to o & wid & TB & (item k of us) & TB & (item k of ns) & linefeed
+  end repeat
+end repeat
+o
+end tell"""
+
+
+def host(url):
+    return url.split("://", 1)[-1].split("/", 1)[0].lower()
+
+
+def tabs(site, stuck_only):
+    out = []
+    for line in osa(LIST_AS, timeout=120).splitlines():
+        f = line.split("\t")
+        if len(f) < 3 or site not in host(f[1]):
+            continue
+        t = dict(wid=int(f[0]), url=f[1], title="\t".join(f[2:]))
+        if stuck_only and not is_stuck(t["title"]):
+            continue
+        out.append(t)
+    return out
+
+
+def is_stuck(title):
+    return any(s in title.lower() for s in STUCK)
+
+
+def q(s):
+    return s.replace("\\", "\\\\").replace('"', '\\"')
+
+
+def show(t):
+    """Make the tab current + its window frontmost. Returns False if the tab is gone."""
+    r = osa(f'''tell application "Safari"
+try
+  set w to window id {t["wid"]}
+on error
+  return "gone"
+end try
+repeat with tb in tabs of w
+  if URL of tb is "{q(t["url"])}" then
+    set current tab of w to tb
+    set index of w to 1
+    activate
+    return "ok"
+  end if
+end repeat
+return "gone"
+end tell''')
+    return r == "ok"
+
+
+def state(t):
+    """(still open?, current title) of the tab we showed — found by URL in its window.
+    URL may change if the challenge passes and redirects, so fall back to the window's
+    current tab while that window is still front."""
+    r = osa(f'''tell application "Safari"
+try
+  set w to window id {t["wid"]}
+on error
+  return "gone"
+end try
+repeat with tb in tabs of w
+  if URL of tb is "{q(t["url"])}" then return "open" & character id 9 & (name of tb)
+end repeat
+set ct to current tab of w
+return "moved" & character id 9 & (URL of ct) & character id 9 & (name of ct)
+end tell''')
+    f = r.split("\t")
+    if f[0] == "open":
+        return "open", f[1]
+    if f[0] == "moved" and len(f) >= 3:
+        return "moved", f[2], f[1]
+    return ("gone",)
+
+
+def main():
+    a = sys.argv[1:]
+    prog = os.path.basename(sys.argv[0])
+    site = "annas-archive" if prog == "annas-hunt" else None
+    pos = [x for i, x in enumerate(a) if not x.startswith("-") and (i == 0 or a[i - 1] != "--secs")]
+    if pos:
+        site = pos[0]
+    if not site or "-h" in a or "--help" in a:
+        print(__doc__); return
+    secs = int(a[a.index("--secs") + 1]) if "--secs" in a else 45
+    ts = tabs(site.lower(), "--stuck" in a)
+    print(f"{len(ts)} Safari tabs on '{site}'"
+          f"{' (bot-check pages only)' if '--stuck' in a else ''}"
+          f" — {sum(is_stuck(t['title']) for t in ts)} stuck on a bot check.")
+    if "--list" in a or not ts:
+        for t in ts:
+            print(f"  {'⛔' if is_stuck(t['title']) else '  '} {t['title'][:60]:<60} {t['url'][:70]}")
+        return
+    print(f"Each one gets {secs}s in front. ⌘W in Safari closes it and skips ahead. Ctrl-C stops.\n")
+    closed = passed = still = skipped = 0
+    try:
+        for i, t in enumerate(ts, 1):
+            label = f"[{i}/{len(ts)}]"
+            if not show(t):
+                print(f"{label} already gone"); skipped += 1; continue
+            was_stuck = is_stuck(t["title"])
+            print(f"{label} {'⛔ ' if was_stuck else ''}{t['title'][:60]}\n        {t['url'][:90]}", flush=True)
+            end, outcome = time.time() + secs, None
+            while time.time() < end:
+                time.sleep(1)
+                st = state(t)
+                if st[0] == "gone":
+                    outcome = "closed"; break
+                if st[0] == "moved":            # you switched tab, or it redirected
+                    title = st[1]
+                else:
+                    title = st[1]
+                left = int(end - time.time())
+                sys.stdout.write(f"\r        {left:>3}s  now: {title[:60]:<60}")
+                sys.stdout.flush()
+                if was_stuck and not is_stuck(title) and title:
+                    outcome = f"passed → {title[:60]}"
+                    time.sleep(3)               # let you see it, then move on
+                    break
+            sys.stdout.write("\r" + " " * 80 + "\r")
+            if outcome == "closed":
+                closed += 1; print("        ✖ closed")
+            elif outcome:
+                passed += 1; print(f"        ✔ {outcome}")
+            else:
+                still += 1; print(f"        … time up{' — still on the bot check' if was_stuck else ''}")
+    except KeyboardInterrupt:
+        print("\nstopped.")
+    print(f"\nclosed {closed} · passed the check {passed} · left open {still} · already gone {skipped}")
+
+
+if __name__ == "__main__":
+    main()

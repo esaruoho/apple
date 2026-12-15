@@ -83,6 +83,7 @@
 | sessions-mouse | 5 | ✗ | — | ✓ | @built @hw-verified @sim-verified @untested |
 | shell-toggles | 3 | ✗ | — | — | @built @verified |
 | spotlight-suggestions | 5 | ✗ | — | — | @built @note @verified |
+| tab-hunt | 2 | ✗ | — | ✓ | @built @hw-verified @untested |
 | transcript-vault-email-analysis | 4 | ✓ | ~ partial | — | @code-verified @runtime-untested @runtime-verified @stock |
 | usb-port-revive | 14 | ✗ | — | ✓ | @built @hw-verified @todo @untested |
 | voicebox-speak-toggle | 9 | ✗ | — | — | @built @note @verified |
@@ -92,8 +93,8 @@
 | ws-snapshot | 4 | ✗ | — | ✓ | @built @hw-verified @todo @untested |
 
 ## Tally (computed)
-- Cards: 80
+- Cards: 81
 - Build-verified: 9
 - Runtime-verified: 10 full + 5 partial
-- **Hardware-verified: 39**  ·  hardware-untested: 0
+- **Hardware-verified: 40**  ·  hardware-untested: 0
 

@@ -230,7 +230,7 @@
 - Resume: `claude --resume b537b9f3-05da-414d-b2e7-c95b3f3b61b4`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/b537b9f3-05da-414d-b2e7-c95b3f3b61b4.jsonl
 - Tooling touched: INDEX.md, STATUS.md
-- Cards touched (5): apple-harness.feature, filechat.feature, obsidian-process.feature, safari-hogs.feature, transcript-vault-email-analysis.feature
+- Cards touched (6): apple-harness.feature, filechat.feature, obsidian-process.feature, safari-hogs.feature, tab-hunt.feature, transcript-vault-email-analysis.feature
 
 ### `d2a84db4-18cb-4040-91c7-dbe20830d106`  (2026-12-15)
 - Resume: `claude --resume d2a84db4-18cb-4040-91c7-dbe20830d106`

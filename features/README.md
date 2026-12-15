@@ -79,6 +79,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - [sessions picker — click and scroll with the mouse](#sessions-mouse) — `sessions-mouse.feature`
 - [Desktop & Dock visibility from the command bar](#shell-toggles) — `shell-toggles.feature`
 - [Live Spotlight-style suggestions in AppleBar](#spotlight-suggestions) — `spotlight-suggestions.feature`
+- [tab-hunt — walk every Safari tab on one site, one at a time, in front](#tab-hunt) — `tab-hunt.feature`
 - [A conveyed video yields a readable transcript and its analyses](#transcript-vault-email-analysis) — `transcript-vault-email-analysis.feature`
 - [Recover a wedged USB-C port without losing the work on the machine](#usb-port-revive) — `usb-port-revive.feature`
 - [One button for "Claude talks to me" (server + speech together)](#voicebox-speak-toggle) — `voicebox-speak-toggle.feature`
@@ -1698,6 +1699,19 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 **How it does it:** **Source files:** `AppleBar.swift`
 
 **Grade:** @built ×1
+
+
+<a id="tab-hunt"></a>
+## tab-hunt — walk every Safari tab on one site, one at a time, in front
+
+`features/tab-hunt.feature`
+
+**Behaviour (2 scenarios):**
+
+- List matching tabs without touching them — `@built @hw-verified`
+- Hunt — each tab in front for N seconds — `@built @untested`
+
+**Grade:** @built ×2 · @hw-verified ×1 · @untested ×1
 
 
 <a id="transcript-vault-email-analysis"></a>
