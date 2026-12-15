@@ -49,7 +49,10 @@ $
 **Teaching moment — why "used" can be high while "free" is also high:** macOS deliberately fills
 spare RAM with file cache. That's *good* (fast re-opens) and it's instantly reclaimable, so it
 counts as "free" but isn't "used". **High GB used is not a problem. The pressure word is the
-verdict.** `normal` = relax, whatever the GB says. `WARN` = close something heavy (Safari tabs:
+verdict.** The whole memory segment is coloured by it: **grey** = normal (quiet,
+stays out of the way), **yellow** = WARN, **red** = CRITICAL — you notice the colour change
+without reading anything. (Caught live while writing this: the prompt went yellow at
+`16.4/18GB used, 11% free, WARN`.) `normal` = relax, whatever the GB says. `WARN` = close something heavy (Safari tabs:
 [`bin/safari-hogs`](../../bin/safari-hogs)). `CRITICAL` = you're swapping; act now.
 
 ## The recipe — paste into `~/.bash_profile`
@@ -88,10 +91,13 @@ function __diskpercent() { df -Pm . | sed 1d | awk '{ print $5 }'; }
 
 ## ---- memory: GB used + % free + macOS pressure level ----
 function __mempressure() {
-  local free lvl used total
+  local free lvl col used total
   free=$(sysctl -n kern.memorystatus_level 2>/dev/null)
   case $(sysctl -n kern.memorystatus_vm_pressure_level 2>/dev/null) in
-    1) lvl=normal ;; 2) lvl=WARN ;; 4) lvl=CRITICAL ;; *) lvl=? ;;
+    1) lvl=normal;   col=$(tput setaf 245) ;;  # grey
+    2) lvl=WARN;     col=$(tput setaf 220) ;;  # yellow
+    4) lvl=CRITICAL; col=$(tput setaf 196) ;;  # red
+    *) lvl=?;        col="" ;;
   esac
   total=$(sysctl -n hw.memsize 2>/dev/null)
   # used = app (anonymous - purgeable) + wired + compressed  (Activity Monitor "Memory Used")
@@ -99,7 +105,8 @@ function __mempressure() {
     /page size of/ {ps=$8} /Anonymous pages/ {a=$3} /Pages purgeable/ {p=$3}
     /Pages wired down/ {w=$4} /occupied by compressor/ {c=$5}
     END {printf "%.1f/%.0fGB", (a-p+w+c)*ps/1073741824, t/1073741824}')
-  echo "mem ${used} used, ${free}% free, ${lvl}"
+  # \001 \002 = tell readline the colour codes take no width
+    printf "\001%s\002mem %s used, %s%% free, %s\001%s\002" "$col" "$used" "$free" "$lvl" "$(tput sgr0)"
 }
 
 ## ---- the prompt: dashboard line, then a clean "$" line to type on ----
@@ -112,7 +119,7 @@ Then `source ~/.bash_profile` (or open a new tab). Done.
 
 1. **Escape the `$` in `\$(…)` inside PS1.** Unescaped, the function runs *once* when the profile
    loads and the prompt freezes at that value forever. Escaped, it re-runs on every prompt.
-2. **Wrap colour codes in `\[ \]`** or bash miscounts the prompt width and line-editing goes wrong
+2. **Wrap colour codes in `\[ \]`** (in PS1 itself) or `\001 … \002` (inside a function's output, as `__mempressure` does) or bash miscounts the prompt width and line-editing goes wrong
    on long commands.
 3. **Two lines.** Dashboard on line one, `$` alone on line two — your typed command always starts
    at column 3 no matter how long the dashboard gets.
