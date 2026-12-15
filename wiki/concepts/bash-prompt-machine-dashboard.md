@@ -69,7 +69,7 @@ vm_stat "Pages free"           -> 4,314 pages ≈ 70 MB actually empty
 "% free" is an *estimate of what could be reclaimed*. The truth is: the Mac is holding ~51 GB of
 stuff in 18 GB of RAM by compressing it and paging 16 GB out to SSD. That's working hard, so the
 kernel says WARN, and it stays WARN (hysteresis) until the pressure really drops. **Trust the word,
-not the percentage.** The fix is to close things (hundreds of Safari tabs, a tracker of Electron
+not the percentage.** The fix is to close things (hundreds of Safari tabs, a stack of Electron
 apps) — swap only shrinks as those processes exit.
 
 ## The recipe — paste into `~/.bash_profile`
