@@ -3515,9 +3515,9 @@ def main():
         ap.add_argument("--tries", type=int, default=4)
         ap.add_argument("--limit", type=int, default=0, help="stop after N emails (0 = no limit)")
         ap.add_argument("--per-day", dest="per_day", type=int,
-                        default=int(os.environ.get("FREELLMASK_BELT_PER_DAY", "12")),
+                        default=int(os.environ.get("FREELLMASK_BELT_PER_DAY", "5")),
                         help="max attempts (sent+failed) per Gemini day, 10:00-10:00 local "
-                             "(default 12; 0 = no cap). Keeps the free Gemini quota from running out.")
+                             "(default 5; 0 = no cap). Keeps the free Gemini quota from running out.")
         ap.add_argument("--once", action="store_true", help="one pass over the folder, then exit")
         # On a 300-item belt the appendix is the difference between finishing and not: it runs
         # `convey soft` against the local brain, which at ~300s/request outlasts the analysis it
