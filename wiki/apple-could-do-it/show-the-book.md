@@ -1,11 +1,11 @@
 ---
 description: SEED (undeveloped) — "Show the Book": an iPhone on a stand (USB/Continuity Camera) watches you turn pages; each steady new page is auto-captured, de-skewed, OCR'd and appended to a self-updating searchable PDF on the Mac. No 25-page limit, no Notes, no batch "bake" step.
-status: seed
+status: spike
 ---
 
 # Show the Book — seed idea
 
-> **Status: 🌱 seed, not built.** Logged 2026-12-16. Part of [Apple Could Do It](README.md).
+> **Status: 🧪 spike.** Logged 2026-12-16; first sketch built same day: `bin/bookscan` (`bookscan/`). Part of [Apple Could Do It](README.md).
 
 **In one line:** put the iPhone on a stand, show it the book one page at a time, and a searchable PDF grows live on the Mac. You never collect 300 photos and then convert them to a PDF.
 

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key>
+    <string>BookScan</string>
+    <key>CFBundleDisplayName</key>
+    <string>BookScan</string>
+    <key>CFBundleIdentifier</key>
+    <string>com.esaruoho.apple.bookscan</string>
+    <key>CFBundleExecutable</key>
+    <string>bookscan</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleVersion</key>
+    <string>1</string>
+    <key>CFBundleShortVersionString</key>
+    <string>1.0</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>14.0</string>
+    <!-- Faceless: no Dock icon, no menu bar. -->
+    <key>LSUIElement</key>
+    <true/>
+    <!-- THE critical key: without this, AVFoundation will not enumerate the
+         iPhone as a Continuity Camera device. -->
+    <key>NSCameraUseContinuityCameraDeviceType</key>
+    <true/>
+    <key>NSCameraUsageDescription</key>
+    <string>Watch the pages you show the iPhone camera and capture each one.</string>
+</dict>
+</plist>

@@ -15,7 +15,7 @@ This continues the role this repo carries on: the Product Manager of Automation 
 | Idea | Status | One line |
 |---|---|---|
 | [Shake-to-Window ("Fling")](shake-to-window.md) | 🌱 seed | Shake/point the iPhone at a Mac window → the phone's text/document lands there and starts. |
-| [Show the Book](show-the-book.md) | 🌱 seed | iPhone on a stand watches you turn pages → auto-capture → live OCR → a searchable PDF that grows on the Mac. No 25-page cap. |
+| [Show the Book](show-the-book.md) | 🧪 spike (`bin/bookscan`) | iPhone on a stand watches you turn pages → auto-capture → live OCR → a searchable PDF that grows on the Mac. No 25-page cap. |
 
 ## Adding an idea
 New file `wiki/apple-could-do-it/<slug>.md` with `status:` frontmatter, sections in this order: **Apple could do it** → **How we could do it today** → **The one real unknown** → **Related**. Then add a row above. The index regenerates on commit.
