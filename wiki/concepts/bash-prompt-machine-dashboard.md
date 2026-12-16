@@ -72,6 +72,21 @@ kernel says WARN, and it stays WARN (hysteresis) until the pressure really drops
 not the percentage.** The fix is to close things (hundreds of Safari tabs, a stack of Electron
 apps) — swap only shrinks as those processes exit.
 
+### Why the word lags the numbers (real sequence, 2026-12-15 → 16)
+
+```
+23:50:59  mem 16.1/18GB used, 16% free, WARN     <- dropped low: kernel enters WARN
+23:51:30  mem 14.7/18GB used, 37% free, WARN     <- recovered, but still WARN
+23:52:26  mem 15.3/18GB used, 28% free, WARN
+08:05:29  mem 15.1/18GB used, 29% free, normal   <- calm for hours: back to normal
+```
+
+The level is a **state with hysteresis**, not a reading. Dropping to WARN is quick; returning to
+normal needs free memory to stay comfortably high *for a while* with paging quieted down. That's
+deliberate: otherwise apps would get "free memory!" / "low memory!" flapping every few seconds.
+So the same 29% can be WARN on the way down and normal hours later. **GB used barely matters** to
+the verdict — it's how hard the kernel is working (swapping, compressing) and for how long.
+
 ## The recipe — paste into `~/.bash_profile`
 
 ```bash
