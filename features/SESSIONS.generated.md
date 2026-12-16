@@ -8,7 +8,7 @@
 > Metadata only -- no conversation content is copied into the repo. The list
 > reflects the machine it was generated on (transcripts are local).
 
-**40 card conversations** plugged in:
+**41 card conversations** plugged in:
 
 ### `4d241c66-1825-4abe-86eb-abd5cd78289e`  (2026-11-15)
 - Resume: `claude --resume 4d241c66-1825-4abe-86eb-abd5cd78289e`
@@ -226,11 +226,17 @@
 - Tooling touched: INDEX.md, STATUS.md
 - Cards touched (13): aimeat-roundtable.feature, apple-harness.feature, filechat.feature, notes-process.feature, obsidian-process.feature, recburn-whisper-deps.feature, recburnclick.feature, rest-brain.feature, roulette.feature, safari-hogs.feature, screen-audio-record.feature, secret-scan.feature, transcript-vault-email-analysis.feature
 
-### `b537b9f3-05da-414d-b2e7-c95b3f3b61b4`  (2026-12-15)
+### `25e978f9-7274-443d-a55f-25d225f7779a`  (2026-12-15 → 2026-12-16)
+- Resume: `claude --resume 25e978f9-7274-443d-a55f-25d225f7779a`
+- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/25e978f9-7274-443d-a55f-25d225f7779a.jsonl
+- Tooling touched: INDEX.md
+- Cards touched (3): filechat.feature, notes-process.feature, obsidian-process.feature
+
+### `b537b9f3-05da-414d-b2e7-c95b3f3b61b4`  (2026-12-15 → 2026-12-16)
 - Resume: `claude --resume b537b9f3-05da-414d-b2e7-c95b3f3b61b4`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/b537b9f3-05da-414d-b2e7-c95b3f3b61b4.jsonl
 - Tooling touched: INDEX.md, STATUS.md
-- Cards touched (6): apple-harness.feature, filechat.feature, obsidian-process.feature, safari-hogs.feature, tab-hunt.feature, transcript-vault-email-analysis.feature
+- Cards touched (11): apple-harness.feature, filechat.feature, obsidian-process.feature, safari-hogs.feature, sessions-mouse.feature, shell-toggles.feature, spotlight-suggestions.feature, tab-hunt.feature, transcript-vault-email-analysis.feature, usb-port-revive.feature, voicebox-speak-toggle.feature
 
 ### `d2a84db4-18cb-4040-91c7-dbe20830d106`  (2026-12-15)
 - Resume: `claude --resume d2a84db4-18cb-4040-91c7-dbe20830d106`

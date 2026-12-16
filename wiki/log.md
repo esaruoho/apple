@@ -87,3 +87,6 @@ Documented the safe, canonical Apple tooling for discovering, dry-running, unmou
 - Added `bin/sim-purge` CLI wrapper (list, dry-run, delete, prune, cache-remove) + `/sim-purge` slash pointer (`commands/sim-purge.md`).
 - Added routing note to `skill.md`. Cleaned 11.6 GB on live host (iOS 26.3 runtime 23D8133 + dyld cache + 11 unavailable device stubs).
 
+
+## 2026-12-16 — seed idea: Shake-to-Window
+Logged undeveloped idea `concepts/shake-to-window-seed-idea.md` (webcam sees where the iPhone is shaken → content lands in that window). Working notes: `analysis/iphone-shake-to-terminal-feasibility.md`.
