@@ -34,6 +34,7 @@
 # WATCH: apple-harness fmremote Ledger seed commit run_asset extract tag_entities embed judge Config resolve describe CapabilityUnavailable local_preflight fleet_heartbeat
 #
 # RESULT-LOG >> (auto-maintained by the report-card hooks — newest below)
+#   2026-12-16  direct-commit  touched: seed
 #   2026-12-16  direct-commit  touched: seed commit
 #   2026-12-16  direct-commit  touched: seed resolve
 #   2026-12-15  direct-commit  touched: resolve
