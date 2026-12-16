@@ -89,4 +89,4 @@ Documented the safe, canonical Apple tooling for discovering, dry-running, unmou
 
 
 ## 2026-12-16 — seed idea: Shake-to-Window
-Logged undeveloped idea `concepts/shake-to-window-seed-idea.md` (webcam sees where the iPhone is shaken → content lands in that window). Working notes: `analysis/iphone-shake-to-terminal-feasibility.md`.
+Logged undeveloped idea `apple-could-do-it/shake-to-window.md` (hub: `apple-could-do-it/README.md`) (webcam sees where the iPhone is shaken → content lands in that window). Working notes: `analysis/iphone-shake-to-terminal-feasibility.md`.

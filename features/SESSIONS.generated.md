@@ -229,8 +229,8 @@
 ### `25e978f9-7274-443d-a55f-25d225f7779a`  (2026-12-15 → 2026-12-16)
 - Resume: `claude --resume 25e978f9-7274-443d-a55f-25d225f7779a`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/25e978f9-7274-443d-a55f-25d225f7779a.jsonl
-- Tooling touched: INDEX.md
-- Cards touched (3): filechat.feature, notes-process.feature, obsidian-process.feature
+- Tooling touched: INDEX.md, STATUS.md
+- Cards touched (19): aimeat-roundtable.feature, apple-harness.feature, filechat.feature, notes-process.feature, obsidian-process.feature, recburn-whisper-deps.feature, recburnclick.feature, rest-brain.feature, roulette.feature, safari-hogs.feature, screen-audio-record.feature, secret-scan.feature, sessions-mouse.feature, shell-toggles.feature … (+5)
 
 ### `b537b9f3-05da-414d-b2e7-c95b3f3b61b4`  (2026-12-15 → 2026-12-16)
 - Resume: `claude --resume b537b9f3-05da-414d-b2e7-c95b3f3b61b4`
