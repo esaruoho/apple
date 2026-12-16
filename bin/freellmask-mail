@@ -3337,8 +3337,42 @@ def _raise_fd_limit(want=4096):
         pass
 
 
+# DAILY CAP (2026-12-16, Esa: "drain the inbox queue by 10 max 15 a day, that way maybe Gemini quota
+# not exceeded"). The free Google AI Studio key behind FreeLLMAPI hit daily_quota_exhausted; the
+# belt then fell through to the Mini MLX with ~45k-token voice prompts. A "day" is a GEMINI day:
+# Google resets at midnight Pacific = 10:00 Helsinki (BELT_DAY_START_HOUR). Failures count too —
+# they burn quota just the same.
+BELT_DAY_START_HOUR = int(os.environ.get("FREELLMASK_BELT_DAY_START_HOUR", "10"))
+
+
+def _belt_day_start(now=None):
+    """Epoch of the current belt day's start (today or yesterday at BELT_DAY_START_HOUR local)."""
+    now = now or time.time()
+    lt = time.localtime(now)
+    start = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, BELT_DAY_START_HOUR, 0, 0, 0, 0, -1))
+    return start if now >= start else start - 86400
+
+
+def belt_attempts_today(tag):
+    """Sent + failed attempts since the current belt day began."""
+    since = _belt_day_start()
+    n = 0
+    for kind in ("sent", "failed"):
+        f = _belt_ledger(f"{tag}-{kind}")
+        if not f.exists():
+            continue
+        for line in f.open(errors="replace"):
+            try:
+                at = json.loads(line).get("at", "")
+                if time.mktime(time.strptime(at, "%Y-%m-%d %H:%M:%S")) >= since:
+                    n += 1
+            except Exception:
+                continue
+    return n
+
+
 def belt_run(folder, to, every=1800, tag="default", pattern="*.txt", space="", chapters=False,
-             tries=4, limit=0, once=False, verbose=True, no_legs=False):
+             tries=4, limit=0, once=False, verbose=True, no_legs=False, per_day=0):
     """Drain a folder one proper analysis at a time. Returns (n_sent, n_failed)."""
     folder = Path(folder).expanduser()
     sent = failed = 0
@@ -3407,6 +3441,20 @@ def belt_run(folder, to, every=1800, tag="default", pattern="*.txt", space="", c
             if limit and sent >= limit:
                 if verbose: print(f"🎢 limit {limit} reached", flush=True)
                 return sent, failed
+            if per_day:
+                n_today = belt_attempts_today(tag)
+                if n_today >= per_day:
+                    nxt = _belt_day_start() + 86400
+                    print(f"🎢 belt[{tag}] daily cap reached: {n_today}/{per_day} since "
+                          f"{BELT_DAY_START_HOUR:02d}:00 — sleeping until "
+                          f"{time.strftime('%a %H:%M', time.localtime(nxt))} (Gemini quota resets then)",
+                          flush=True)
+                    if once:
+                        return sent, failed
+                    time.sleep(max(60, nxt - time.time() + 60))
+                    break                               # rescan from the top after the reset
+                if verbose:
+                    print(f"🎢 today {n_today + 1}/{per_day}", flush=True)
             key = str(p.resolve())
             subj = belt_subject(p)
             if verbose:
@@ -3466,6 +3514,10 @@ def main():
         ap.add_argument("--chapters", action="store_true", help="chapter-by-chapter read per file")
         ap.add_argument("--tries", type=int, default=4)
         ap.add_argument("--limit", type=int, default=0, help="stop after N emails (0 = no limit)")
+        ap.add_argument("--per-day", dest="per_day", type=int,
+                        default=int(os.environ.get("FREELLMASK_BELT_PER_DAY", "12")),
+                        help="max attempts (sent+failed) per Gemini day, 10:00-10:00 local "
+                             "(default 12; 0 = no cap). Keeps the free Gemini quota from running out.")
         ap.add_argument("--once", action="store_true", help="one pass over the folder, then exit")
         # On a 300-item belt the appendix is the difference between finishing and not: it runs
         # `convey soft` against the local brain, which at ~300s/request outlasts the analysis it
@@ -3483,7 +3535,7 @@ def main():
             return 0
         s, f = belt_run(a.dir, a.to, every=a.every, tag=a.tag, pattern=a.pattern, space=a.space,
                         chapters=a.chapters, tries=a.tries, limit=a.limit, once=a.once,
-                        no_legs=a.no_legs)
+                        no_legs=a.no_legs, per_day=a.per_day)
         print(f"\n🎢 belt done: {s} sent, {f} failed")
         return 0
     if cmd == "compose":
