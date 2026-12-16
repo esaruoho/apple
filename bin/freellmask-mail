@@ -553,6 +553,42 @@ _TAIL_VOICES = [v for v in EMAIL_VOICES if v["name"].lower() in _AFTER_SKEPTIC]
 TONE_HEADINGS = ([v["tone"] for v in EMAIL_VOICES if v not in _TAIL_VOICES]
                  + ([SKEPTIC_HEADING] if SKEPTIC_ON else []) + [v["tone"] for v in _TAIL_VOICES])
 VOICE_LABELS = ", ".join(v["label"] for v in EMAIL_VOICES) or "historical-voice"
+_ALL_EMAIL_VOICES = list(EMAIL_VOICES)
+
+# VOICES PER EMAIL (2026-12-16): ask for the N best-matching voices for THIS document instead of
+# all 56 (~45k-token prompts -> ~10k). FREELLMASK_VOICES_PER_EMAIL=0 = all voices (old behaviour);
+# FREELLMASK_ONLY_VOICES still wins. Selection: convey.voice_grounding.select_email_voices.
+VOICES_PER_EMAIL = int(os.environ.get("FREELLMASK_VOICES_PER_EMAIL", "8"))
+VOICES_ALWAYS = tuple(x.strip() for x in os.environ.get(
+    "FREELLMASK_VOICES_ALWAYS", "Russell,Bearden,Prigogine").split(",") if x.strip())
+_VOICE_NAMES_THIS_EMAIL = None
+
+
+def _narrow_voices_for(query):
+    """Point the module's voice globals at this document's chosen voices (the template, heading
+    count and required-heading checks all read them). Returns the chosen names, or None = all."""
+    global EMAIL_VOICES, _TAIL_VOICES, TONE_HEADINGS, VOICE_LABELS, _VOICE_NAMES_THIS_EMAIL
+    chosen = None
+    if VOICES_PER_EMAIL and not _ONLY and _ALL_EMAIL_VOICES:
+        try:
+            from convey.voice_grounding import select_email_voices
+            chosen = select_email_voices(query, n=VOICES_PER_EMAIL, always=VOICES_ALWAYS)
+            # Utility Man closes the voices by design (after the skeptic); keep him if present.
+            chosen += [v["name"] for v in _ALL_EMAIL_VOICES
+                       if v["name"].lower() in _AFTER_SKEPTIC and v["name"] not in chosen]
+        except Exception as exc:  # DEGRADE to all voices, never fail the email
+            print(f"      ⚠️ voice selection failed ({exc}) — using all voices", flush=True)
+            chosen = None
+    pool = [v for v in _ALL_EMAIL_VOICES if chosen is None or v["name"] in chosen]
+    EMAIL_VOICES = pool
+    _TAIL_VOICES = [v for v in pool if v["name"].lower() in _AFTER_SKEPTIC]
+    TONE_HEADINGS = ([v["tone"] for v in pool if v not in _TAIL_VOICES]
+                     + ([SKEPTIC_HEADING] if SKEPTIC_ON else []) + [v["tone"] for v in _TAIL_VOICES])
+    VOICE_LABELS = ", ".join(v["label"] for v in pool) or "historical-voice"
+    _VOICE_NAMES_THIS_EMAIL = chosen
+    if chosen:
+        print(f"      🎭 voices for this email ({len(chosen)}): {', '.join(chosen)}", flush=True)
+    return chosen
 
 def _voice_template(tail=False):
     """Roster-ordered '## In X's tone' template (headings DERIVED from sages.yaml labels; never typed
@@ -662,6 +698,7 @@ def fm_research(question, thread_context, attachments="", tries=6, wiki_ctx="", 
     base += "\n\n" + mail_language.instruction(mail_language.ACTIVE_LANGUAGE.get() or "en")
     voices_on = lens_voices_enabled()
     if viewpoint and voices_on:   # in-corpus (free-energy) → think out loud + speak in four voices, ONE call, no extra roundtrip
+        _narrow_voices_for("\n".join([question or "", attachments[:24000], thread_context[-2000:]]))
         # The promised count must MATCH what the template actually asks for: material mode injects four
         # more sections, so a hardcoded "SEVEN" was telling the model seven while showing it eleven.
         # A contract that miscounts its own clauses is the reason headings kept going missing.
@@ -694,7 +731,8 @@ def fm_research(question, thread_context, attachments="", tries=6, wiki_ctx="", 
         sys.path.insert(0, str(Path.home()/"work/convey"))
         try:
             from convey.voice_grounding import email_voice_context
-            voice_sources = email_voice_context("\n".join([question or "", attachments[:24000], thread_context[-2000:]]))
+            voice_sources = email_voice_context("\n".join([question or "", attachments[:24000], thread_context[-2000:]]),
+                                                names=_VOICE_NAMES_THIS_EMAIL)
             sysm=viewpoint+"\n\n"+base+struct+"\n\n"+voice_sources
         except (ImportError, OSError, ValueError) as exc:
             print(f"      ⚠️ voice grounding unavailable ({exc}) — sending ungrounded answer (degraded)", flush=True)
