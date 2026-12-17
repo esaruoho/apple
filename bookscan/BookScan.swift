@@ -14,6 +14,7 @@
 import Foundation
 import AVFoundation
 import AppKit
+import QuartzCore
 import CoreImage
 import CoreText
 import ImageIO
@@ -72,12 +73,14 @@ func say(_ s: String) {
     try? p.run()
 }
 var lastStatus = ""
+var onStatus: ((String) -> Void)? = nil      // the preview window's big status line
 func status(_ s: String) {
     guard s != lastStatus else { return }
     lastStatus = s
+    if let f = onStatus { DispatchQueue.main.async { f(s) } }
     FileHandle.standardError.write("\r\u{1B}[2K\(s)".data(using: .utf8)!)
 }
-func announce(_ s: String) { FileHandle.standardError.write("\r\u{1B}[2K\(s)\n".data(using: .utf8)!); lastStatus = "" }
+func announce(_ s: String) { if let f = onStatus { DispatchQueue.main.async { f(s.trimmingCharacters(in: .whitespacesAndNewlines)) } }; FileHandle.standardError.write("\r\u{1B}[2K\(s)\n".data(using: .utf8)!); lastStatus = "" }
 
 // ---- pages -------------------------------------------------------------------
 struct Line: Codable { let text: String; let x, y, w, h: Double }   // normalised, origin bottom-left
@@ -175,6 +178,15 @@ final class Watcher: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     var recentWords: [Set<String>] = []   // last 3 captured pages (duplicate guard)
     var cooldownUntil = Date.distantPast
     var frameN = 0
+    // One shot per page: after a capture we are DISARMED until the page changes —
+    // it leaves the view, moves a lot, or its text differs. Holding still never re-shoots.
+    var armed = true
+    var capturedQuad: [CGPoint]? = nil
+    var lostSince: Date? = nil
+    var lastCompare = Date.distantPast
+    var forceNext = false
+    var onQuad: (([CGPoint]?, NSColor) -> Void)? = nil
+    var onCapture: ((CGImage, Int) -> Void)? = nil
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sb: CMSampleBuffer, from c: AVCaptureConnection) {
         frameN += 1
@@ -186,24 +198,36 @@ final class Watcher: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         let seg = VNDetectDocumentSegmentationRequest()
         try? VNImageRequestHandler(ciImage: frame).perform([seg])
         guard let q = seg.results?.first, q.confidence > 0.6 else {
-            lastQuad = nil; steadySince = nil
-            status(Date() < cooldownUntil ? "✅ got it — turn the page…" : "🔍 looking for a page…  (\(pagesCount()) captured)")
+            lastQuad = nil; steadySince = nil; onQuad?(nil, .clear)
+            if lostSince == nil { lostSince = Date() }
+            if !armed, Date().timeIntervalSince(lostSince!) > 0.4 { armed = true }
+            status(armed ? "🔍 Show me a page  (\(pagesCount()) saved)" : "✅ Page \(pagesCount()) saved — turn the page")
             return
         }
+        lostSince = nil
         let quad = [q.topLeft, q.topRight, q.bottomRight, q.bottomLeft]
+        if !armed, let cq = capturedQuad,
+           (zip(cq, quad).map { hypot($0.x - $1.x, $0.y - $1.y) }.max() ?? 0) > 0.08 { armed = true }
         let area = polygonArea(quad)
         // Page running off the edge of the picture → letters get cut. Ask to back off.
         if quad.contains(where: { $0.x < 0.015 || $0.x > 0.985 || $0.y < 0.015 || $0.y > 0.985 }) {
-            steadySince = nil; status("🔙 move back — the page is cut off at the edge"); return
+            steadySince = nil; onQuad?(quad, .systemRed); status("🔙 move back — the page is cut off at the edge"); return
         }
-        if area < 0.12 { steadySince = nil; status("↔️  come closer — page fills only \(Int(area * 100))% of the view"); return }
+        if area < 0.12 { steadySince = nil; onQuad?(quad, .systemOrange); status("↔️  come closer — page fills only \(Int(area * 100))% of the view"); return }
 
         let moved = lastQuad.map { zip($0, quad).map { hypot($0.x - $1.x, $0.y - $1.y) }.max() ?? 1 } ?? 1
         lastQuad = quad
-        if moved > 0.015 { steadySince = nil; status("✋ hold steady…"); return }
-        if steadySince == nil { steadySince = Date() }
-        let held = Date().timeIntervalSince(steadySince!)
-        if held < steadySecs { status("✋ hold steady… \(Int(held / steadySecs * 100))%"); return }
+        if !armed && !forceNext {
+            onQuad?(quad, .systemGreen)
+            status("✅ Page \(pagesCount()) saved — turn the page")
+            // Page turned in place without leaving the view? Check the text at most once a second.
+            guard moved <= 0.015, Date().timeIntervalSince(lastCompare) > 1.0 else { return }
+            lastCompare = Date()
+        } else {
+            if moved > 0.015 { steadySince = nil; onQuad?(quad, .systemYellow); status("✋ Hold still…"); return }
+            if steadySince == nil { steadySince = Date() }
+            if Date().timeIntervalSince(steadySince!) < steadySecs && !forceNext { onQuad?(quad, .systemYellow); status("✋ Hold still…"); return }
+        }
         if Date() < cooldownUntil { return }
 
         // Steady page. Flatten it and decide whether it is NEW.
@@ -216,10 +240,13 @@ final class Watcher: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         let (cg, quickLines) = upright(raw)
         let quick = words(quickLines.map(\.text).joined(separator: " "))
         let ov = recentWords.map { overlap(quick, $0) }.max() ?? 0
-        if ov >= sameThresh {
-            status("📄 same page as last (\(Int(ov * 100))% match) — turn the page…")
+        if ov >= sameThresh && !forceNext {
+            armed = false
+            status("✅ Page \(pagesCount()) saved — turn the page")
             return
         }
+        forceNext = false
+        capturedQuad = quad
         capture(cg, quickWords: quick)
     }
 
@@ -232,6 +259,8 @@ final class Watcher: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         recentWords.append(quickWords); if recentWords.count > 3 { recentWords.removeFirst() }
         cooldownUntil = Date().addingTimeInterval(1.0)
         steadySince = nil
+        armed = false
+        onCapture?(cg, n)
         sound("Tink")
         announce("📸 page \(n) captured (\(cg.width)×\(cg.height)) — next page!")
         say("next")
@@ -252,6 +281,7 @@ final class Watcher: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         pagesLock.unlock()
         try? FileManager.default.removeItem(at: last.jpg)
         if !recentWords.isEmpty { recentWords.removeLast() }
+        armed = true
         ocrQueue.async { writePDF() }
         sound("Funk"); announce("↩️  removed page \(pagesCount() + 1) — show it again")
     }
@@ -284,6 +314,87 @@ let dims = CMVideoFormatDescriptionGetDimensions(device.activeFormat.formatDescr
 err("📚 BookScan — \(device.localizedName) at \(dims.width)×\(dims.height)")
 err("   saving to \(bookDir.path)")
 err("   show a page, hold it steady; you'll hear a tink + 'next'.  Type u⏎ undo · p⏎ pause · q⏎ finish\n")
+// ---- preview window ------------------------------------------------------------
+final class KeyView: NSView {
+    var onKey: ((String) -> Void)?
+    override var acceptsFirstResponder: Bool { true }
+    override func keyDown(with e: NSEvent) {
+        if e.keyCode == 53 { onKey?("q"); return }                 // Esc
+        onKey?(e.charactersIgnoringModifiers?.lowercased() ?? "")
+    }
+}
+final class WinDelegate: NSObject, NSWindowDelegate {
+    func windowWillClose(_ n: Notification) { DispatchQueue.main.async { finish() } }
+}
+let app = NSApplication.shared
+app.setActivationPolicy(.regular)
+let win = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 960, height: 760),
+                   styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
+win.isReleasedWhenClosed = false
+win.title = "BookScan — \(bookName)"
+let winDelegate = WinDelegate(); win.delegate = winDelegate
+let root = KeyView(frame: win.contentRect(forFrameRect: win.frame)); root.wantsLayer = true
+root.layer?.backgroundColor = NSColor.black.cgColor
+win.contentView = root
+
+let barH: CGFloat = 150
+let previewHost = NSView(frame: NSRect(x: 0, y: barH, width: root.bounds.width, height: root.bounds.height - barH))
+previewHost.autoresizingMask = [.width, .height]; previewHost.wantsLayer = true
+root.addSubview(previewHost)
+let preview = AVCaptureVideoPreviewLayer(session: session)
+preview.videoGravity = .resizeAspect
+preview.frame = previewHost.bounds; preview.autoresizingMask = [.layerWidthSizable, .layerHeightSizable]
+previewHost.layer?.addSublayer(preview)
+let quadLayer = CAShapeLayer(); quadLayer.fillColor = nil; quadLayer.lineWidth = 5
+preview.addSublayer(quadLayer)
+let flash = CALayer(); flash.backgroundColor = NSColor.white.cgColor; flash.opacity = 0
+flash.frame = previewHost.bounds; flash.autoresizingMask = [.layerWidthSizable, .layerHeightSizable]
+previewHost.layer?.addSublayer(flash)
+
+let statusLabel = NSTextField(labelWithString: "Starting camera…")
+statusLabel.font = .systemFont(ofSize: 30, weight: .semibold); statusLabel.textColor = .white
+statusLabel.frame = NSRect(x: 20, y: 70, width: root.bounds.width - 200, height: 44)
+statusLabel.autoresizingMask = [.width]
+let hintLabel = NSTextField(labelWithString: "space = take it now   ·   U = undo last   ·   P = pause   ·   Esc = finish")
+hintLabel.font = .systemFont(ofSize: 15); hintLabel.textColor = .lightGray
+hintLabel.frame = NSRect(x: 20, y: 30, width: root.bounds.width - 200, height: 24); hintLabel.autoresizingMask = [.width]
+let thumb = NSImageView(frame: NSRect(x: root.bounds.width - 170, y: 10, width: 160, height: barH - 20))
+thumb.imageScaling = .scaleProportionallyUpOrDown; thumb.autoresizingMask = [.minXMargin]
+thumb.wantsLayer = true; thumb.layer?.borderColor = NSColor.darkGray.cgColor; thumb.layer?.borderWidth = 1
+for v in [statusLabel, hintLabel, thumb] as [NSView] { root.addSubview(v) }
+
+onStatus = { s in statusLabel.stringValue = s }
+watcher.onQuad = { quad, color in
+    DispatchQueue.main.async {
+        guard let quad = quad else { quadLayer.path = nil; return }
+        let path = CGMutablePath()
+        // Vision: normalised, origin bottom-left. Capture-device points: origin top-left.
+        let pts = quad.map { preview.layerPointConverted(fromCaptureDevicePoint: CGPoint(x: $0.x, y: 1 - $0.y)) }
+        path.addLines(between: pts); path.closeSubpath()
+        quadLayer.path = path; quadLayer.strokeColor = color.cgColor
+    }
+}
+watcher.onCapture = { cg, n in
+    DispatchQueue.main.async {
+        thumb.image = NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height))
+        let a = CABasicAnimation(keyPath: "opacity"); a.fromValue = 0.7; a.toValue = 0; a.duration = 0.35
+        flash.add(a, forKey: "flash")
+        win.title = "BookScan — \(bookName) — \(n) pages"
+    }
+}
+func handleKey(_ k: String) {
+    switch k {
+    case "u": watcher.undo()
+    case "p": watcher.paused.toggle(); announce(watcher.paused ? "⏸  Paused — press P to resume" : "▶️  Resumed")
+    case "q": finish()
+    case " ": watcher.forceNext = true; announce("📸 Taking it now…")
+    default: break
+    }
+}
+root.onKey = handleKey
+win.center(); win.makeKeyAndOrderFront(nil); win.makeFirstResponder(root)
+app.activate(ignoringOtherApps: true)
+
 session.startRunning()
 say("ready")
 
@@ -301,11 +412,9 @@ sigint.resume()
 DispatchQueue.global().async {
     while let line = readLine() {
         switch line.trimmingCharacters(in: .whitespaces).lowercased() {
-        case "u": watcher.undo()
-        case "p": watcher.paused.toggle(); announce(watcher.paused ? "⏸  paused (p⏎ to resume)" : "▶️  resumed")
-        case "q": DispatchQueue.main.async { finish() }
+        case "u", "p", "q": let k = String(line.trimmingCharacters(in: .whitespaces).lowercased()); DispatchQueue.main.async { handleKey(k) }
         default: break
         }
     }
 }
-dispatchMain()
+app.run()
