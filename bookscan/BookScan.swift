@@ -31,7 +31,7 @@ let listOnly = popBool("--list")
 let speak = popBool("--say")
 let deviceMatch = popFlag("--device")
 let steadySecs = Double(popFlag("--steady") ?? "0.6") ?? 0.6      // how long the page must hold still
-let sameThresh = Double(popFlag("--same") ?? "0.6") ?? 0.6        // word overlap ≥ this = same page
+let sameThresh = Double(popFlag("--same") ?? "0.5") ?? 0.5        // word overlap ≥ this = same page
 let outRoot = popFlag("--out") ?? (NSHomeDirectory() + "/Documents/BookScan")
 let fmt = DateFormatter(); fmt.dateFormat = "yyyy-MM-dd-HHmmss"
 let bookName = args.first ?? "book-\(fmt.string(from: Date()))"
@@ -93,6 +93,28 @@ func overlap(_ a: Set<String>, _ b: Set<String>) -> Double {
     return Double(a.intersection(b).count) / Double(min(a.count, b.count))
 }
 
+// The phone is usually held in portrait while the frames arrive landscape, so the
+// page comes out sideways. Vertical text lines (boxes taller than wide) → try both
+// 90° turns and keep the one the fast OCR reads best. Returns the upright image
+// plus its fast-OCR lines (reused for the duplicate check).
+let rotCtx = CIContext()
+func rotated(_ cg: CGImage, _ o: CGImagePropertyOrientation) -> CGImage {
+    let im = CIImage(cgImage: cg).oriented(o)
+    return rotCtx.createCGImage(im, from: im.extent) ?? cg
+}
+func readScore(_ ls: [Line]) -> Int { ls.reduce(0) { $0 + $1.text.filter(\.isLetter).count } }
+func upright(_ cg: CGImage) -> (CGImage, [Line]) {
+    let first = ocr(cg, fast: true)
+    let tall = first.filter { $0.h * Double(cg.height) > $0.w * Double(cg.width) }.count
+    if first.count >= 3 && tall * 2 < first.count { return (cg, first) }   // already horizontal
+    var best = (cg, first, readScore(first))
+    for o in [CGImagePropertyOrientation.right, .left, .down] {
+        let r = rotated(cg, o); let ls = ocr(r, fast: true); let sc = readScore(ls)
+        if sc > best.2 { best = (r, ls, sc) }
+    }
+    return (best.0, best.1)
+}
+
 func ocr(_ cg: CGImage, fast: Bool) -> [Line] {
     let req = VNRecognizeTextRequest()
     req.recognitionLevel = fast ? .fast : .accurate
@@ -150,7 +172,7 @@ final class Watcher: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     var paused = false
     var lastQuad: [CGPoint]? = nil
     var steadySince: Date? = nil
-    var lastWords: Set<String> = []
+    var recentWords: [Set<String>] = []   // last 3 captured pages (duplicate guard)
     var cooldownUntil = Date.distantPast
     var frameN = 0
 
@@ -170,6 +192,10 @@ final class Watcher: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         }
         let quad = [q.topLeft, q.topRight, q.bottomRight, q.bottomLeft]
         let area = polygonArea(quad)
+        // Page running off the edge of the picture → letters get cut. Ask to back off.
+        if quad.contains(where: { $0.x < 0.015 || $0.x > 0.985 || $0.y < 0.015 || $0.y > 0.985 }) {
+            steadySince = nil; status("🔙 move back — the page is cut off at the edge"); return
+        }
         if area < 0.12 { steadySince = nil; status("↔️  come closer — page fills only \(Int(area * 100))% of the view"); return }
 
         let moved = lastQuad.map { zip($0, quad).map { hypot($0.x - $1.x, $0.y - $1.y) }.max() ?? 1 } ?? 1
@@ -186,10 +212,11 @@ final class Watcher: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         let flat = frame.applyingFilter("CIPerspectiveCorrection", parameters: [
             "inputTopLeft": px(q.topLeft), "inputTopRight": px(q.topRight),
             "inputBottomRight": px(q.bottomRight), "inputBottomLeft": px(q.bottomLeft)])
-        guard let cg = ci.createCGImage(flat, from: flat.extent) else { return }
-        let quick = words(ocr(cg, fast: true).map(\.text).joined(separator: " "))
-        let ov = overlap(quick, lastWords)
-        if !lastWords.isEmpty && ov >= sameThresh {
+        guard let raw = ci.createCGImage(flat, from: flat.extent) else { return }
+        let (cg, quickLines) = upright(raw)
+        let quick = words(quickLines.map(\.text).joined(separator: " "))
+        let ov = recentWords.map { overlap(quick, $0) }.max() ?? 0
+        if ov >= sameThresh {
             status("📄 same page as last (\(Int(ov * 100))% match) — turn the page…")
             return
         }
@@ -202,7 +229,7 @@ final class Watcher: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         guard let dest = CGImageDestinationCreateWithURL(url as CFURL, UTType.jpeg.identifier as CFString, 1, nil) else { return }
         CGImageDestinationAddImage(dest, cg, [kCGImageDestinationLossyCompressionQuality as String: 0.9] as CFDictionary)
         guard CGImageDestinationFinalize(dest) else { return }
-        lastWords = quickWords
+        recentWords.append(quickWords); if recentWords.count > 3 { recentWords.removeFirst() }
         cooldownUntil = Date().addingTimeInterval(1.0)
         steadySince = nil
         sound("Tink")
@@ -224,7 +251,7 @@ final class Watcher: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         guard let last = pages.popLast() else { pagesLock.unlock(); announce("nothing to undo"); return }
         pagesLock.unlock()
         try? FileManager.default.removeItem(at: last.jpg)
-        lastWords = []
+        if !recentWords.isEmpty { recentWords.removeLast() }
         ocrQueue.async { writePDF() }
         sound("Funk"); announce("↩️  removed page \(pagesCount() + 1) — show it again")
     }
