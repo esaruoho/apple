@@ -186,6 +186,7 @@ final class Watcher: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     var lastCompare = Date.distantPast
     var forceNext = false
     var onQuad: (([CGPoint]?, NSColor) -> Void)? = nil
+    var frameSize = CGSize(width: 16, height: 9)   // size of the (already rotated) analysed frame
     var onCapture: ((CGImage, Int) -> Void)? = nil
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sb: CMSampleBuffer, from c: AVCaptureConnection) {
@@ -194,6 +195,7 @@ final class Watcher: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         guard let pb = CMSampleBufferGetImageBuffer(sb) else { return }
         busy = true; defer { busy = false }
         let frame = CIImage(cvPixelBuffer: pb)
+        frameSize = frame.extent.size
 
         let seg = VNDetectDocumentSegmentationRequest()
         try? VNImageRequestHandler(ciImage: frame).perform([seg])
@@ -369,7 +371,14 @@ watcher.onQuad = { quad, color in
         guard let quad = quad else { quadLayer.path = nil; return }
         let path = CGMutablePath()
         // Vision: normalised, origin bottom-left. Capture-device points: origin top-left.
-        let pts = quad.map { preview.layerPointConverted(fromCaptureDevicePoint: CGPoint(x: $0.x, y: 1 - $0.y)) }
+        // Frames arrive already rotated to how the phone is held, so map Vision's
+        // normalised coords (origin bottom-left) into the aspect-fit video rect.
+        let b = preview.bounds, fs = watcher.frameSize
+        let sc = min(b.width / fs.width, b.height / fs.height)
+        let vw = fs.width * sc, vh = fs.height * sc
+        let vx = b.midX - vw / 2, vy = b.midY - vh / 2
+        let flipped = preview.isGeometryFlipped
+        let pts = quad.map { CGPoint(x: vx + $0.x * vw, y: flipped ? vy + (1 - $0.y) * vh : vy + $0.y * vh) }
         path.addLines(between: pts); path.closeSubpath()
         quadLayer.path = path; quadLayer.strokeColor = color.cgColor
     }
@@ -394,6 +403,29 @@ func handleKey(_ k: String) {
 root.onKey = handleKey
 win.center(); win.makeKeyAndOrderFront(nil); win.makeFirstResponder(root)
 app.activate(ignoringOtherApps: true)
+
+// ---- follow the phone's orientation ----------------------------------------------
+// RotationCoordinator reports how the iPhone is held (gravity). Rotate the preview
+// AND the analysed/captured frames to match, and reshape the window to portrait.
+let rotator = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: preview)
+var currentAngle: CGFloat = -1
+func applyRotation() {
+    let a = rotator.videoRotationAngleForHorizonLevelCapture
+    guard a != currentAngle else { return }
+    currentAngle = a
+    if let c = preview.connection, c.isVideoRotationAngleSupported(a) { c.videoRotationAngle = a }
+    if let c = out.connection(with: .video), c.isVideoRotationAngleSupported(a) { c.videoRotationAngle = a }
+    let portrait = Int(a) % 180 != 0
+    let vis = (win.screen ?? NSScreen.main)?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+    let h = min(vis.height - 20, 1000)
+    let w: CGFloat = portrait ? max(560, (h - barH) * 3 / 4) : min(vis.width - 40, 1100)
+    var f = win.frame; f.size = win.frameRect(forContentRect: NSRect(x: 0, y: 0, width: w, height: portrait ? h - 30 : 760)).size
+    f.origin.x = vis.midX - f.width / 2; f.origin.y = vis.maxY - f.height
+    win.setFrame(f, display: true, animate: true)
+    announce(portrait ? "📱 Portrait — show me a page" : "📱 Landscape — show me a page")
+}
+applyRotation()
+Timer.scheduledTimer(withTimeInterval: 0.3, repeats: true) { _ in applyRotation() }
 
 session.startRunning()
 say("ready")
