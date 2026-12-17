@@ -31,8 +31,9 @@ func popBool(_ n: String) -> Bool { let h = args.contains(n); args.removeAll { $
 let listOnly = popBool("--list")
 let speak = popBool("--say")
 let deviceMatch = popFlag("--device")
-let steadySecs = Double(popFlag("--steady") ?? "0.6") ?? 0.6      // how long the page must hold still
-let sameThresh = Double(popFlag("--same") ?? "0.5") ?? 0.5        // word overlap ≥ this = same page
+let steadySecs = Double(popFlag("--steady") ?? "0.5") ?? 0.5      // how long the page must hold still
+let sameThresh = Double(popFlag("--same") ?? "0.5") ?? 0.5
+let steadyMotion = Double(popFlag("--motion") ?? "6") ?? 6     // mean thumbnail change below this = still        // word overlap ≥ this = same page
 let outRoot = popFlag("--out") ?? (NSHomeDirectory() + "/Documents/BookScan")
 let fmt = DateFormatter(); fmt.dateFormat = "yyyy-MM-dd-HHmmss"
 let bookName = args.first ?? "book-\(fmt.string(from: Date()))"
@@ -64,6 +65,12 @@ let pagesDir = bookDir.appendingPathComponent("pages")
 try? FileManager.default.createDirectory(at: pagesDir, withIntermediateDirectories: true)
 let pdfURL = bookDir.appendingPathComponent("\(bookName).pdf")
 let txtURL = bookDir.appendingPathComponent("\(bookName).txt")
+
+// ---- log (so a session that captures nothing can be diagnosed) ----
+let logURL = bookDir.appendingPathComponent("bookscan.log")
+FileManager.default.createFile(atPath: logURL.path, contents: nil)
+let logHandle = try? FileHandle(forWritingTo: logURL)
+func logLine(_ s: String) { logHandle?.write((String(format: "%.2f ", Date().timeIntervalSince1970) + s + "\n").data(using: .utf8)!) }
 
 // ---- feedback ----------------------------------------------------------------
 func sound(_ name: String) { NSSound(named: NSSound.Name(name))?.play() }
@@ -178,6 +185,7 @@ final class Watcher: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     var recentWords: [Set<String>] = []   // last 3 captured pages (duplicate guard)
     var cooldownUntil = Date.distantPast
     var frameN = 0
+    var recentQuick: [Set<String>] = []
     // One shot per page: after a capture we are DISARMED until the page changes —
     // it leaves the view, moves a lot, or its text differs. Holding still never re-shoots.
     var armed = true
@@ -189,6 +197,24 @@ final class Watcher: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     var frameSize = CGSize(width: 16, height: 9)   // size of the (already rotated) analysed frame
     var onCapture: ((CGImage, Int) -> Void)? = nil
 
+    // Whole-picture motion: mean brightness change of a 48×36 thumbnail between
+    // analysed frames (0…255). Measures "is the phone still?" without depending on
+    // a page outline, which jitters even when the hand is fine.
+    var prevThumb: [UInt8]? = nil
+    func motion(_ img: CIImage) -> Double {
+        let w = 48, h = 36
+        let sx = CGFloat(w) / img.extent.width, sy = CGFloat(h) / img.extent.height
+        let small = img.transformed(by: CGAffineTransform(scaleX: sx, y: sy))
+        var buf = [UInt8](repeating: 0, count: w * h * 4)
+        ci.render(small, toBitmap: &buf, rowBytes: w * 4,
+                  bounds: CGRect(x: small.extent.minX, y: small.extent.minY, width: CGFloat(w), height: CGFloat(h)),
+                  format: .RGBA8, colorSpace: CGColorSpaceCreateDeviceRGB())
+        let g = stride(from: 0, to: buf.count, by: 4).map { buf[$0 + 1] }
+        defer { prevThumb = g }
+        guard let p = prevThumb, p.count == g.count else { return 255 }
+        return Double(zip(p, g).reduce(0) { $0 + abs(Int($1.0) - Int($1.1)) }) / Double(g.count)
+    }
+
     func captureOutput(_ output: AVCaptureOutput, didOutput sb: CMSampleBuffer, from c: AVCaptureConnection) {
         frameN += 1
         if busy || paused || frameN % 3 != 0 { return }      // ~10 fps of analysis is plenty
@@ -196,51 +222,50 @@ final class Watcher: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         busy = true; defer { busy = false }
         let frame = CIImage(cvPixelBuffer: pb)
         frameSize = frame.extent.size
+        let mo = motion(frame)
 
+        // Page outline is OPTIONAL: used to crop when found, otherwise the whole frame is used.
         let seg = VNDetectDocumentSegmentationRequest()
         try? VNImageRequestHandler(ciImage: frame).perform([seg])
-        guard let q = seg.results?.first, q.confidence > 0.6 else {
-            lastQuad = nil; steadySince = nil; onQuad?(nil, .clear)
-            if lostSince == nil { lostSince = Date() }
-            if !armed, Date().timeIntervalSince(lostSince!) > 0.4 { armed = true }
-            status(armed ? "🔍 Show me a page  (\(pagesCount()) saved)" : "✅ Page \(pagesCount()) saved — turn the page")
-            return
+        var quad: [CGPoint]? = nil
+        if let q = seg.results?.first, q.confidence > 0.5 {
+            let qd = [q.topLeft, q.topRight, q.bottomRight, q.bottomLeft]
+            if polygonArea(qd) >= 0.12 { quad = qd }
         }
-        lostSince = nil
-        let quad = [q.topLeft, q.topRight, q.bottomRight, q.bottomLeft]
-        if !armed, let cq = capturedQuad,
-           (zip(cq, quad).map { hypot($0.x - $1.x, $0.y - $1.y) }.max() ?? 0) > 0.08 { armed = true }
-        let area = polygonArea(quad)
-        // Page running off the edge of the picture → letters get cut. Ask to back off.
-        if quad.contains(where: { $0.x < 0.015 || $0.x > 0.985 || $0.y < 0.015 || $0.y > 0.985 }) {
-            steadySince = nil; onQuad?(quad, .systemRed); status("🔙 move back — the page is cut off at the edge"); return
-        }
-        if area < 0.12 { steadySince = nil; onQuad?(quad, .systemOrange); status("↔️  come closer — page fills only \(Int(area * 100))% of the view"); return }
 
-        let moved = lastQuad.map { zip($0, quad).map { hypot($0.x - $1.x, $0.y - $1.y) }.max() ?? 1 } ?? 1
-        lastQuad = quad
+        // Re-arm after a capture once the page clearly changes: big motion (page turning / phone moved).
+        if !armed && mo > 25 { armed = true; recentQuick = [] }
+
+        let still = mo < steadyMotion
+        if still { if steadySince == nil { steadySince = Date() } } else { steadySince = nil }
+        let held = steadySince.map { Date().timeIntervalSince($0) } ?? 0
+        logLine(String(format: "motion=%.1f still=%@ held=%.2f quad=%@ armed=%@", mo, still ? "y" : "n", held, quad == nil ? "none" : "yes", armed ? "y" : "n"))
+
         if !armed && !forceNext {
             onQuad?(quad, .systemGreen)
             status("✅ Page \(pagesCount()) saved — turn the page")
-            // Page turned in place without leaving the view? Check the text at most once a second.
-            guard moved <= 0.015, Date().timeIntervalSince(lastCompare) > 1.0 else { return }
+            // Turned the page in place with little motion? Compare text at most once a second.
+            guard still, Date().timeIntervalSince(lastCompare) > 1.0 else { return }
             lastCompare = Date()
-        } else {
-            if moved > 0.015 { steadySince = nil; onQuad?(quad, .systemYellow); status("✋ Hold still…"); return }
-            if steadySince == nil { steadySince = Date() }
-            if Date().timeIntervalSince(steadySince!) < steadySecs && !forceNext { onQuad?(quad, .systemYellow); status("✋ Hold still…"); return }
+        } else if !forceNext {
+            if held < steadySecs { onQuad?(quad, .systemYellow); status(quad == nil ? "📖 Hold the phone over the page…" : "✋ Hold still…"); return }
         }
         if Date() < cooldownUntil { return }
 
-        // Steady page. Flatten it and decide whether it is NEW.
-        let ext = frame.extent
-        func px(_ p: CGPoint) -> CIVector { CIVector(x: p.x * ext.width, y: p.y * ext.height) }
-        let flat = frame.applyingFilter("CIPerspectiveCorrection", parameters: [
-            "inputTopLeft": px(q.topLeft), "inputTopRight": px(q.topRight),
-            "inputBottomRight": px(q.bottomRight), "inputBottomLeft": px(q.bottomLeft)])
-        guard let raw = ci.createCGImage(flat, from: flat.extent) else { return }
+        // Steady. Crop to the page if we have an outline, else keep the whole picture.
+        var img = frame
+        if let q = quad {
+            let ext = frame.extent
+            func px(_ p: CGPoint) -> CIVector { CIVector(x: p.x * ext.width, y: p.y * ext.height) }
+            img = frame.applyingFilter("CIPerspectiveCorrection", parameters: [
+                "inputTopLeft": px(q[0]), "inputTopRight": px(q[1]),
+                "inputBottomRight": px(q[2]), "inputBottomLeft": px(q[3])])
+        }
+        guard let raw = ci.createCGImage(img, from: img.extent) else { return }
         let (cg, quickLines) = upright(raw)
         let quick = words(quickLines.map(\.text).joined(separator: " "))
+        logLine("candidate: \(quick.count) words")
+        if quick.count < 8 && !forceNext { status("🔍 I don't see text yet — closer or more light"); return }
         let ov = recentWords.map { overlap(quick, $0) }.max() ?? 0
         if ov >= sameThresh && !forceNext {
             armed = false
@@ -249,6 +274,7 @@ final class Watcher: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         }
         forceNext = false
         capturedQuad = quad
+        onQuad?(quad, .systemGreen)
         capture(cg, quickWords: quick)
     }
 
