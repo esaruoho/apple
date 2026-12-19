@@ -584,7 +584,8 @@ final class StageLayer {
                 self.filmKey = "ep:" + stem; self.litLine = -2
                 self.filmLines = lines.compactMap { l in
                     guard let a = l["t0"] as? Double, let b = l["t1"] as? Double, let t = l["text"] as? String else { return nil }
-                    return (a, b, t) }
+                    let ws = (l["words"] as? [[Any]] ?? []).compactMap { ($0.count > 1 ? $0[1] as? Double : nil).map { a + $0 } }
+                    return (a, b, t, ws) }
                 self.paintLines(-1)
             }
         }.resume()
@@ -756,7 +757,7 @@ final class StageLayer {
     var filmMode = false
 
     // ── Sidebar: the WHOLE film's transcript (host /transcript), the spoken line lit, click a line to go there ──
-    var filmLines: [(Double, Double, String)] = [], filmKey = "", litLine = -2
+    var filmLines: [(Double, Double, String, [Double])] = [], filmKey = "", litLine = -2
     func loadFilmTranscript(guest: String, work: String) {
         let key = guest + "/" + work
         guard key != filmKey else { return }
@@ -766,9 +767,9 @@ final class StageLayer {
         URLSession.shared.dataTask(with: c.url!) { [weak self] d, _, _ in
             guard let self, let d, let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
                   let ls = j["lines"] as? [[String: Any]] else { return }
-            let lines = ls.compactMap { l -> (Double, Double, String)? in
+            let lines = ls.compactMap { l -> (Double, Double, String, [Double])? in
                 guard let a = l["t0"] as? Double, let b = l["t1"] as? Double, let t = l["text"] as? String else { return nil }
-                return (a, b, t) }
+                return (a, b, t, (l["w"] as? [Double]) ?? []) }
             DispatchQueue.main.async { guard self.filmKey == key else { return }; self.filmLines = lines; self.paintLines(-1) }
         }.resume()
     }
@@ -811,6 +812,7 @@ final class StageLayer {
             let total = Double(ws.reduce(0) { $0 + $1.count + 1 }); var acc = 0.0
             wk = ws.count - 1
             for (i, w) in ws.enumerated() { acc += Double(w.count + 1); if f * total < acc { wk = i; break } }
+            if l.3.count == ws.count { wk = max(0, (l.3.lastIndex(where: { $0 <= ft + 0.05 }) ?? 0)) }   // real word times
         }
         if k == litLine && wk == litWord { return }
         let lineChanged = k != litLine
@@ -844,8 +846,14 @@ final class StageLayer {
     func filmTimeAt(_ c: Int) -> Double? {
         guard let i = lineRanges.lastIndex(where: { $0.location <= c }) else { return nil }
         let r = lineRanges[i], l = filmLines[i]
-        let f = min(1, max(0, Double(c - r.location) / Double(max(1, r.length))))
-        return l.0 + f * (l.1 - l.0)
+        let off = max(0, min(r.length, c - r.location))
+        if !l.3.isEmpty {   // the word under the character → its own start time
+            let before = (l.2 as NSString).substring(to: off)
+            let j = before.filter { $0 == " " }.count
+            if j < l.3.count { return l.3[j] }
+            return l.1
+        }
+        return l.0 + Double(off) / Double(max(1, r.length)) * (l.1 - l.0)
     }
     /// The text selected in the sidebar → a hand-picked answer for this guest + film (host /pick).
     /// Text in the ask box at that moment is kept as the question it answers.
@@ -1012,9 +1020,10 @@ final class LineLinkDelegate: NSObject, NSTextViewDelegate {
     }
     @objc func keep() { stage?.keepSelectionAsAnswer() }
     func textView(_ v: NSTextView, clickedOnLink link: Any, at i: Int) -> Bool {
-        guard let s = link as? String, s.hasPrefix("goto:"), let st = stage, let t = Double(s.dropFirst(5)) else { return false }
+        guard let s = link as? String, s.hasPrefix("goto:"), let st = stage,
+              let t = st.filmTimeAt(i) ?? Double(s.dropFirst(5)) else { return false }
         if st.playlistMode || st.filmMode {      // the whole film is loaded: just seek it
-            st.player.player?.seek(to: CMTime(seconds: t, preferredTimescale: 600)); st.player.player?.play()
+            st.player.player?.seek(to: CMTime(seconds: max(0, t - 0.05), preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero); st.player.player?.play()   // frame-exact, not the nearest keyframe
         } else { st.expectAnswer = true; st.call("/goto?t=\(t)") }
         return true
     }

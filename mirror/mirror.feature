@@ -65,5 +65,7 @@ Feature: Mirror — a piece of glass showing the live screen behind it
   Scenario: Every pick is filed AUTOMATICALLY as a ⚠️ row in the person's merlib-dump quote ledger (host pick_to_ledger → ledger-add.py verbatim gate; source = sources/<person>/video/<work>.txt written once; title = the idea; locator = film · mm:ss–mm:ss) — dry-run on a ledger copy gave Claim Bedini-434 (2026-12-19)
   @built
   Scenario: Asking ranks picks FIRST (matching_picks: shared words with text+idea), played from the full film at t0
+  @built
+  Scenario: Click ANY word in the sidebar → the film starts at THAT word (per-word start times from host /transcript `w` or the playlist words; frame-exact seek); karaoke follows real word times; picks start/end on exact words
   @untested
   Scenario: Per-window selection alignment and exact terminal copy, hand-tested by Esa

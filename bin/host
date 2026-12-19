@@ -555,8 +555,10 @@ def transcript(guest, work):
         nxt = W[k + 1] if k + 1 < len(W) else None
         end = str(w.get("word", "")).rstrip().endswith((".", "?", "!"))
         if nxt is None or (end and len(cur) >= 6) or len(cur) >= 28 or float(nxt["start"]) - float(w["end"]) > 2:
+            ww = [x for x in cur if str(x.get("word", "")).strip()]
             lines.append({"t0": float(cur[0]["start"]), "t1": float(cur[-1]["end"]),
-                          "text": " ".join(str(x.get("word", "")).strip() for x in cur)})
+                          "text": " ".join(str(x.get("word", "")).strip() for x in ww),
+                          "w": [round(float(x["start"]), 2) for x in ww]})   # each word's own start, for click-to-word
             cur = []
     return {"work": work, "lines": lines, "words": len(W)}
 
