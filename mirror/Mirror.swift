@@ -10,6 +10,7 @@ import VisionKit
 import CoreImage
 import Vision
 import AVKit
+import WebKit
 
 final class GlassWindow: NSWindow {
     override var canBecomeKey: Bool { true }   // borderless windows can't by default
@@ -395,6 +396,7 @@ final class GlassView: NSView, ImageAnalysisOverlayViewDelegate {
             case "b": stage.toggleDock()
             case "e": stage.toggleEditor()
             case "l": _ = stage.resumePlace()
+            case "r": stage.replyPanel.isHidden = false; stage.replyPanel.superview?.addSubview(stage.replyPanel)
             case "n": stage.call("/agent-new"); stage.replyPanel.isHidden = true
             case "p": stage.previewSelection()
             case "s": if !stage.keepSelectionAsAnswer() { stage.reelSentence() }          // keep this sentence as a Reel
@@ -467,33 +469,41 @@ final class StageLayer {
     /// Right sidebar, full height of the glass: the whole transcript of the playing part, spoken word lit.
     let side = NSVisualEffectView()
     /// The agent's reply to what you selected on the glass.
-    let replyPanel = NSVisualEffectView(), replyScroll = NSScrollView(), replyText = NSTextView()
+    let replyPanel = NSVisualEffectView()
+    lazy var replyWeb: WKWebView = {
+        let w = WKWebView(frame: .zero); w.setValue(false, forKey: "drawsBackground")
+        w.navigationDelegate = replyNav; return w
+    }()
+    lazy var replyNav = ReplyNav(stage: self)
+    var replyLoaded = false, pendingReply: [String: Any]?
     var replyT = 0.0
-    func showReply(_ r: [String: Any]) {
-        let busy = r["busy"] as? Bool ?? false
+    func showReply(_ r: [String: Any], reveal: Bool = true) {
         let hist = r["hist"] as? [[String: Any]] ?? []
         if hist.isEmpty { replyPanel.isHidden = true; return }
-        let t = NSMutableAttributedString()
-        t.append(NSAttributedString(string: "Archive Claude (merlib-dump · free-energy skill) · type to follow up · ⌥N new topic · Esc hides\n\n",
-            attributes: [.font: NSFont.systemFont(ofSize: 11, weight: .medium), .foregroundColor: NSColor.white.withAlphaComponent(0.45)]))
-        for m in hist {
-            let you = (m["who"] as? String) == "you"
-            t.append(NSAttributedString(string: (m["text"] as? String ?? "") + "\n\n", attributes: [
-                .font: you ? NSFont.systemFont(ofSize: 12, weight: .semibold) : NSFont.systemFont(ofSize: 15),
-                .foregroundColor: NSColor.white.withAlphaComponent(you ? 0.6 : 1)]))
-        }
-        if busy { t.append(NSAttributedString(string: "Looking in the archive…", attributes: [.font: NSFont.systemFont(ofSize: 15),
-                                                                                        .foregroundColor: NSColor.systemYellow])) }
-        replyText.textStorage?.setAttributedString(t)
-        replyText.scrollToEndOfDocument(nil)
-        replyPanel.isHidden = false
+        if reveal { replyPanel.isHidden = false }
         if let sv = replyPanel.superview {
-            let b = sv.bounds, w = min(560, b.width - 40), h = min(420, b.height - 120)
+            let b = sv.bounds, w = min(640, b.width - 40), h = min(560, b.height - 120)
             replyPanel.frame = NSRect(x: b.width - w - 20, y: 70, width: w, height: h)
-            replyScroll.frame = replyPanel.bounds.insetBy(dx: 6, dy: 6)
-            replyText.frame.size.width = replyScroll.contentSize.width
+            replyWeb.frame = replyPanel.bounds.insetBy(dx: 2, dy: 2)
+        }
+        guard replyLoaded else { pendingReply = r; return }
+        if let j = try? JSONSerialization.data(withJSONObject: r), let js = String(data: j, encoding: .utf8) {
+            replyWeb.evaluateJavaScript("render(\(js))")
         }
     }
+    /// A ▶ link in a reply: play that film at that second on the glass.
+    func playFilm(_ film: String, at t: Double) {
+        var c = URLComponents(string: base + "/play")!
+        c.queryItems = [URLQueryItem(name: "film", value: film), URLQueryItem(name: "t", value: String(t))]
+        expectAnswer = true
+        replyPanel.isHidden = true          // the film takes the glass; ⌥R brings the conversation back
+        URLSession.shared.dataTask(with: c.url!) { [weak self] d, _, _ in
+            if let d, let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let e = j["error"] as? String {
+                DispatchQueue.main.async { self?.mic.stringValue = e; self?.setPlaceholder(e) }
+            }
+        }.resume()
+    }
+
     /// ASK mode's single line: the sentence being spoken, the word lit.
     let subtitle = NSTextField(wrappingLabelWithString: "")
     /// Ask mode (the mirror) by default; ⌥E switches to the editor (full transcript, select, trim, keep).
@@ -560,10 +570,10 @@ final class StageLayer {
         side.addSubview(caption); side.addSubview(sideScroll)
         view.addSubview(side)
         Self.glass(replyPanel, radius: 16); replyPanel.isHidden = true
-        replyScroll.drawsBackground = false; replyScroll.hasVerticalScroller = true; replyScroll.autohidesScrollers = true
-        replyText.isEditable = false; replyText.drawsBackground = false; replyText.textContainerInset = NSSize(width: 12, height: 12)
-        replyText.isVerticallyResizable = true; replyText.autoresizingMask = [.width]; replyText.textContainer?.widthTracksTextView = true
-        replyScroll.documentView = replyText; replyPanel.addSubview(replyScroll)
+        replyPanel.addSubview(replyWeb)
+        if let dir = Bundle.main.resourceURL?.appendingPathComponent("web") {
+            replyWeb.loadFileURL(dir.appendingPathComponent("reply.html"), allowingReadAccessTo: dir)
+        }
         subtitle.textColor = .white; subtitle.font = .systemFont(ofSize: 17, weight: .medium)
         subtitle.maximumNumberOfLines = 2; subtitle.alignment = .center; subtitle.lineBreakMode = .byWordWrapping
         view.addSubview(subtitle)
@@ -840,7 +850,7 @@ final class StageLayer {
             }
             guard let a = s["answer"] as? [String: Any], let ad = a["addr"] as? String, ad != self.addr,
                   let src = a["src"] as? String, let url = URL(string: src) else { return }
-            if !self.expectAnswer { return }   // only answers to what YOU asked here; otherwise the playlist stays
+            if !self.expectAnswer && (a["kind"] as? String) != "play" { return }   // ▶ links always play; otherwise only answers to what YOU asked here; otherwise the playlist stays
             DispatchQueue.main.async { self.play(a, url: url, addr: ad, n: (s["answers"] as? [Any])?.count ?? 0,
                                                  i: s["index"] as? Int ?? 0) }
         }.resume()
@@ -850,6 +860,7 @@ final class StageLayer {
     var parts: [[String: Any]] = []
     var items: [AVPlayerItem] = []
     func play(_ a: [String: Any], url: URL, addr: String, n: Int, i: Int) {
+        replyPanel.isHidden = true   // the film takes the glass; ⌥R brings the conversation back
         self.addr = addr
         current = a.filter { !($0.value is NSNull) }
         playlistMode = false
@@ -906,7 +917,8 @@ final class StageLayer {
             if let at = a["at"] as? Int, at < words.count { t = wordTimes[sentence(at: at).0].0 }
             else if let k = (1..<max(1, words.count / 3)).first(where: { Self.ends(words[$0 - 1]) }) { t = wordTimes[k].0 }
         }
-        let start = max(0, t - 0.15) + (filmMode ? clipT0 : 0)
+        var start = max(0, t - 0.15) + (filmMode ? clipT0 : 0)
+        if (a["kind"] as? String) == "play", let t0 = a["t0"] as? Double { start = max(0, t0 - 1) }   // ▶ link: exactly that second
         if !editorMode, filmMode, let t1 = a["t1"] as? Double, t1 > clipT0 {   // the mirror shows THE passage, then stops
             if let b = boundary { p.removeTimeObserver(b) }
             boundary = p.addBoundaryTimeObserver(forTimes: [NSValue(time: CMTime(seconds: t1 + 0.6, preferredTimescale: 600))], queue: .main) { [weak self] in
@@ -1388,6 +1400,28 @@ final class LineLinkDelegate: NSObject, NSTextViewDelegate {
             st.player.player?.seek(to: CMTime(seconds: max(0, t - 0.05), preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero); st.player.player?.play()   // frame-exact, not the nearest keyframe
         } else { st.expectAnswer = true; st.call("/goto?t=\(t)") }
         return true
+    }
+}
+
+/// The reply web view: loads once, then ▶ play: links go to the glass instead of navigating.
+final class ReplyNav: NSObject, WKNavigationDelegate {
+    weak var stage: StageLayer?
+    init(stage: StageLayer) { self.stage = stage }
+    func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
+        guard let st = stage else { return }
+        st.replyLoaded = true
+        if let r = st.pendingReply { st.pendingReply = nil; st.showReply(r, reveal: st.view.isHidden) }   // never over a playing film
+    }
+    func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        guard let u = a.request.url else { decisionHandler(.allow); return }
+        if u.scheme == "play" {
+            let s = u.absoluteString.dropFirst("play:".count)
+            let parts = s.split(separator: "@", maxSplits: 1).map(String.init)
+            if parts.count == 2, let t = Double(parts[1]) { stage?.playFilm(parts[0], at: t) }
+            decisionHandler(.cancel); return
+        }
+        if u.isFileURL { decisionHandler(.allow); return }
+        NSWorkspace.shared.open(u); decisionHandler(.cancel)          // other links open in the browser
     }
 }
 

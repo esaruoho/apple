@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<!-- Mirror's reply panel: the archive Claude's answers, rendered — Markdown, tables, LaTeX —
+     and every film moment it names is a link that plays that film at that second on the glass. -->
+<html><head><meta charset="utf-8">
+<meta name="color-scheme" content="dark">
+<link rel="stylesheet" href="katex.min.css">
+<script src="markdown-it.min.js"></script>
+<script src="katex.min.js"></script>
+<script src="auto-render.min.js"></script>
+<style>
+  :root { color-scheme: dark; }
+  html, body { margin: 0; background: transparent; color: #f2f2f2;
+    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif; }
+  body { padding: 14px 16px 24px; }
+  .who { font-size: 11px; color: rgba(255,255,255,.45); margin-bottom: 10px; }
+  .you { color: rgba(255,255,255,.62); font-weight: 600; font-size: 13px; white-space: pre-wrap;
+    border-left: 2px solid rgba(255,255,255,.25); padding-left: 10px; margin: 14px 0 8px; }
+  .claude { margin: 0 0 6px; }
+  .claude p { margin: .45em 0; }
+  .claude h1, .claude h2, .claude h3 { font-size: 15px; margin: .9em 0 .3em; }
+  .claude table { border-collapse: collapse; margin: .6em 0; font-size: 13.5px; width: 100%; }
+  .claude th, .claude td { border: 1px solid rgba(255,255,255,.18); padding: 5px 8px; text-align: left; vertical-align: top; }
+  .claude th { background: rgba(255,255,255,.08); font-weight: 600; }
+  .claude tr:nth-child(even) td { background: rgba(255,255,255,.03); }
+  .claude code { background: rgba(255,255,255,.1); padding: 1px 5px; border-radius: 4px; font-size: 12.5px; }
+  .claude pre { background: rgba(0,0,0,.35); padding: 10px; border-radius: 8px; overflow-x: auto; }
+  .claude pre code { background: none; padding: 0; }
+  .claude blockquote { margin: .5em 0; padding-left: 10px; border-left: 3px solid #e8c36a; color: #e9e3d3; }
+  a { color: #8fc7ff; text-decoration: none; }
+  a.play { color: #111; background: #ffd75e; border-radius: 5px; padding: 0 6px; font-weight: 600; white-space: nowrap; }
+  a.play::before { content: "▶ "; font-size: 11px; }
+  a.play:hover { background: #ffe58f; }
+  .busy { color: #ffd75e; margin-top: 10px; }
+</style></head>
+<body><div id="out"></div>
+<script>
+const md = window.markdownit({ html: false, linkify: true, breaks: false });
+// keep play: links (markdown-it only blocks javascript:/vbscript:/file:/data:)
+const toSec = s => s.split(':').map(Number).reduce((a, b) => a * 60 + b, 0);
+const ID = /\b([A-Za-z0-9_-]{11})\b/;
+const TIME = /\b(\d{1,2}:\d{2}(?::\d{2})?)\b/g;
+
+// Times next to a known film id become play links. The id is the last one seen in document order
+// (a heading or sentence naming the film, then a table of times).
+function linkFilms(root, films) {
+  let current = null;
+  const known = new Set(films || []);
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+  const nodes = []; while (walk.nextNode()) nodes.push(walk.currentNode);
+  for (const n of nodes) {
+    if (n.parentElement.closest('a, code.katex, .katex')) {
+      const m = n.textContent.match(ID); if (m && known.has(m[1])) current = m[1];
+      continue;
+    }
+    const m = n.textContent.match(ID); if (m && known.has(m[1])) current = m[1];
+    if (!current || !TIME.test(n.textContent)) continue;
+    TIME.lastIndex = 0;
+    const id = current, frag = document.createDocumentFragment(); let last = 0, x;
+    const s = n.textContent;
+    while ((x = TIME.exec(s))) {
+      frag.append(s.slice(last, x.index));
+      const a = document.createElement('a'); a.className = 'play';
+      a.href = `play:${id}@${toSec(x[1])}`; a.textContent = x[1]; frag.append(a);
+      last = x.index + x[0].length;
+    }
+    frag.append(s.slice(last)); n.replaceWith(frag);
+  }
+  // explicit [label](play:id@sec) links from Claude
+  root.querySelectorAll('a[href^="play:"]').forEach(a => a.classList.add('play'));
+}
+
+function render(data) {
+  const out = document.getElementById('out');
+  let h = `<div class="who">Archive Claude · ~/work/merlib-dump · free-energy skill · type to follow up · ⌥N new topic · Esc hides</div>`;
+  for (const m of data.hist || []) {
+    if (m.who === 'you') h += `<div class="you"></div>`;
+    else h += `<div class="claude">${md.render(m.text || '')}</div>`;
+  }
+  if (data.busy) h += `<div class="busy">Looking in the archive…</div>`;
+  out.innerHTML = h;
+  const yous = out.querySelectorAll('.you'); let i = 0;
+  for (const m of data.hist || []) if (m.who === 'you') yous[i++].textContent = m.text || '';
+  renderMathInElement(out, { delimiters: [
+    { left: '$$', right: '$$', display: true }, { left: '\\[', right: '\\]', display: true },
+    { left: '$', right: '$', display: false }, { left: '\\(', right: '\\)', display: false }], throwOnError: false });
+  linkFilms(out, data.films);
+  window.scrollTo(0, document.body.scrollHeight);
+}
+</script></body></html>

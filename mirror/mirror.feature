@@ -112,5 +112,11 @@ Feature: Mirror — a piece of glass showing the live screen behind it
   Scenario: Right-click a selection on the glass → "Ask Claude about this" (sends now) / "Ask Claude a question about this…" (focus the ask box, Enter sends) → host /agent → reply in the frosted panel — host route tested end to end 2026-12-19 (reply about "node")
   @built
   Scenario: Ask Claude = the ARCHIVE Claude — claude -p in ~/work/merlib-dump, free-energy skill, read-only tools (Read, Grep, Glob, Skill), ONE session per topic (--resume); follow-ups typed while the panel is open continue it; ⌥N new topic; the panel shows the whole exchange — tested 2026-12-19: "node" answered from the Bedini whiteboard transcript with citation, follow-up "which EFTV film" answered EFTV 7 in the same session
+  @built @hw-verified
+  Scenario: Archive Claude's replies render in a web panel (mirror/web/reply.html, offline markdown-it + KaTeX): Markdown, real tables, LaTeX, code; dark — headless render checked 2026-12-19
+  @built @hw-verified
+  Scenario: Every film moment in a reply is a ▶ link (Claude writes [m:ss](play:id@sec); bare times after a known film id are linked too); clicking plays that film at that second on the glass (host /play, local copy first) and the panel steps aside (⌥R brings it back) — verified: EFTV 7 @2021 lands on the chalkboard "node develops across this coil"
+  @built
+  Scenario: Archive Claude also reads ~/work/convey-packs (timed clips/words) and is told to take times only from there
   @untested
   Scenario: Per-window selection alignment and exact terminal copy, hand-tested by Esa

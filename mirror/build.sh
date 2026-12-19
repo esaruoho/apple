@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 APP="Mirror.app"; NAME="Mirror"
 rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 xcrun swiftc -O -parse-as-library Mirror.swift ../shared/SupportHelp.swift -o "$APP/Contents/MacOS/$NAME" \
-  -framework AppKit -framework SwiftUI -framework ScreenCaptureKit -framework CoreMedia -framework AVKit
+  -framework AppKit -framework SwiftUI -framework ScreenCaptureKit -framework CoreMedia -framework AVKit -framework WebKit
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -23,6 +23,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <key>NSScreenCaptureUsageDescription</key><string>Mirror shows the screen behind its own glass.</string>
 </dict></plist>
 PLIST
+cp -R web "$APP/Contents/Resources/web"
 codesign --force --sign "Apple Development" "$APP" 2>/dev/null || codesign --force --sign - "$APP"
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$APP"
 echo "Built $(pwd)/$APP"
