@@ -776,21 +776,24 @@ final class StageLayer {
     func filmTime(_ t: Double) -> Double { filmMode || !clipCut ? t : clipT0 + t }
     var litWord = -2
     var lineRanges: [NSRange] = [], builtKey = ""
-    let ps: NSParagraphStyle = { let p = NSMutableParagraphStyle(); p.paragraphSpacing = 8; return p }()
+    let ps: NSParagraphStyle = { let p = NSMutableParagraphStyle(); p.paragraphSpacing = 10; p.lineSpacing = 3; return p }()
     func lineAttrs(_ i: Int, k: Int) -> [NSAttributedString.Key: Any] {
-        [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.white.withAlphaComponent(i < k ? 0.45 : 0.65),
+        [.font: NSFont.systemFont(ofSize: 14), .foregroundColor: NSColor.white.withAlphaComponent(i < k ? 0.5 : 0.7),
          .paragraphStyle: ps, .link: "goto:\(filmLines[i].0)"]
     }
     /// Draw the whole transcript ONCE per film; afterwards only the spoken line is restyled,
     /// so a selection you are making is never wiped.
     func buildTranscript() {
         let t = NSMutableAttributedString(); lineRanges = []
+        // One uninterrupted stream of text, like the ray-graph editor: no times, no line breaks —
+        // select from any word to any word. (A long pause in speech starts a new paragraph.)
         for (i, l) in filmLines.enumerated() {
-            t.append(NSAttributedString(string: String(format: "%d:%02d  ", Int(l.0) / 60, Int(l.0) % 60), attributes:
-                [.font: NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .regular), .foregroundColor: NSColor.white.withAlphaComponent(0.4),
-                 .paragraphStyle: ps, .link: "goto:\(l.0)"]))
+            if i > 0 {
+                let gap = l.0 - filmLines[i - 1].1
+                t.append(NSAttributedString(string: gap > 4 ? "\n" : " ", attributes: lineAttrs(i, k: Int.max)))
+            }
             let r = NSRange(location: t.length, length: (l.2 as NSString).length)
-            t.append(NSAttributedString(string: l.2 + "\n", attributes: lineAttrs(i, k: Int.max)))
+            t.append(NSAttributedString(string: l.2, attributes: lineAttrs(i, k: Int.max)))
             lineRanges.append(r)
         }
         sideText.linkTextAttributes = [.cursor: NSCursor.pointingHand]
@@ -815,13 +818,13 @@ final class StageLayer {
         if lineChanged && litLine >= 0 && litLine < lineRanges.count { ts.setAttributes(lineAttrs(litLine, k: k), range: lineRanges[litLine]) }
         if k >= 0 {
             let r = lineRanges[k], ns = filmLines[k].2 as NSString, link = "goto:\(filmLines[k].0)"
-            ts.setAttributes([.font: NSFont.systemFont(ofSize: 15, weight: .medium), .foregroundColor: NSColor.white.withAlphaComponent(0.8),
+            ts.setAttributes([.font: NSFont.systemFont(ofSize: 14, weight: .medium), .foregroundColor: NSColor.white.withAlphaComponent(0.85), .backgroundColor: NSColor.systemYellow.withAlphaComponent(0.12),
                               .paragraphStyle: ps, .link: link], range: r)
             var loc = 0, j = 0
             for w in ns.components(separatedBy: " ") {
                 let wr = NSRange(location: r.location + loc, length: (w as NSString).length)
                 if j <= wk { ts.addAttribute(.foregroundColor, value: NSColor.white, range: wr) }
-                if j == wk { ts.addAttributes([.font: NSFont.systemFont(ofSize: 15, weight: .bold),
+                if j == wk { ts.addAttributes([.font: NSFont.systemFont(ofSize: 14, weight: .bold),
                                                .underlineStyle: NSUnderlineStyle.thick.rawValue, .underlineColor: NSColor.systemYellow], range: wr) }
                 loc += wr.length + 1; j += 1
             }

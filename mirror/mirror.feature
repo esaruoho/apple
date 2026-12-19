@@ -56,7 +56,7 @@ Feature: Mirror — a piece of glass showing the live screen behind it
   @built
   Scenario: Asking (Enter, typed or spoken) fades the playing clip out — picture to 15% and sound to 0 over 0.6 s, then pauses (fadeOutForAsk); the answer fades in over 0.4 s (play)
   @hw-verified
-  Scenario: Right sidebar, full height of the glass, shows the WHOLE film transcript (host /transcript, or the playlist's words) with timestamps; the spoken line is centred and karaoke'd word by word; click a line to go there (paintLines) — screenshot 2026-12-19 17:47
+  Scenario: Right sidebar, full height of the glass, shows the WHOLE film transcript (host /transcript, or the playlist's words) as ONE uninterrupted stream of prose (no timestamps, no line breaks; paragraph only at a >4 s pause), select from any word to any word; the spoken line is centred and karaoke'd word by word; click a line to go there (paintLines) — screenshot 2026-12-19 17:47
   @built
   Scenario: host /transcript falls back to ~/work/ray-graph/media/videos/<id>_words.json when a pack has no word-timed transcript
   @built
