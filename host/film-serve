@@ -104,7 +104,9 @@ class H(BaseHTTPRequestHandler):
             # A playlist: every film in packs whose folder starts with the prefix, in folder order.
             pre = path[len("/list/"):]
             out = [{"stem": f.stem, "pack": f.parent.parent.name, "title": f.parent.parent.name[len(pre):].replace("-", " ").strip()}
-                   for f in sorted(PACKS.glob(pre + "*/downloads/*")) if f.suffix.lower() in EXTS and f.is_file()]
+                   for f in sorted(PACKS.glob(pre + "*/downloads/*")) if f.suffix.lower() in EXTS and f.is_file()
+                   and "sync-conflict" not in f.name]
+            seen = set(); out = [x for x in out if not (x["stem"] in seen or seen.add(x["stem"]))]   # one per film
             return self._small(200, json.dumps(out).encode(), "application/json")
         if not path.startswith("/film/"):
             return self._small(404, b"not found", "text/plain")
