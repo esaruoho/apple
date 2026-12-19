@@ -145,6 +145,7 @@ final class GlassView: NSView {
         addSubview(grip)
         addSubview(stage.view)
         addSubview(stage.bar)
+        addSubview(stage.replyPanel)
         // Mouse-up after a drag on the glass = a finished selection → remember it.
         NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] e in
             if let self, e.window === self.window { self.dragStart = self.convert(e.locationInWindow, from: nil) }
@@ -372,6 +373,7 @@ final class GlassView: NSView {
             case "x": stage.call("/cull?film=1")
             case "b": stage.toggleDock()
             case "e": stage.toggleEditor()
+            case "l": _ = stage.resumePlace()
             case "p": stage.previewSelection()
             case "s": if !stage.keepSelectionAsAnswer() { stage.reelSentence() }          // keep this sentence as a Reel
             case "i": stage.markIn()                // reel from here…
@@ -390,6 +392,7 @@ final class GlassView: NSView {
             } else { stage.submit() }
             return
         }
+        if e.keyCode == 53, !stage.replyPanel.isHidden { stage.replyPanel.isHidden = true; return }
         if e.keyCode == 53 { if !stage.view.isHidden || !stage.bar.isHidden { stage.closeVideo() } else { window?.close() }; return }
         // Space: TAP = ask (what you said + highlighted). HOLD while it plays = extract: the words
         // spoken while Space is down become a Reel when you let go.
@@ -438,6 +441,26 @@ final class StageLayer {
     let caption = NSTextField(wrappingLabelWithString: "")   // sidebar header: who · answer n/N · status
     /// Right sidebar, full height of the glass: the whole transcript of the playing part, spoken word lit.
     let side = NSVisualEffectView()
+    /// The agent's reply to what you selected on the glass.
+    let replyPanel = NSVisualEffectView(), replyScroll = NSScrollView(), replyText = NSTextView()
+    var replyT = 0.0
+    func showReply(_ r: [String: Any]) {
+        let busy = r["busy"] as? Bool ?? false
+        let q = r["q"] as? String ?? "", text = r["text"] as? String ?? ""
+        let t = NSMutableAttributedString()
+        if !q.isEmpty { t.append(NSAttributedString(string: q + "\n\n", attributes: [.font: NSFont.systemFont(ofSize: 12, weight: .semibold),
+                                                                                .foregroundColor: NSColor.white.withAlphaComponent(0.6)])) }
+        t.append(NSAttributedString(string: busy ? "Thinking…" : text, attributes: [.font: NSFont.systemFont(ofSize: 15),
+                                                                                    .foregroundColor: NSColor.white]))
+        replyText.textStorage?.setAttributedString(t)
+        replyPanel.isHidden = false
+        if let sv = replyPanel.superview {
+            let b = sv.bounds, w = min(560, b.width - 40), h = min(420, b.height - 120)
+            replyPanel.frame = NSRect(x: b.width - w - 20, y: 70, width: w, height: h)
+            replyScroll.frame = replyPanel.bounds.insetBy(dx: 6, dy: 6)
+            replyText.frame.size.width = replyScroll.contentSize.width
+        }
+    }
     /// ASK mode's single line: the sentence being spoken, the word lit.
     let subtitle = NSTextField(wrappingLabelWithString: "")
     /// Ask mode (the mirror) by default; ⌥E switches to the editor (full transcript, select, trim, keep).
@@ -503,6 +526,11 @@ final class StageLayer {
         sideText.onSelect = { [weak self] r in self?.selectionMade(r) }
         side.addSubview(caption); side.addSubview(sideScroll)
         view.addSubview(side)
+        Self.glass(replyPanel, radius: 16); replyPanel.isHidden = true
+        replyScroll.drawsBackground = false; replyScroll.hasVerticalScroller = true; replyScroll.autohidesScrollers = true
+        replyText.isEditable = false; replyText.drawsBackground = false; replyText.textContainerInset = NSSize(width: 12, height: 12)
+        replyText.isVerticallyResizable = true; replyText.autoresizingMask = [.width]; replyText.textContainer?.widthTracksTextView = true
+        replyScroll.documentView = replyText; replyPanel.addSubview(replyScroll)
         subtitle.textColor = .white; subtitle.font = .systemFont(ofSize: 17, weight: .medium)
         subtitle.maximumNumberOfLines = 2; subtitle.alignment = .center; subtitle.lineBreakMode = .byWordWrapping
         view.addSubview(subtitle)
@@ -517,10 +545,8 @@ final class StageLayer {
         bar.addSubview(dot); bar.addSubview(ask)
         setPlaceholder("Ask anything — type, or just talk")
         setupTransport()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
-            guard let self else { return }
-            if !self.resumePlace() { self.startPlaylist() }
-        }
+        // Launch = the mirror: glass over your screen, nothing playing. Video only when you ask.
+        // (⌥L resumes where you were, ⌥W plays the films in order.)
         NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: nil, queue: .main) { [weak self] _ in
             guard let self, self.playlistMode else { return }
             self.episode(self.epIndex + 1)
@@ -740,6 +766,9 @@ final class StageLayer {
                 DispatchQueue.main.async { self.mic.stringValue = "Starting…"; self.setPlaceholder("Starting…") }
                 return
             }
+            if let r = s["reply"] as? [String: Any], let rt = r["t"] as? Double, rt != self.replyT {
+                self.replyT = rt; DispatchQueue.main.async { self.showReply(r) }
+            }
             let partial = s["partial"] as? String ?? ""
             let pending = (s["pending"] as? [String] ?? []).joined(separator: " ")
             let status = s["status"] as? String ?? ""
@@ -749,6 +778,7 @@ final class StageLayer {
             DispatchQueue.main.async { self.heard.stringValue = heardLine }
             let line = !partial.isEmpty ? partial
                      : status == "asking" ? "Finding the moment…"
+                     : status == "thinking" ? "Asking the agent about your selection…"
                      : !pending.isEmpty ? pending + "   ⏎"
                      : status == "listening" ? "Ask anything — type, or just talk" : status
             DispatchQueue.main.async {

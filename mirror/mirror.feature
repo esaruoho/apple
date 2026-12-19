@@ -100,5 +100,9 @@ Feature: Mirror — a piece of glass showing the live screen behind it
   Scenario: In ask mode an answer plays its passage and STOPS at its end (t1 + 0.6 s), then says ⇧→ next answer · ask again · ⌥E open in the editor
   @built
   Scenario: ⌥E switches to EDITOR mode (full transcript right or bottom, select/trim/preview/keep/find) and back; remembered
+  @built
+  Scenario: Launch is the MIRROR — glass over the screen, nothing playing; video only when you ask (⌥L resume where you were, ⌥W films in order)
+  @built
+  Scenario: Select text on the glass, ask (typed or spoken) WITHOUT naming a person → host agent_reply sends selection + question to Claude (claude -p, no tools) and the reply shows on the glass in a frosted panel; Esc closes it. Naming a person ("bedini, …") still gets a filmed answer
   @untested
   Scenario: Per-window selection alignment and exact terminal copy, hand-tested by Esa

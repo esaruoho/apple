@@ -358,8 +358,30 @@ def export(q):
     with lock: S["transcript"].append({"who": "stage", "text": f"saved {out.name} ({len(spec)} clip(s))"}); bump()
     return {"file": str(out), "log": r.stdout.strip()}
 
+def agent_reply(sel, q):
+    """The selection you made on the glass + your question → Claude (claude -p, no tools) → the reply,
+    shown on the glass. Only runs when you ask; one at a time."""
+    prompt = (f"I selected this text on my screen:\n\n<<<\n{sel}\n>>>\n\n{q or 'What is this, and what matters in it?'}\n\n"
+              "Answer directly and briefly, in plain language.")
+    with lock: S["status"] = "thinking"; S["reply"] = {"q": q, "sel": sel[:400], "text": "", "t": time.time(), "busy": True}; bump()
+    try:
+        r = subprocess.run(["claude", "-p", "--tools", "", "--output-format", "text"], input=prompt,
+                           capture_output=True, text=True, timeout=240)
+        text = (r.stdout or r.stderr).strip() or "(no reply)"
+    except Exception as e:
+        text = f"The agent didn't answer: {e}"
+    with lock:
+        S["reply"] = {"q": q, "sel": sel[:400], "text": text, "t": time.time()}
+        S["status"] = "listening"; S["mirror"] = None; S["transcript"].append({"who": "agent", "text": text}); bump()
+    record("agent", q=q, sel=sel[:400], text=text)
+
 def ask_typed(q):
     g = guest_from(q) or guest_from(" ".join(q.split()[-2:]))
+    # No person named + a fresh selection on the glass → the AGENT answers that selection.
+    with lock: sel = last_mirror() or S.get("mirror")
+    if not g and sel:
+        threading.Thread(target=agent_reply, args=(sel, q), daemon=True).start()
+        return {"agent": True}
     with lock:
         if g and g != S["guest"]:
             S["guest"] = g; record("guest", guest=g)
@@ -798,7 +820,12 @@ class H(BaseHTTPRequestHandler):
                 # Mirror.app is playing the answer → the stage page stays silent (no double audio).
                 S["glass"] = time.time() - S.get("_mirror_seen", 0) < 2.0
                 return self._send(200, S)
-        if u.path == "/answer": return self._send(200, answer())
+        if u.path == "/answer":
+            with lock: said = " ".join(S["pending"]).strip(); sel = last_mirror() or S.get("mirror")
+            if sel and not guest_from(said):          # spoken question about a glass selection → the agent
+                with lock: S["pending"] = []
+                return self._send(200, ask_typed(said))
+            return self._send(200, answer())
         if u.path == "/summon":   # cards beside the stage: devices, quotes, boards, deep-reads (convey summon)
             return self._send(200, summon_cards(q.get("q", "")))
         if u.path == "/media":
