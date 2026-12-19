@@ -21,5 +21,7 @@ Feature: Mirror — a piece of glass showing the live screen behind it
   Scenario: Signed with the Apple Development identity so the Screen Recording grant survives rebuilds
   @hw-verified
   Scenario: Live image renders after Screen Recording grant (screenshot 2026-12-19)
+  @built
+  Scenario: Pointer on the glass freezes the picture to one copied frame and reads THAT frame, so highlights sit exactly on the visible text (freezeAndRead); leaving unfreezes, Space re-snaps
   @untested
   Scenario: Per-window selection alignment and exact terminal copy, hand-tested by Esa

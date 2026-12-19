@@ -112,9 +112,11 @@ final class GlassView: NSView {
     let ciContext = CIContext()
     let grip = GripView()
     var latest: IOSurface?
-    var frameDirty = false
     var analyzing = false
     var hovering = false
+    /// While the pointer is on the glass the picture holds still: a frozen facsimile, so the
+    /// selectable text sits exactly on the text you see. Leave (or press Space) to refresh.
+    var frozen = false
     var timer: Timer?
     var mirrored = false { didSet { layoutSublayers() } }
     override init(frame: NSRect) {
@@ -133,7 +135,6 @@ final class GlassView: NSView {
         layer!.addSublayer(sheen)
         addSubview(grip)
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
-        timer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in self?.analyzeIfNeeded() }
     }
     required init?(coder: NSCoder) { fatalError() }
     // Dragging the glass selects text; only the grip bar (top edge) moves the window.
@@ -147,8 +148,32 @@ final class GlassView: NSView {
         image.setAffineTransform(mirrored ? CGAffineTransform(scaleX: -1, y: 1) : .identity)
         CATransaction.commit()
     }
-    override func mouseEntered(with e: NSEvent) { hovering = true; frameDirty = true; analyzeIfNeeded() }
-    override func mouseExited(with e: NSEvent) { hovering = false }
+    override func mouseEntered(with e: NSEvent) { hovering = true; freezeAndRead() }
+    override func mouseExited(with e: NSEvent) {
+        hovering = false
+        if !anySelection { frozen = false; clearOverlays() }
+    }
+    func clearOverlays() { for (o, _) in overlays { o.removeFromSuperview() }; overlays = [] }
+    /// Live frame from the stream; ignored while frozen.
+    func show(_ surf: IOSurface) {
+        latest = surf
+        guard !frozen else { return }
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        image.contents = surf
+        CATransaction.commit()
+    }
+    /// Snapshot the current frame (copied, the stream reuses its surfaces), show it, read its text.
+    func freezeAndRead() {
+        guard !mirrored, let surf = latest else { return }
+        let ci = CIImage(ioSurface: surf)
+        guard let full = ciContext.createCGImage(ci, from: ci.extent) else { return }
+        frozen = true
+        clearOverlays()
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        image.contents = full
+        CATransaction.commit()
+        read(full)
+    }
     var anySelection: Bool { overlays.contains { $0.0.hasActiveTextSelection } }
 
     /// Visible part of each on-screen window beneath the glass, in view coordinates, front to back.
@@ -188,13 +213,11 @@ final class GlassView: NSView {
         return parts.filter { $0.width > 0 && $0.height > 0 }.max { $0.width * $0.height < $1.width * $1.height } ?? .null
     }
 
-    func analyzeIfNeeded() {
-        guard hovering, frameDirty, !analyzing, !mirrored, !anySelection, let surf = latest else { return }
-        let ci = CIImage(ioSurface: surf)
-        guard let full = ciContext.createCGImage(ci, from: ci.extent), bounds.width > 0 else { return }
+    func read(_ full: CGImage) {
+        guard bounds.width > 0 else { return }
         let scale = CGFloat(full.width) / bounds.width
         let regs = regions()
-        frameDirty = false; analyzing = true
+        analyzing = true
         Task { @MainActor in
             defer { self.analyzing = false }
             var results: [(ImageAnalysis, Region)] = []
@@ -207,8 +230,8 @@ final class GlassView: NSView {
                 else { continue }
                 results.append((a, r))
             }
-            if anySelection { return }   // user started selecting meanwhile: keep what they have
-            for (o, _) in overlays { o.removeFromSuperview() }
+            guard frozen else { return }
+            clearOverlays()
             overlays = results.map { a, r in
                 let o = ImageAnalysisOverlayView(frame: r.rect)
                 o.preferredInteractionTypes = .textSelection
@@ -234,6 +257,7 @@ final class GlassView: NSView {
         switch e.charactersIgnoringModifiers?.lowercased() {
         case "f": mirrored.toggle()
         case "g": sheen.isHidden.toggle()
+        case " ": freezeAndRead()   // re-snapshot what is under the glass now
         default:
             if e.keyCode == 53 { window?.close() } else { super.keyDown(with: e) }
         }
@@ -320,10 +344,7 @@ final class Capture: NSObject, SCStreamOutput, SCStreamDelegate {
               let raw = atts.first?[.status] as? Int, SCFrameStatus(rawValue: raw) == .complete,
               let pb = CMSampleBufferGetImageBuffer(sb),
               let surf = CVPixelBufferGetIOSurface(pb)?.takeUnretainedValue() else { return }
-        CATransaction.begin(); CATransaction.setDisableActions(true)
-        view?.image.contents = surf
-        view?.latest = surf; view?.frameDirty = true
-        CATransaction.commit()
+        view?.show(surf)
     }
     func stream(_ stream: SCStream, didStopWithError error: Error) { print("stopped:", error) }
 }
@@ -382,6 +403,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     ("arrow.left.and.right.righttriangle.left.righttriangle.right", "F flips it into a true mirror"),
                     ("sparkles", "G toggles the glass sheen"),
                     ("contextualmenu.and.cursorarrow", "Right-click for the menu"),
+                    ("pause.circle", "Pointer on the glass = it holds still, so you select exactly what you see; Space re-snaps"),
                     ("text.cursor", "Drag over text to select; ⌘C copies (real text from Terminal/iTerm2)"),
                     ("escape", "Esc closes")],
             note: "Needs Screen Recording permission the first time.").frame(width: 320))
