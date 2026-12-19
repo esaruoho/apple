@@ -120,6 +120,8 @@ Feature: Mirror — a piece of glass showing the live screen behind it
   Scenario: Archive Claude also reads ~/work/convey-packs (timed clips/words) and is told to take times only from there
   @built @hw-verified
   Scenario: VIEWER mode (⌥V, remembered): only the video player fills the glass — no subtitle, ask capsule, buttons or reply panel; timeline floats in on hover; ⌥V again returns to the mirror; ⌥E goes to the editor — screenshot 2026-12-19
+  @built @hw-verified
+  Scenario: ⌘C with no text selected copies a PICTURE: the playing film's exact frame at full resolution (1920×1066 EFTV 7 verified 2026-12-19), else what is under the glass (frozen snapshot / live frame); with text selected ⌘C still copies the text
   @untested
   Scenario: Per-window selection alignment and exact terminal copy, hand-tested by Esa
 

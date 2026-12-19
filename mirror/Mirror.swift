@@ -184,6 +184,27 @@ final class GlassView: NSView, ImageAnalysisOverlayViewDelegate {
         hovering = false
         if !anySelection { frozen = false; clearOverlays() }
     }
+    /// ⌘C with nothing selected: the picture to the clipboard — the playing video frame if a film is up,
+    /// else what is under the glass (the frozen snapshot, or the live frame).
+    func copyPicture() {
+        func put(_ cg: CGImage) {
+            let img = NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height))
+            NSPasteboard.general.clearContents(); NSPasteboard.general.writeObjects([img]); flash()
+        }
+        if !stage.view.isHidden, let p = stage.player.player, let asset = p.currentItem?.asset {
+            let g = AVAssetImageGenerator(asset: asset)
+            g.appliesPreferredTrackTransform = true
+            g.requestedTimeToleranceBefore = .zero; g.requestedTimeToleranceAfter = .zero
+            let t = p.currentTime()
+            g.generateCGImageAsynchronously(for: t) { cg, _, _ in
+                if let cg { DispatchQueue.main.async { put(cg) } }
+            }
+            return
+        }
+        guard let surf = latest else { return }
+        let ci = CIImage(ioSurface: surf)
+        if let cg = CIContext().createCGImage(ci, from: ci.extent) { put(cg) }
+    }
     func clearPins() { pins.sublayers?.forEach { $0.removeFromSuperlayer() } }
     func clearOverlays() { for (o, _) in overlays { o.removeFromSuperview() }; overlays = [] }
     /// Live frame from the stream; ignored while frozen.
@@ -398,7 +419,10 @@ final class GlassView: NSView, ImageAnalysisOverlayViewDelegate {
 
     let stage = StageLayer()
     override func keyDown(with e: NSEvent) {
-        if e.modifierFlags.contains(.command), e.charactersIgnoringModifiers == "c" { copySelection(); return }
+        if e.modifierFlags.contains(.command), e.charactersIgnoringModifiers == "c" {
+            if copySelection() == nil { copyPicture() }      // no text selected → ⌘C = a photo of what the mirror sees
+            return
+        }
         if e.modifierFlags.contains(.command), e.charactersIgnoringModifiers == "f" {   // search the transcript
             window?.makeFirstResponder(stage.sideText)
             let it = NSMenuItem(); it.tag = Int(NSTextFinder.Action.showFindInterface.rawValue)
