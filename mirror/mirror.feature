@@ -67,5 +67,7 @@ Feature: Mirror — a piece of glass showing the live screen behind it
   Scenario: Asking ranks picks FIRST (matching_picks: shared words with text+idea), played from the full film at t0
   @built
   Scenario: Click ANY word in the sidebar → the film starts at THAT word (per-word start times from host /transcript `w` or the playlist words; frame-exact seek); karaoke follows real word times; picks start/end on exact words
+  @built
+  Scenario: Karaoke never moves the text: one font everywhere; the spoken sentence is tinted, the word yellow + underlined (colour/background/underline only, no weight change)
   @untested
   Scenario: Per-window selection alignment and exact terminal copy, hand-tested by Esa

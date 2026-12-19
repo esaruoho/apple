@@ -820,13 +820,13 @@ final class StageLayer {
         if lineChanged && litLine >= 0 && litLine < lineRanges.count { ts.setAttributes(lineAttrs(litLine, k: k), range: lineRanges[litLine]) }
         if k >= 0 {
             let r = lineRanges[k], ns = filmLines[k].2 as NSString, link = "goto:\(filmLines[k].0)"
-            ts.setAttributes([.font: NSFont.systemFont(ofSize: 14, weight: .medium), .foregroundColor: NSColor.white.withAlphaComponent(0.85), .backgroundColor: NSColor.systemYellow.withAlphaComponent(0.12),
+            ts.setAttributes([.font: NSFont.systemFont(ofSize: 14), .foregroundColor: NSColor.white.withAlphaComponent(0.85), .backgroundColor: NSColor.systemYellow.withAlphaComponent(0.12),
                               .paragraphStyle: ps, .link: link], range: r)
             var loc = 0, j = 0
             for w in ns.components(separatedBy: " ") {
                 let wr = NSRange(location: r.location + loc, length: (w as NSString).length)
                 if j <= wk { ts.addAttribute(.foregroundColor, value: NSColor.white, range: wr) }
-                if j == wk { ts.addAttributes([.font: NSFont.systemFont(ofSize: 14, weight: .bold),
+                if j == wk { ts.addAttributes([.foregroundColor: NSColor.systemYellow,   // same font: colour only, never reflows
                                                .underlineStyle: NSUnderlineStyle.thick.rawValue, .underlineColor: NSColor.systemYellow], range: wr) }
                 loc += wr.length + 1; j += 1
             }
