@@ -12,7 +12,9 @@ final class Camera: ObservableObject {
     let session = AVCaptureSession()
     @Published var devices: [AVCaptureDevice] = []
     @Published var currentID: String?
-    @Published var flipped = true
+    @Published var flipped = true          // per device: only the built-in webcam starts flipped
+    @Published var rotation = 0            // per device, degrees 0/90/180/270, remembered
+    @Published var fit = false             // show the whole picture instead of filling the glass
     private let q = DispatchQueue(label: "glassmirror.camera")
     private var obs: [NSObjectProtocol] = []
 
@@ -71,7 +73,19 @@ final class Camera: ObservableObject {
         if session.canAddInput(input) { session.addInput(input) }
         session.commitConfiguration()
         if !session.isRunning { session.startRunning() }
-        DispatchQueue.main.async { self.currentID = d.uniqueID }
+        let isWebcam = d.deviceType == .builtInWideAngleCamera
+        DispatchQueue.main.async {
+            self.currentID = d.uniqueID
+            let ud = UserDefaults.standard
+            self.flipped = ud.object(forKey: "flip." + d.uniqueID) as? Bool ?? isWebcam
+            self.rotation = ud.integer(forKey: "rot." + d.uniqueID)
+        }
+    }
+
+    func setFlipped(_ v: Bool) { flipped = v; if let id = currentID { UserDefaults.standard.set(v, forKey: "flip." + id) } }
+    func rotate(by deg: Int) {
+        rotation = ((rotation + deg) % 360 + 360) % 360
+        if let id = currentID { UserDefaults.standard.set(rotation, forKey: "rot." + id) }
     }
 }
 
@@ -90,13 +104,25 @@ final class MirrorNSView: NSView {
         }
     }
     required init?(coder: NSCoder) { fatalError() }
-    override func layout() { super.layout(); layerPreview.frame = bounds }
+    var rotation = 0
+    override func layout() {
+        super.layout()
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        let sideways = rotation % 180 != 0
+        layerPreview.bounds = CGRect(x: 0, y: 0,
+            width: sideways ? bounds.height : bounds.width, height: sideways ? bounds.width : bounds.height)
+        layerPreview.position = CGPoint(x: bounds.midX, y: bounds.midY)
+        layerPreview.setAffineTransform(CGAffineTransform(rotationAngle: -CGFloat(rotation) * .pi / 180))
+        CATransaction.commit()
+    }
     override var mouseDownCanMoveWindow: Bool { true }
 }
 
 struct MirrorView: NSViewRepresentable {
     let session: AVCaptureSession
     let flipped: Bool
+    let rotation: Int
+    let fit: Bool
     let deviceID: String?
     func makeNSView(context: Context) -> MirrorNSView { MirrorNSView(session: session) }
     func updateNSView(_ v: MirrorNSView, context: Context) {
@@ -104,6 +130,9 @@ struct MirrorView: NSViewRepresentable {
             c.automaticallyAdjustsVideoMirroring = false
             c.isVideoMirrored = flipped
         }
+        v.rotation = rotation
+        v.layerPreview.videoGravity = fit ? .resizeAspect : .resizeAspectFill
+        v.needsLayout = true
     }
 }
 
@@ -122,9 +151,12 @@ struct ContentView: View {
     @ObservedObject var camera: Camera
     @State private var showHelp = false
     var body: some View {
-        MirrorView(session: camera.session, flipped: camera.flipped, deviceID: camera.currentID)
+        MirrorView(session: camera.session, flipped: camera.flipped, rotation: camera.rotation, fit: camera.fit, deviceID: camera.currentID)
             .contextMenu {
-                Toggle("Flip (mirror)", isOn: $camera.flipped)
+                Toggle("Flip (mirror)", isOn: Binding(get: { camera.flipped }, set: { camera.setFlipped($0) }))
+                Button("Rotate Right ↻") { camera.rotate(by: 90) }
+                Button("Rotate Left ↺") { camera.rotate(by: -90) }
+                Toggle("Show Whole Picture", isOn: $camera.fit)
                 Divider()
                 Section("Camera") {
                     ForEach(camera.devices, id: \.uniqueID) { d in
@@ -143,7 +175,8 @@ struct ContentView: View {
                 AppHelpView(appName: "GlassMirror",
                             tagline: "A mirror in a pane of Liquid Glass. Nothing else.",
                             usage: [("hand.draw", "Drag anywhere to move it; drag an edge to resize"),
-                                    ("camera", "Right-click: Flip on/off, and pick the camera — webcam, USB camera, Continuity Camera iPhone, or a USB-wired iPhone screen. A newly plugged device takes over by itself.")],
+                                    ("rotate.right", "Right-click: Rotate Left/Right turns a sideways phone upright and stays that way — remembered per camera. Show Whole Picture stops cropping (e.g. a full book page)."),
+                                    ("camera", "Right-click: Flip on/off (webcam starts flipped, a phone does not — text reads right), and pick the camera — webcam, USB camera, Continuity Camera iPhone, or a USB-wired iPhone screen. A newly plugged device takes over by itself.")],
                             note: "Liquid Glass needs macOS 26; older macOS shows a frosted frame.")
             }
             .onReceive(NotificationCenter.default.publisher(for: .showAppHelp)) { _ in showHelp = true }

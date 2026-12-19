@@ -35,5 +35,14 @@ Feature: GlassMirror — a mirror in a pane of Liquid Glass, nothing else
     Then the right-click Camera list shows webcam, USB, Continuity Camera and muxed iPhone-screen devices
     And a newly connected device takes over the mirror (wasConnectedNotification)
 
+  @built
+  Scenario: A phone shows a book the right way round and stays upright
+    Given an iPhone is the camera
+    Then it starts unflipped (only the built-in webcam starts flipped), so text reads correctly
+    And right-click Rotate Left/Right turns the picture 90° and it stays there
+    And flip + rotation are remembered per camera (UserDefaults flip.<id> / rot.<id>)
+    And "Show Whole Picture" switches to aspect-fit so a full page is not cropped
+    # bug 2026-12-19: phone feed came in mirrored (backwards text) and sideways
+
   @untested
   Scenario: Run on the Mini (macOS 26) to see real Liquid Glass
