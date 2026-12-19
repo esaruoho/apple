@@ -684,7 +684,7 @@ final class StageLayer {
             // no title, no clock, no player bar (keys still work: K, ⇧←/⇧→, ⌥E). The editor has them all.
             for c in [prevB, playB, nextB, clock, title, closeB, copyB, dockB] as [NSView] { c.isHidden = !editorMode }
             if !editorMode { title.isHidden = true }
-            player.controlsStyle = editorMode ? .inline : .none
+            player.controlsStyle = editorMode ? .inline : .floating   // ask mode: the timeline appears when the pointer is on the video
             let row: CGFloat = editorMode ? rowH + 4 : 0
             let sub: CGFloat = editorMode ? 0 : 54
             subtitle.frame = NSRect(x: 14, y: ry + row + 2, width: colW - 16, height: 50)

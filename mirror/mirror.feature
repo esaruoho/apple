@@ -95,7 +95,7 @@ Feature: Mirror — a piece of glass showing the live screen behind it
   @built
   Scenario: Header always names the film, its time, answer N/M, your question, and "film corrected" when the wrong-film guard moved it — never cleared during full-film play
   @hw-verified
-  Scenario: ASK mode is the default — "mirror mirror on the wall": ONLY the video, the sentence being said under it (word lit), and the ask capsule; no buttons, title, clock, counter or player bar (keys still work) — screenshot 2026-12-19 18:40
+  Scenario: ASK mode is the default — "mirror mirror on the wall": ONLY the video, the sentence being said under it (word lit), and the ask capsule; no buttons, title, clock or counter; the timeline floats in when the pointer is on the video (keys still work, ←/→ ±5 s) — screenshot 2026-12-19 18:40
   @built
   Scenario: In ask mode an answer plays its passage and STOPS at its end (t1 + 0.6 s), then says ⇧→ next answer · ask again · ⌥E open in the editor
   @built
