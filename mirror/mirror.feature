@@ -69,5 +69,17 @@ Feature: Mirror — a piece of glass showing the live screen behind it
   Scenario: Click ANY word in the sidebar → the film starts at THAT word (per-word start times from host /transcript `w` or the playlist words; frame-exact seek); karaoke follows real word times; picks start/end on exact words
   @built
   Scenario: Karaoke never moves the text: one font everywhere; the spoken sentence is tinted, the word yellow + underlined (colour/background/underline only, no weight change)
+  @built
+  Scenario: Sidebar mouse = the ray-graph editor: click a word plays from it and sets the start point; shift-click selects start→word; drag selects; snapped to whole words; status shows "Selected N words (m:ss–m:ss) — ⌥S keeps it" (WordTextView)
+  @built
+  Scenario: Autoscroll keeps following during free play; it only holds while the pointer is over the sidebar with text selected (userInSidebar)
+  @built
+  Scenario: Copy button (doc.on.doc) puts the transcript's file path, then the full transcript, on the clipboard (merlib sources/<person>/video/<work>.txt if present, else ~/Library/Application Support/Mirror/transcripts/)
+  @built
+  Scenario: Answers that SAY your words come first (stable re-sort over the ranker) — "bedini, a node" → EFTV 7 node passages, not EFTV 37 (2026-12-19)
+  @built
+  Scenario: Wrong-film guard: an answer's words must be spoken in its own film near t0 (5-word windows, fuzzy across transcriptions); if not, it is moved to the film that says them — EFTV 12 @28:08 → EFTV 7 (PuVeZL63Hvs) @4:03 (verify_place, 2026-12-19)
+  @built
+  Scenario: If the full film shows no picture within 5 s, Mirror says so and plays the clip from this Mac
   @untested
   Scenario: Per-window selection alignment and exact terminal copy, hand-tested by Esa

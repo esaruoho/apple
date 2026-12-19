@@ -423,7 +423,7 @@ final class StageLayer {
     /// Right sidebar, full height of the glass: the whole transcript of the playing part, spoken word lit.
     let side = NSVisualEffectView()
     let sideScroll = NSScrollView()
-    let sideText = NSTextView()
+    let sideText = WordTextView()
     /// The ask field: a frosted capsule you can click, type into, or just talk to.
     let bar = NSVisualEffectView()
     let dot = NSView()
@@ -464,6 +464,10 @@ final class StageLayer {
         sideText.textContainer?.widthTracksTextView = true
         sideScroll.documentView = sideText
         sideText.delegate = linkDelegate
+        // the ray-graph editor's mouse: click = play from that word (and set the start point),
+        // shift-click = select start point → this word, drag = select; selections snap to whole words
+        sideText.onClick = { [weak self] c in self?.playFromChar(c) }
+        sideText.onSelect = { [weak self] r in self?.selectionMade(r) }
         side.addSubview(caption); side.addSubview(sideScroll)
         view.addSubview(side)
         player.addGestureRecognizer(NSClickGestureRecognizer(target: self, action: #selector(clickVideo)))
@@ -492,7 +496,7 @@ final class StageLayer {
     }
     /// Professional layout: the video uses the whole mirror width (aspect-fit), then the
     /// transport row (prev · play/pause · next · title · time), then the sentence, then the ask field.
-    let prevB = NSButton(), playB = NSButton(), nextB = NSButton(), closeB = NSButton(), tvB = NSButton()
+    let prevB = NSButton(), playB = NSButton(), nextB = NSButton(), closeB = NSButton(), tvB = NSButton(), copyB = NSButton()
     let title = NSTextField(labelWithString: ""), clock = NSTextField(labelWithString: "")
     func setupTransport() {
         for (bt, sym, act) in [(prevB, "backward.end.fill", #selector(prevAnswer)), (playB, "pause.fill", #selector(clickVideo)),
@@ -504,6 +508,9 @@ final class StageLayer {
         closeB.image = NSImage(systemSymbolName: "xmark.circle.fill", accessibilityDescription: "Close video")
         closeB.isBordered = false; closeB.contentTintColor = .white; closeB.target = self; closeB.action = #selector(closeVideo)
         closeB.toolTip = "Back to the mirror (Esc)"; view.addSubview(closeB)
+        copyB.image = NSImage(systemSymbolName: "doc.on.doc", accessibilityDescription: "Copy transcript")
+        copyB.isBordered = false; copyB.contentTintColor = .white; copyB.target = self; copyB.action = #selector(copyTranscript)
+        copyB.toolTip = "Copy the file path + the full transcript to the clipboard"; view.addSubview(copyB)
         tvB.image = NSImage(systemSymbolName: "play.rectangle.fill", accessibilityDescription: "Show video")
         tvB.isBordered = false; tvB.contentTintColor = .white; tvB.target = self; tvB.action = #selector(showVideo)
         tvB.toolTip = "Show the video again"; bar.addSubview(tvB)
@@ -613,8 +620,10 @@ final class StageLayer {
             playB.frame = NSRect(x: 40, y: ry, width: 28, height: rowH)
             nextB.frame = NSRect(x: 70, y: ry, width: 28, height: rowH)
             closeB.frame = NSRect(x: colW - 30, y: ry, width: 28, height: rowH)
-            clock.frame = NSRect(x: colW - 152, y: ry + 6, width: 116, height: 16)
-            title.frame = NSRect(x: 106, y: ry + 6, width: max(40, colW - 106 - 158), height: 16)
+            copyB.frame = NSRect(x: colW - 60, y: ry, width: 28, height: rowH)
+            clock.frame = NSRect(x: colW - 182, y: ry + 6, width: 116, height: 16)
+            title.frame = NSRect(x: 106, y: ry + 6, width: max(40, colW - 106 - 188), height: 16)
+            title.isHidden = colW - 106 - 188 < 60
             player.frame = NSRect(x: 8, y: ry + rowH + 4, width: colW - 4, height: max(60, h - (ry + rowH + 4) - 8))
         }
         ask.frame = NSRect(x: 34, y: 10, width: bar.frame.width - 80, height: 20)
@@ -715,6 +724,22 @@ final class StageLayer {
             items = parts.compactMap { ($0["src"] as? String).flatMap(URL.init(string:)).map { AVPlayerItem(url: $0) } }
         }
         for it in items { p.insert(it, after: nil) }
+        // The full film comes from the Mini. If it shows no picture within 5 s, say so and play
+        // the clip from this Mac instead of sitting on a blank player.
+        if filmMode {
+            let want = addr
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
+                guard let self, self.addr == want, self.filmMode, let it = p.currentItem else { return }
+                if it.status == .readyToPlay && it.presentationSize != .zero { return }
+                let local = self.parts.compactMap { ($0["src"] as? String).flatMap(URL.init(string:)) }
+                guard !local.isEmpty else { self.mic.stringValue = "The full film isn't reachable (Mini) and no clip is on this Mac"; self.setPlaceholder(self.mic.stringValue); return }
+                self.filmMode = false; p.pause(); p.removeAllItems()
+                self.items = local.map { AVPlayerItem(url: $0) }
+                for x in self.items { p.insert(x, after: nil) }
+                self.setPart(0); p.play()
+                self.mic.stringValue = "Full film not reachable — playing the clip from this Mac"; self.setPlaceholder(self.mic.stringValue)
+            }
+        }
         p.actionAtItemEnd = continuous ? .advance : .pause
         let who = a["guest"] as? String ?? ""
         if let g = a["voice"] as? String, let wk = a["work"] as? String { loadFilmTranscript(guest: g, work: wk) }
@@ -780,7 +805,7 @@ final class StageLayer {
     let ps: NSParagraphStyle = { let p = NSMutableParagraphStyle(); p.paragraphSpacing = 10; p.lineSpacing = 3; return p }()
     func lineAttrs(_ i: Int, k: Int) -> [NSAttributedString.Key: Any] {
         [.font: NSFont.systemFont(ofSize: 14), .foregroundColor: NSColor.white.withAlphaComponent(i < k ? 0.5 : 0.7),
-         .paragraphStyle: ps, .link: "goto:\(filmLines[i].0)"]
+         .paragraphStyle: ps]
     }
     /// Draw the whole transcript ONCE per film; afterwards only the spoken line is restyled,
     /// so a selection you are making is never wiped.
@@ -821,7 +846,7 @@ final class StageLayer {
         if k >= 0 {
             let r = lineRanges[k], ns = filmLines[k].2 as NSString, link = "goto:\(filmLines[k].0)"
             ts.setAttributes([.font: NSFont.systemFont(ofSize: 14), .foregroundColor: NSColor.white.withAlphaComponent(0.85), .backgroundColor: NSColor.systemYellow.withAlphaComponent(0.12),
-                              .paragraphStyle: ps, .link: link], range: r)
+                              .paragraphStyle: ps], range: r)
             var loc = 0, j = 0
             for w in ns.components(separatedBy: " ") {
                 let wr = NSRange(location: r.location + loc, length: (w as NSString).length)
@@ -834,13 +859,58 @@ final class StageLayer {
         ts.endEditing()
         litLine = k; litWord = wk
         // keep the spoken line in the MIDDLE — unless you are selecting text in the sidebar
-        if k >= 0, lineChanged, sideText.selectedRange().length == 0, let lm = sideText.layoutManager, let tc = sideText.textContainer {
+        if k >= 0, lineChanged, !userInSidebar, let lm = sideText.layoutManager, let tc = sideText.textContainer {
             lm.ensureLayout(for: tc)
             let rr = lm.boundingRect(forGlyphRange: lm.glyphRange(forCharacterRange: lineRanges[k], actualCharacterRange: nil), in: tc)
             let vis = sideScroll.contentView.bounds.height
             let y = max(0, min(rr.midY + sideText.textContainerInset.height - vis / 2, sideText.frame.height - vis))
             sideScroll.contentView.scroll(to: NSPoint(x: 0, y: y)); sideScroll.reflectScrolledClipView(sideScroll.contentView)
         }
+    }
+    /// One button: the transcript's file path on this Mac, then the full transcript, to the clipboard.
+    /// The file is the merlib-dump source transcript when the person has one, else a copy Mirror keeps.
+    @objc func copyTranscript() {
+        guard !filmLines.isEmpty else { mic.stringValue = "No transcript loaded"; setPlaceholder(mic.stringValue); return }
+        let text = sideText.string
+        let parts = filmKey.split(separator: "/", maxSplits: 1).map(String.init)
+        let work = (parts.last ?? filmKey).replacingOccurrences(of: "ep:", with: "")
+        let safe = work.replacingOccurrences(of: "/", with: "-")
+        let fm = FileManager.default, home = fm.homeDirectoryForCurrentUser
+        var url: URL? = nil
+        if parts.count == 2 {
+            let m = home.appendingPathComponent("work/merlib-dump/sources/\(parts[0].split(separator: "-").last ?? "")/video/\(safe).txt")
+            if fm.fileExists(atPath: m.path) { url = m }
+        }
+        if url == nil {
+            let dir = home.appendingPathComponent("Library/Application Support/Mirror/transcripts")
+            try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+            let f = dir.appendingPathComponent("\(safe).txt")
+            try? (title.stringValue + "\n\n" + text + "\n").write(to: f, atomically: true, encoding: .utf8)
+            url = f
+        }
+        let pb = NSPasteboard.general; pb.clearContents()
+        pb.setString((url?.path ?? "") + "\n\n" + text, forType: .string)
+        mic.stringValue = "Copied: path + full transcript (\(text.split(separator: " ").count) words)"; setPlaceholder(mic.stringValue)
+    }
+    func playFromChar(_ c: Int) {
+        guard let t = filmTimeAt(c) else { return }
+        if playlistMode || filmMode {
+            player.player?.seek(to: CMTime(seconds: max(0, t - 0.05), preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+            player.player?.play()
+        } else { expectAnswer = true; call("/goto?t=\(t)") }
+    }
+    func selectionMade(_ r: NSRange) {
+        guard r.length > 0, let a = filmTimeAt(r.location), let b = filmTimeAt(r.location + r.length) else { return }
+        let n = (sideText.string as NSString).substring(with: r).split(whereSeparator: { $0 == " " || $0 == "\n" }).count
+        mic.stringValue = String(format: "Selected %d words (%d:%02d–%d:%02d) — ⌥S keeps it as an answer", n,
+                                 Int(a) / 60, Int(a) % 60, Int(b) / 60, Int(b) % 60)
+        setPlaceholder(mic.stringValue)
+    }
+    /// You are working in the sidebar (pointer over it with text selected): don't scroll under you.
+    var userInSidebar: Bool {
+        guard sideText.selectedRange().length > 0, let w = side.window else { return false }
+        let r = w.convertToScreen(side.convert(side.bounds, to: nil))
+        return r.contains(NSEvent.mouseLocation)
     }
     /// Film time at a character of the sidebar text: its line's t0 + its share of the line.
     func filmTimeAt(_ c: Int) -> Double? {
@@ -1004,6 +1074,33 @@ final class StageLayer {
         guard filmLines.isEmpty else { return }   // the whole film's transcript owns the sidebar
         sideText.textStorage?.setAttributedString(t)
         if lit >= 0 { sideText.scrollRangeToVisible(litRange) }
+    }
+}
+
+/// The sidebar's text: behaves like the ray-graph editor's transcript.
+final class WordTextView: NSTextView {
+    var onClick: ((Int) -> Void)?
+    var onSelect: ((NSRange) -> Void)?
+    var anchor: Int?
+    func wordRange(at c: Int) -> NSRange {
+        let ns = string as NSString
+        guard ns.length > 0 else { return NSRange(location: 0, length: 0) }
+        return selectionRange(forProposedRange: NSRange(location: min(max(0, c), ns.length - 1), length: 0), granularity: .selectByWord)
+    }
+    override func mouseDown(with e: NSEvent) {
+        let c = characterIndexForInsertion(at: convert(e.locationInWindow, from: nil))
+        if e.modifierFlags.contains(.shift), let a = anchor {
+            let w0 = wordRange(at: min(a, c)), w1 = wordRange(at: max(a, c) - (c > a ? 1 : 0))
+            let r = NSUnionRange(w0, w1)
+            setSelectedRange(r); onSelect?(r); return
+        }
+        anchor = c
+        super.mouseDown(with: e)                 // tracks a drag until mouse-up
+        let sel = selectedRange()
+        if sel.length == 0 { onClick?(c); return }
+        // snap the dragged selection to whole words
+        let r = NSUnionRange(wordRange(at: sel.location), wordRange(at: sel.location + sel.length - 1))
+        setSelectedRange(r); anchor = sel.location; onSelect?(r)
     }
 }
 

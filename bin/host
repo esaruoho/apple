@@ -261,6 +261,15 @@ def _answer():
     for x in cand: x["head"] = faces.get(clip_file(x) or "", 0) >= 0.5
     if S.get("heads", True) and any(x["head"] for x in cand):
         cand = [x for x in cand if x["head"]] + [x for x in cand if not x["head"]]
+    # Trust nothing blindly: the pack's index sometimes files a passage under the WRONG film.
+    for x in cand[:12]: verify_place(guest, x)
+    # Your WORDS first: an answer that actually says "node" beats one that only feels close to it.
+    want = {norm(w) for w in q.split() if norm(w) and norm(w) not in STOP}
+    if want:
+        def said(x):
+            have = {norm(w) for w in (x.get("text", "") + " " + x.get("stored_text", "")).split()}
+            return sum(1 for w in want if w in have or any(len(w) > 4 and h.startswith(w[:-1]) for h in have))
+        cand.sort(key=lambda x: -said(x))          # stable: ties keep the ranker's / on-camera order
     for x in cand:
         if x.get("words"): x["at"] = locate(x, q)
     with lock:
@@ -272,7 +281,7 @@ def _answer():
     if ans: with_film(ans[0])
     with lock:
         for x in ans:
-            if not x.get("reel") and not x.get("pick"): x["src"] = A.freezeflow + x["local"] if x.get("local") else None
+            if not x.get("reel") and not x.get("pick"): x["src"] = A.freezeflow + x["local"] if x.get("local") else x.get("film_src")
             x["guest"] = S["voices"].get(guest, guest); x["question"] = q
         S["answers"], S["index"] = ans, 0
         S["heard"], S["heard_partial"] = [], ""
@@ -538,6 +547,71 @@ def film_src(stem):
     for c in (stem, re.sub(r"[^a-z0-9]+", "", stem.lower()), stem.rsplit("__", 1)[-1]):
         if c in k: return A.films + "/film/" + urllib.parse.quote(k[c])
     return None
+
+_film_words = {}
+def film_words(guest, stem):
+    """[(normalised word, start)] of a whole film, from its word-timed transcript (cached)."""
+    key = (guest, stem)
+    if key not in _film_words:
+        pack = FF.PACKS / guest if FF else Path.home() / "work/convey-packs" / guest
+        f = next(iter(sorted(pack.glob(f"corpus/*/{stem}.words.json"))), None)
+        if not f:
+            rg = Path.home() / "work/ray-graph/media/videos" / f"{stem}_words.json"
+            f = rg if rg.is_file() else None
+        W = json.loads(f.read_text()).get("words", []) if f else []
+        _film_words[key] = [(norm(str(w.get("word", ""))), float(w["start"])) for w in W if norm(str(w.get("word", "")))]
+    return _film_words[key]
+
+import bisect
+_film_text = {}
+def _text_of(guest, stem):
+    """A film's words as one normalised string + each word's char offset, for fast phrase search."""
+    key = (guest, stem)
+    if key not in _film_text:
+        ws = film_words(guest, stem); offs, parts, at = [], [], 0
+        for w, _ in ws: offs.append(at); parts.append(w); at += len(w) + 1
+        _film_text[key] = (" ".join(parts), offs, ws)
+    return _film_text[key]
+
+def _find(guest, stem, probes, lo=None, hi=None):
+    """Start time of the first probe phrase spoken in this film (within lo..hi if given)."""
+    text, offs, ws = _text_of(guest, stem)
+    if not text: return None
+    for pr in probes:
+        ph = " ".join(pr); i = text.find(ph)
+        while i >= 0:
+            if (i == 0 or text[i - 1] == " "):
+                k = bisect.bisect_left(offs, i)
+                if k < len(ws):
+                    t = ws[k][1] - sum(1 for _ in range(0))   # start of the probe word
+                    if lo is None or lo <= t <= hi: return t
+            i = text.find(ph, i + 1)
+    return None
+
+def verify_place(guest, x):
+    """Is this answer's text really spoken in ITS film near t0? If not, find the film that says it
+    and repoint the answer there (work, t0, film) — so the picture matches the words.
+    Transcriptions differ slightly between copies, so several 5-word windows are tried."""
+    if x.get("reel") or x.get("pick"): return
+    words = [norm(w) for w in x.get("stored_text", x.get("text", "")).split() if norm(w)]
+    if len(words) < 5: return
+    probes = [words[i:i + 5] for i in range(0, min(len(words) - 4, 16), 2)]
+    work, t0 = x.get("work", ""), float(x.get("t0", 0))
+    if _find(guest, work, probes, t0 - 90, t0 + 90) is not None: return   # confirmed in its own film
+    pack = FF.PACKS / guest if FF else None
+    for f in sorted(pack.glob("corpus/*/*.words.json")) if pack else []:
+        stem = f.name[:-len(".words.json")]
+        if stem == work: continue
+        t = _find(guest, stem, probes)
+        if t is not None:
+            # back up to where the probe sits inside the passage
+            d = float(x.get("t1", t0)) - t0
+            x.update(work=stem, t0=max(0, t - 2), t1=t + d, moved_from=work, local=None, cut=False)
+            x.pop("film_src", None); x.pop("follow", None); x.pop("words", None)
+            fs = film_src(stem)
+            if fs: x["film_src"] = fs
+            x["title"] = x.get("title", "").split(" · ")[0] + " · " + stem
+            return
 
 def transcript(guest, work):
     """The whole film's transcript, from its word-timed <work>.words.json in the pack, as lines
