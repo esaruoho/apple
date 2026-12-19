@@ -53,5 +53,7 @@ Feature: Mirror — a piece of glass showing the live screen behind it
   Scenario: Glass look — frosted ask capsule (click/type/talk; status as placeholder + coloured dot, no emoji, no black slab) and a frosted answer panel; caption white, spoken word underlined; "real words"/"text unverified" badge (screenshot 2026-12-19)
   @built
   Scenario: Enter on the glass (no click into the ask box) sends what you said or typed, same as Enter in the box (keyDown keyCode 36/76)
+  @built
+  Scenario: Asking (Enter, typed or spoken) fades the playing clip out — picture to 15% and sound to 0 over 0.6 s, then pauses (fadeOutForAsk); the answer fades in over 0.4 s (play)
   @untested
   Scenario: Per-window selection alignment and exact terminal copy, hand-tested by Esa

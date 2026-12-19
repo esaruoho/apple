@@ -378,7 +378,7 @@ final class GlassView: NSView {
         // so you never have to click into the field first.
         if e.keyCode == 36 || e.keyCode == 76 {
             if stage.ask.stringValue.trimmingCharacters(in: .whitespaces).isEmpty {
-                stage.bar.isHidden = false; stage.expectAnswer = true; stage.call("/answer")
+                stage.bar.isHidden = false; stage.fadeOutForAsk(); stage.expectAnswer = true; stage.call("/answer")
             } else { stage.submit() }
             return
         }
@@ -593,6 +593,19 @@ final class StageLayer {
         ask.stringValue += c
         ask.currentEditor()?.selectedRange = NSRange(location: ask.stringValue.count, length: 0)
     }
+    /// A question is on its way: fade the current clip (picture + sound) out over ~0.6 s and pause,
+    /// so it is clear something new is coming. play() fades the answer back in.
+    var fadeTimer: Timer?
+    func fadeOutForAsk() {
+        guard let p = player.player, !view.isHidden else { return }
+        fadeTimer?.invalidate()
+        NSAnimationContext.runAnimationGroup { $0.duration = 0.6; view.animator().alphaValue = 0.15 }
+        let v0 = p.volume; var k = 0
+        fadeTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] t in
+            k += 1; p.volume = max(0, v0 * (1 - Float(k) / 12))
+            if k >= 12 { t.invalidate(); p.pause(); self?.fadeTimer = nil }
+        }
+    }
     func submit() {
         let q = ask.stringValue.trimmingCharacters(in: .whitespaces)
         expectAnswer = true
@@ -600,6 +613,7 @@ final class StageLayer {
         ask.window?.makeFirstResponder(ask.window?.contentView)
         guard !q.isEmpty, let e = q.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) else { return }
         mic.stringValue = "Asking: \(q)"
+        fadeOutForAsk()
         call("/ask?q=" + e)
     }
     func call(_ path: String) {
@@ -654,7 +668,10 @@ final class StageLayer {
         playlistMode = false
         guard let p = player.player as? AVQueuePlayer else { return }
         if let b = boundary { p.removeTimeObserver(b); boundary = nil }
-        p.pause(); p.removeAllItems()
+        fadeTimer?.invalidate(); fadeTimer = nil
+        p.pause(); p.removeAllItems(); p.volume = 1
+        view.alphaValue = 0
+        NSAnimationContext.runAnimationGroup { $0.duration = 0.4; view.animator().alphaValue = 1 }
         var first = a; first["src"] = url.absoluteString
         parts = [first] + (a["follow"] as? [[String: Any]] ?? [])
         // The FULL film from the Mini when it has it (context, seek anywhere); else the clips, queued.
@@ -837,7 +854,7 @@ final class AskDelegate: NSObject, NSTextFieldDelegate {
         if sel == #selector(NSResponder.insertNewline(_:)) {
             // Enter with an empty field sends what you SAID (shown in the field); otherwise what you typed.
             if stage?.ask.stringValue.trimmingCharacters(in: .whitespaces).isEmpty ?? true {
-                stage?.expectAnswer = true; stage?.call("/answer"); c.window?.makeFirstResponder(c.window?.contentView)
+                stage?.fadeOutForAsk(); stage?.expectAnswer = true; stage?.call("/answer"); c.window?.makeFirstResponder(c.window?.contentView)
             } else { stage?.submit() }
             return true
         }
