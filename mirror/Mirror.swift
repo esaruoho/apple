@@ -8,6 +8,7 @@ import ScreenCaptureKit
 import CoreMedia
 import VisionKit
 import CoreImage
+import Vision
 
 final class GlassWindow: NSWindow {
     override var canBecomeKey: Bool { true }   // borderless windows can't by default
@@ -111,6 +112,11 @@ final class GlassView: NSView {
     let analyzer = ImageAnalyzer()
     let ciContext = CIContext()
     let grip = GripView()
+    /// Pinned highlights: every finished selection stays painted on the snapshot (until Space
+    /// re-snaps), so a new click-drag never makes the earlier ones disappear.
+    let pins = CALayer()
+    var lineBoxes: [CGRect] = []        // text lines of the snapshot, view coords (Vision)
+    var dragStart: CGPoint?
     var latest: IOSurface?
     var analyzing = false
     var hovering = false
@@ -133,11 +139,19 @@ final class GlassView: NSView {
                         NSColor.white.withAlphaComponent(0.06).cgColor]
         sheen.startPoint = CGPoint(x: 0, y: 1); sheen.endPoint = CGPoint(x: 1, y: 0)
         layer!.addSublayer(sheen)
+        layer!.addSublayer(pins)
         addSubview(grip)
         // Mouse-up after a drag on the glass = a finished selection → remember it.
+        NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] e in
+            if let self, e.window === self.window { self.dragStart = self.convert(e.locationInWindow, from: nil) }
+            return e
+        }
         NSEvent.addLocalMonitorForEvents(matching: .leftMouseUp) { [weak self] e in
-            if let self, e.window === self.window {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { if self.anySelection { self.rememberSelection() } }
+            if let self, e.window === self.window, let a = self.dragStart {
+                let b = self.convert(e.locationInWindow, from: nil)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                    if self.anySelection { self.pin(from: a, to: b) }
+                }
             }
             return e
         }
@@ -150,6 +164,7 @@ final class GlassView: NSView {
     func layoutSublayers() {
         CATransaction.begin(); CATransaction.setDisableActions(true)
         image.frame = bounds; sheen.frame = bounds
+        pins.frame = bounds; pins.isHidden = mirrored
         grip.frame = NSRect(x: 0, y: bounds.height - 14, width: bounds.width, height: 14)
         for (o, _) in overlays { o.isHidden = mirrored }
         image.setAffineTransform(mirrored ? CGAffineTransform(scaleX: -1, y: 1) : .identity)
@@ -162,6 +177,7 @@ final class GlassView: NSView {
         hovering = false
         if !anySelection { frozen = false; clearOverlays() }
     }
+    func clearPins() { pins.sublayers?.forEach { $0.removeFromSuperlayer() } }
     func clearOverlays() { for (o, _) in overlays { o.removeFromSuperview() }; overlays = [] }
     /// Live frame from the stream; ignored while frozen.
     func show(_ surf: IOSurface) {
@@ -177,7 +193,7 @@ final class GlassView: NSView {
         let ci = CIImage(ioSurface: surf)
         guard let full = ciContext.createCGImage(ci, from: ci.extent) else { return }
         frozen = true
-        clearOverlays()
+        clearOverlays(); clearPins(); lineBoxes = []; lastSaved = ""
         CATransaction.begin(); CATransaction.setDisableActions(true)
         image.contents = full
         CATransaction.commit()
@@ -238,6 +254,7 @@ final class GlassView: NSView {
                       let a = try? await analyzer.analyze(crop, orientation: .up, configuration: .init([.text]))
                 else { continue }
                 results.append((a, r))
+                lineBoxes += Self.lines(in: crop, region: r.rect)
             }
             guard frozen else { return }
             clearOverlays()
@@ -249,6 +266,40 @@ final class GlassView: NSView {
                 return (o, r)
             }
         }
+    }
+
+    /// Text-line rectangles in a crop, mapped into view coordinates.
+    static func lines(in img: CGImage, region: CGRect) -> [CGRect] {
+        let req = VNRecognizeTextRequest(); req.recognitionLevel = .fast; req.usesLanguageCorrection = false
+        try? VNImageRequestHandler(cgImage: img).perform([req])
+        return (req.results ?? []).map { o in
+            let b = o.boundingBox   // normalized, bottom-left: same orientation as the view
+            return CGRect(x: region.minX + b.minX * region.width, y: region.minY + b.minY * region.height,
+                          width: b.width * region.width, height: b.height * region.height)
+        }
+    }
+    /// Paint the drag from a to b as a lasting highlight, following the text lines like a selection.
+    func pin(from a: CGPoint, to b: CGPoint) {
+        let (top, bot) = a.y >= b.y ? (a, b) : (b, a)      // view coords: larger y = higher
+        let hit = lineBoxes.filter { $0.maxY >= bot.y && $0.minY <= top.y }
+                           .sorted { $0.midY > $1.midY }
+        var rects: [CGRect] = []
+        for (i, l) in hit.enumerated() {
+            var x0 = l.minX, x1 = l.maxX
+            let first = i == 0, last = i == hit.count - 1
+            if first && last { x0 = max(l.minX, min(a.x, b.x)); x1 = min(l.maxX, max(a.x, b.x)) }
+            else if first { x0 = max(l.minX, top.x) }
+            else if last { x1 = min(l.maxX, bot.x) }
+            if x1 - x0 > 2 { rects.append(CGRect(x: x0, y: l.minY - 1, width: x1 - x0, height: l.height + 2)) }
+        }
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        for r in rects {
+            let h = CALayer(); h.frame = r; h.cornerRadius = 3
+            h.backgroundColor = NSColor.systemYellow.withAlphaComponent(0.35).cgColor
+            pins.addSublayer(h)
+        }
+        CATransaction.commit()
+        rememberSelection()
     }
 
     /// Every finished selection is remembered: clipboard + appended to the clip log.
@@ -447,7 +498,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     ("arrow.left.and.right.righttriangle.left.righttriangle.right", "F flips it into a true mirror"),
                     ("sparkles", "G toggles the glass sheen"),
                     ("contextualmenu.and.cursorarrow", "Right-click for the menu"),
-                    ("pause.circle", "Pointer on the glass = it holds still, so you select exactly what you see; Space re-snaps"),
+                    ("pause.circle", "Pointer on the glass = it holds still; every selection stays highlighted in yellow; Space takes a fresh snapshot"),
                     ("text.cursor", "Drag over text to select: it is copied AND saved automatically (green flash); real text from Terminal/iTerm2"),
                     ("list.bullet.clipboard", "Right-click ▸ Show Saved Clips"),
                     ("escape", "Esc closes")],
