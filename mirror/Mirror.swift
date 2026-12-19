@@ -155,7 +155,9 @@ final class GlassView: NSView {
         image.setAffineTransform(mirrored ? CGAffineTransform(scaleX: -1, y: 1) : .identity)
         CATransaction.commit()
     }
-    override func mouseEntered(with e: NSEvent) { hovering = true; freezeAndRead() }
+    // Re-entering a glass that is already frozen must NOT re-snap: that rebuilds the text
+    // overlays and kills anything they own (share sheet, Look Up, context menu).
+    override func mouseEntered(with e: NSEvent) { hovering = true; if !frozen { freezeAndRead() } }
     override func mouseExited(with e: NSEvent) {
         hovering = false
         if !anySelection { frozen = false; clearOverlays() }
