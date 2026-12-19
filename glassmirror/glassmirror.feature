@@ -44,5 +44,21 @@ Feature: GlassMirror — a mirror in a pane of Liquid Glass, nothing else
     And "Show Whole Picture" switches to aspect-fit so a full page is not cropped
     # bug 2026-12-19: phone feed came in mirrored (backwards text) and sideways
 
+  @built
+  Scenario: Right-click ▸ Scan Book scans from the mirror's own frames
+    Given any camera or the iPhone screen is showing
+    When I choose Scan Book and hold each page still
+    Then shared/BookScanEngine.swift captures, reads and adds it to ~/Documents/BookScan/book-<date>/
+    And a capsule on the glass shows the status and page count
+    And Take Page Now / Undo Last Page / Pause / Finish Scan are in the right-click menu
+    And Finish Scan writes the PDF and opens it (an empty scan folder is removed)
+    # one app owns the phone, so viewing and scanning no longer fight over it
+
+  @untested
+  Scenario: iPhone Camera app buttons are ignored on a phone-screen feed
+    Given the source is the iPhone screen and "Ignore iPhone Camera App Buttons" is on
+    Then only y 0.25–0.88 of the frame (the viewfinder) is analysed
+    # geometry guessed for an iPhone 16 Pro in portrait — tune after the first real scan
+
   @untested
   Scenario: Run on the Mini (macOS 26) to see real Liquid Glass

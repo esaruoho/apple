@@ -51,3 +51,16 @@ Feature: Wave the iPhone at book pages and get a live, searchable PDF
   @sim-verified
   Scenario: bookscan --list shows the iPhone screen
     Then it lists "esaiPhone16Pro [iPhone/iPad screen — use --screen]" (verified 2026-12-19)
+
+  # 2026-12-19 — engine split (analysis/glassmirror-bookscan-architecture-2026-12-19.md)
+  @sim-verified
+  Scenario: The scanning core is one shared engine
+    Given shared/BookScanEngine.swift holds steady/new-page detection, flatten, upright, OCR, PDF/TXT, undo
+    Then bookscan/main.swift (CLI + window) and GlassMirror both drive the same engine
+    And bookscan/tests/run.sh feeds synthetic pages headlessly: capture once, no duplicate while held,
+      re-arm on page turn, undo, re-capture, TXT has both pages, PDF + 2 JPEGs written — 8/8 pass
+    And bookscan/build.sh refuses to finish if that test fails
+
+  @built
+  Scenario: Fixed-geometry crop for the iPhone Camera app (engine.cropRect)
+    Then frames can be cropped to a normalised rect before analysis (never by brightness)

@@ -6,7 +6,7 @@
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 BIN="$REPO/bookscan/BookScan.app/Contents/MacOS/bookscan"
-if [[ ! -x "$BIN" || "$REPO/bookscan/BookScan.swift" -nt "$BIN" ]]; then
+if [[ ! -x "$BIN" || "$REPO/bookscan/main.swift" -nt "$BIN" || "$REPO/shared/BookScanEngine.swift" -nt "$BIN" ]]; then
   bash "$REPO/bookscan/build.sh" >&2
 fi
 exec "$BIN" "$@"

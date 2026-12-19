@@ -1,6 +1,7 @@
 // GlassMirror.app — a mirror, and nothing else. The front camera fills the window, flipped
 // like a real mirror, inside a Liquid Glass frame (macOS 26; blur material on older macOS).
-// Drag anywhere to move, resize from the edges. ⌘? = Help. Report card: glassmirror.feature
+// Drag anywhere to move, resize from the edges. Right-click ▸ Scan Book runs the shared
+// BookScanEngine (shared/BookScanEngine.swift) on the frames the mirror already shows. ⌘? = Help. Report card: glassmirror.feature
 import SwiftUI
 import AVFoundation
 
@@ -16,6 +17,51 @@ final class Camera: ObservableObject {
     @Published var rotation = 0            // per device, degrees 0/90/180/270, remembered
     @Published var fit = false             // show the whole picture instead of filling the glass
     private let q = DispatchQueue(label: "glassmirror.camera")
+
+    // ---- Scan Book (shared/BookScanEngine.swift — the same engine bin/bookscan uses) ----
+    @Published var scanning = false
+    @Published var scanStatus = ""
+    @Published var scanPages = 0
+    @Published var cropChrome = true          // cut the iPhone Camera app's buttons off a phone-screen feed
+    @Published var isScreenDevice = false
+    private let videoOut = AVCaptureVideoDataOutput()
+    private let frameQ = DispatchQueue(label: "glassmirror.scan")
+    private var engine: BookScanEngine?
+    /// iPhone Camera app (portrait): top bar ≈ top 12 %, shutter + mode strip ≈ bottom 25 %.
+    /// Fixed geometry, never brightness (a page can itself be dark). Normalised, origin bottom-left.
+    static let cameraAppViewfinder = CGRect(x: 0, y: 0.25, width: 1, height: 0.63)
+
+    func startScan() {
+        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd-HHmmss"
+        let e = BookScanEngine(bookName: "book-" + f.string(from: Date()),
+                               outRoot: NSHomeDirectory() + "/Documents/BookScan")
+        e.cropRect = (isScreenDevice && cropChrome) ? Camera.cameraAppViewfinder : nil
+        e.onStatus = { s, _ in DispatchQueue.main.async { self.scanStatus = s.trimmingCharacters(in: .whitespacesAndNewlines) } }
+        e.onCapture = { _, n in DispatchQueue.main.async { self.scanPages = n } }
+        engine = e
+        scanPages = 0; scanStatus = "📖 Show me a page"; scanning = true
+        videoOut.alwaysDiscardsLateVideoFrames = true
+        videoOut.setSampleBufferDelegate(e, queue: frameQ)
+        q.async {
+            self.session.beginConfiguration()
+            if !self.session.outputs.contains(self.videoOut), self.session.canAddOutput(self.videoOut) { self.session.addOutput(self.videoOut) }
+            self.session.commitConfiguration()
+        }
+    }
+    func takePageNow() { engine?.takeNow() }
+    func undoPage() { engine?.undo(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { self.scanPages = self.engine?.pagesCount ?? 0 } }
+    func togglePause() { engine?.togglePause() }
+    func finishScan() {
+        videoOut.setSampleBufferDelegate(nil, queue: nil)
+        guard let e = engine else { return }
+        engine = nil; scanning = false
+        DispatchQueue.global(qos: .userInitiated).async {
+            let n = e.finish()
+            DispatchQueue.main.async {
+                if n > 0 { NSWorkspace.shared.open(e.pdfURL) } else { try? FileManager.default.removeItem(at: e.bookDir) }
+            }
+        }
+    }
     private var obs: [NSObjectProtocol] = []
 
     init() {
@@ -74,7 +120,10 @@ final class Camera: ObservableObject {
         session.commitConfiguration()
         if !session.isRunning { session.startRunning() }
         let isWebcam = d.deviceType == .builtInWideAngleCamera
+        let screen = d.hasMediaType(.muxed)
         DispatchQueue.main.async {
+            self.isScreenDevice = screen
+            self.engine?.cropRect = (screen && self.cropChrome) ? Camera.cameraAppViewfinder : nil
             self.currentID = d.uniqueID
             let ud = UserDefaults.standard
             self.flipped = ud.object(forKey: "flip." + d.uniqueID) as? Bool ?? isWebcam
@@ -158,12 +207,33 @@ struct ContentView: View {
                 Button("Rotate Left ↺") { camera.rotate(by: -90) }
                 Toggle("Show Whole Picture", isOn: $camera.fit)
                 Divider()
+                if camera.scanning {
+                    Button("Take Page Now") { camera.takePageNow() }
+                    Button("Undo Last Page") { camera.undoPage() }
+                    Button("Pause / Resume Scan") { camera.togglePause() }
+                    Button("Finish Scan — Open PDF (\(camera.scanPages) pages)") { camera.finishScan() }
+                } else {
+                    Button("Scan Book") { camera.startScan() }
+                }
+                if camera.isScreenDevice {
+                    Toggle("Ignore iPhone Camera App Buttons", isOn: $camera.cropChrome)
+                }
+                Divider()
                 Section("Camera") {
                     ForEach(camera.devices, id: \.uniqueID) { d in
                         Toggle(d.localizedName, isOn: Binding(
                             get: { camera.currentID == d.uniqueID },
                             set: { if $0 { camera.select(d.uniqueID) } }))
                     }
+                }
+            }
+            .overlay(alignment: .bottom) {
+                if camera.scanning {
+                    Text(camera.scanPages > 0 ? "\(camera.scanStatus)  ·  \(camera.scanPages) pages" : camera.scanStatus)
+                        .font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
+                        .padding(.horizontal, 14).padding(.vertical, 8)
+                        .background(.black.opacity(0.55), in: Capsule())
+                        .padding(.bottom, 14)
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: 22))
@@ -175,6 +245,7 @@ struct ContentView: View {
                 AppHelpView(appName: "GlassMirror",
                             tagline: "A mirror in a pane of Liquid Glass. Nothing else.",
                             usage: [("hand.draw", "Drag anywhere to move it; drag an edge to resize"),
+                                    ("book", "Right-click ▸ Scan Book: hold each page still in the mirror; it is captured, read and added to a searchable PDF (~/Documents/BookScan). Finish Scan opens the PDF. With an iPhone screen, frame and focus in the iPhone Camera app."),
                                     ("rotate.right", "Right-click: Rotate Left/Right turns a sideways phone upright and stays that way — remembered per camera. Show Whole Picture stops cropping (e.g. a full book page)."),
                                     ("camera", "Right-click: Flip on/off (webcam starts flipped, a phone does not — text reads right), and pick the camera — webcam, USB camera, Continuity Camera iPhone, or a USB-wired iPhone screen. A newly plugged device takes over by itself.")],
                             note: "Liquid Glass needs macOS 26; older macOS shows a frosted frame.")

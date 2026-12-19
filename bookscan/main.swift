@@ -1,4 +1,5 @@
-// BookScan — "show the book to the agent".
+// BookScan — "show the book to the agent". CLI + window front-end; the scanning itself is
+// shared/BookScanEngine.swift (also used by GlassMirror's Scan Book…).
 // Wave the iPhone (Continuity Camera) at a page; when the page is steady and NEW,
 // it is captured, perspective-flattened, OCR'd on the Neural Engine, and appended
 // to a searchable PDF that is rewritten after every page. You hear "next" when the
@@ -92,267 +93,21 @@ guard let device = pickDevice() else {
     exit(2)
 }
 
-// ---- output ------------------------------------------------------------------
-let bookDir = URL(fileURLWithPath: outRoot).appendingPathComponent(bookName)
-let pagesDir = bookDir.appendingPathComponent("pages")
-try? FileManager.default.createDirectory(at: pagesDir, withIntermediateDirectories: true)
-let pdfURL = bookDir.appendingPathComponent("\(bookName).pdf")
-let txtURL = bookDir.appendingPathComponent("\(bookName).txt")
-
-// ---- log (so a session that captures nothing can be diagnosed) ----
-let logURL = bookDir.appendingPathComponent("bookscan.log")
-FileManager.default.createFile(atPath: logURL.path, contents: nil)
-let logHandle = try? FileHandle(forWritingTo: logURL)
-func logLine(_ s: String) { logHandle?.write((String(format: "%.2f ", Date().timeIntervalSince1970) + s + "\n").data(using: .utf8)!) }
-
-// ---- feedback ----------------------------------------------------------------
-func sound(_ name: String) { NSSound(named: NSSound.Name(name))?.play() }
+// ---- the engine (shared/BookScanEngine.swift) -----------------------------------
+let engine = BookScanEngine(bookName: bookName, outRoot: outRoot)
+engine.steadySecs = steadySecs; engine.sameThresh = sameThresh; engine.steadyMotion = steadyMotion
+engine.speak = speak
+let bookDir = engine.bookDir, pdfURL = engine.pdfURL, txtURL = engine.txtURL
+var onStatus: ((String) -> Void)? = nil      // the preview window's big status line
+engine.onStatus = { s, isAnnouncement in
+    if let f = onStatus { DispatchQueue.main.async { f(s.trimmingCharacters(in: .whitespacesAndNewlines)) } }
+    FileHandle.standardError.write((isAnnouncement ? "\r\u{1B}[2K\(s)\n" : "\r\u{1B}[2K\(s)").data(using: .utf8)!)
+}
+func announce(_ s: String) { engine.announce(s) }
 func say(_ s: String) {
     guard speak else { return }
     let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/say"); p.arguments = [s]
     try? p.run()
-}
-var lastStatus = ""
-var onStatus: ((String) -> Void)? = nil      // the preview window's big status line
-func status(_ s: String) {
-    guard s != lastStatus else { return }
-    lastStatus = s
-    if let f = onStatus { DispatchQueue.main.async { f(s) } }
-    FileHandle.standardError.write("\r\u{1B}[2K\(s)".data(using: .utf8)!)
-}
-func announce(_ s: String) { if let f = onStatus { DispatchQueue.main.async { f(s.trimmingCharacters(in: .whitespacesAndNewlines)) } }; FileHandle.standardError.write("\r\u{1B}[2K\(s)\n".data(using: .utf8)!); lastStatus = "" }
-
-// ---- pages -------------------------------------------------------------------
-struct Line: Codable { let text: String; let x, y, w, h: Double }   // normalised, origin bottom-left
-struct Page { let jpg: URL; let width: Int; let height: Int; var lines: [Line] }
-var pages: [Page] = []
-let pagesLock = NSLock()
-
-func words(_ s: String) -> Set<String> {
-    Set(s.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init).filter { $0.count > 2 })
-}
-func overlap(_ a: Set<String>, _ b: Set<String>) -> Double {
-    if a.isEmpty || b.isEmpty { return 0 }
-    return Double(a.intersection(b).count) / Double(min(a.count, b.count))
-}
-
-// The phone is usually held in portrait while the frames arrive landscape, so the
-// page comes out sideways. Vertical text lines (boxes taller than wide) → try both
-// 90° turns and keep the one the fast OCR reads best. Returns the upright image
-// plus its fast-OCR lines (reused for the duplicate check).
-let rotCtx = CIContext()
-func rotated(_ cg: CGImage, _ o: CGImagePropertyOrientation) -> CGImage {
-    let im = CIImage(cgImage: cg).oriented(o)
-    return rotCtx.createCGImage(im, from: im.extent) ?? cg
-}
-func readScore(_ ls: [Line]) -> Int { ls.reduce(0) { $0 + $1.text.filter(\.isLetter).count } }
-func upright(_ cg: CGImage) -> (CGImage, [Line]) {
-    let first = ocr(cg, fast: true)
-    let tall = first.filter { $0.h * Double(cg.height) > $0.w * Double(cg.width) }.count
-    if first.count >= 3 && tall * 2 < first.count { return (cg, first) }   // already horizontal
-    var best = (cg, first, readScore(first))
-    for o in [CGImagePropertyOrientation.right, .left, .down] {
-        let r = rotated(cg, o); let ls = ocr(r, fast: true); let sc = readScore(ls)
-        if sc > best.2 { best = (r, ls, sc) }
-    }
-    return (best.0, best.1)
-}
-
-func ocr(_ cg: CGImage, fast: Bool) -> [Line] {
-    let req = VNRecognizeTextRequest()
-    req.recognitionLevel = fast ? .fast : .accurate
-    req.usesLanguageCorrection = !fast
-    try? VNImageRequestHandler(cgImage: cg).perform([req])
-    return (req.results ?? []).compactMap { o in
-        guard let t = o.topCandidates(1).first?.string else { return nil }
-        let b = o.boundingBox
-        return Line(text: t, x: b.minX, y: b.minY, w: b.width, h: b.height)
-    }
-}
-
-// Rewrites the whole PDF: page JPEGs pass through un-recompressed (DCT passthrough),
-// with an invisible text layer so the PDF is searchable/selectable.
-func writePDF() {
-    pagesLock.lock(); let snap = pages; pagesLock.unlock()
-    let tmp = pdfURL.deletingLastPathComponent().appendingPathComponent(".\(bookName).pdf.tmp")
-    guard let ctx = CGContext(tmp as CFURL, mediaBox: nil, nil) else { return }
-    for p in snap {
-        // 150 dpi-ish page size: points = pixels * 72/150
-        let scale = 72.0 / 150.0
-        var box = CGRect(x: 0, y: 0, width: Double(p.width) * scale, height: Double(p.height) * scale)
-        ctx.beginPage(mediaBox: &box)
-        if let prov = CGDataProvider(url: p.jpg as CFURL),
-           let img = CGImage(jpegDataProviderSource: prov, decode: nil, shouldInterpolate: true, intent: .defaultIntent) {
-            ctx.draw(img, in: box)
-        }
-        ctx.setTextDrawingMode(.invisible)
-        for l in p.lines {
-            let r = CGRect(x: l.x * box.width, y: l.y * box.height, width: l.w * box.width, height: l.h * box.height)
-            let font = CTFontCreateWithName("Helvetica" as CFString, max(r.height * 0.8, 1), nil)
-            let attr = NSAttributedString(string: l.text, attributes: [.font: font])
-            let line = CTLineCreateWithAttributedString(attr)
-            let natural = CTLineGetTypographicBounds(line, nil, nil, nil)
-            ctx.saveGState()
-            ctx.textPosition = .zero
-            ctx.translateBy(x: r.minX, y: r.minY + r.height * 0.15)
-            if natural > 0 { ctx.scaleBy(x: r.width / natural, y: 1) }   // stretch to the box so selection lines up
-            CTLineDraw(line, ctx)
-            ctx.restoreGState()
-        }
-        ctx.endPage()
-    }
-    ctx.closePDF()
-    try? FileManager.default.removeItem(at: pdfURL)
-    try? FileManager.default.moveItem(at: tmp, to: pdfURL)
-    let text = snap.enumerated().map { "=== page \($0.offset + 1) ===\n" + $0.element.lines.map(\.text).joined(separator: "\n") }
-    try? text.joined(separator: "\n\n").write(to: txtURL, atomically: true, encoding: .utf8)
-}
-
-// ---- the watcher ---------------------------------------------------------------
-final class Watcher: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
-    let ci = CIContext()
-    var busy = false
-    var paused = false
-    var lastQuad: [CGPoint]? = nil
-    var steadySince: Date? = nil
-    var recentWords: [Set<String>] = []   // last 3 captured pages (duplicate guard)
-    var cooldownUntil = Date.distantPast
-    var frameN = 0
-    var recentQuick: [Set<String>] = []
-    // One shot per page: after a capture we are DISARMED until the page changes —
-    // it leaves the view, moves a lot, or its text differs. Holding still never re-shoots.
-    var armed = true
-    var capturedQuad: [CGPoint]? = nil
-    var lostSince: Date? = nil
-    var lastCompare = Date.distantPast
-    var forceNext = false
-    var onQuad: (([CGPoint]?, NSColor) -> Void)? = nil
-    var frameSize = CGSize(width: 16, height: 9)   // size of the (already rotated) analysed frame
-    var onCapture: ((CGImage, Int) -> Void)? = nil
-
-    // Whole-picture motion: mean brightness change of a 48×36 thumbnail between
-    // analysed frames (0…255). Measures "is the phone still?" without depending on
-    // a page outline, which jitters even when the hand is fine.
-    var prevThumb: [UInt8]? = nil
-    func motion(_ img: CIImage) -> Double {
-        let w = 48, h = 36
-        let sx = CGFloat(w) / img.extent.width, sy = CGFloat(h) / img.extent.height
-        let small = img.transformed(by: CGAffineTransform(scaleX: sx, y: sy))
-        var buf = [UInt8](repeating: 0, count: w * h * 4)
-        ci.render(small, toBitmap: &buf, rowBytes: w * 4,
-                  bounds: CGRect(x: small.extent.minX, y: small.extent.minY, width: CGFloat(w), height: CGFloat(h)),
-                  format: .RGBA8, colorSpace: CGColorSpaceCreateDeviceRGB())
-        let g = stride(from: 0, to: buf.count, by: 4).map { buf[$0 + 1] }
-        defer { prevThumb = g }
-        guard let p = prevThumb, p.count == g.count else { return 255 }
-        return Double(zip(p, g).reduce(0) { $0 + abs(Int($1.0) - Int($1.1)) }) / Double(g.count)
-    }
-
-    func captureOutput(_ output: AVCaptureOutput, didOutput sb: CMSampleBuffer, from c: AVCaptureConnection) {
-        frameN += 1
-        if busy || paused || frameN % 3 != 0 { return }      // ~10 fps of analysis is plenty
-        guard let pb = CMSampleBufferGetImageBuffer(sb) else { return }
-        busy = true; defer { busy = false }
-        let frame = CIImage(cvPixelBuffer: pb)
-        frameSize = frame.extent.size
-        let mo = motion(frame)
-
-        // Page outline is OPTIONAL: used to crop when found, otherwise the whole frame is used.
-        let seg = VNDetectDocumentSegmentationRequest()
-        try? VNImageRequestHandler(ciImage: frame).perform([seg])
-        var quad: [CGPoint]? = nil
-        if let q = seg.results?.first, q.confidence > 0.5 {
-            let qd = [q.topLeft, q.topRight, q.bottomRight, q.bottomLeft]
-            if polygonArea(qd) >= 0.12 { quad = qd }
-        }
-
-        // Re-arm after a capture once the page clearly changes: big motion (page turning / phone moved).
-        if !armed && mo > 25 { armed = true; recentQuick = [] }
-
-        let still = mo < steadyMotion
-        if still { if steadySince == nil { steadySince = Date() } } else { steadySince = nil }
-        let held = steadySince.map { Date().timeIntervalSince($0) } ?? 0
-        logLine(String(format: "motion=%.1f still=%@ held=%.2f quad=%@ armed=%@", mo, still ? "y" : "n", held, quad == nil ? "none" : "yes", armed ? "y" : "n"))
-
-        if !armed && !forceNext {
-            onQuad?(quad, .systemGreen)
-            status("✅ Page \(pagesCount()) saved — turn the page")
-            // Turned the page in place with little motion? Compare text at most once a second.
-            guard still, Date().timeIntervalSince(lastCompare) > 1.0 else { return }
-            lastCompare = Date()
-        } else if !forceNext {
-            if held < steadySecs { onQuad?(quad, .systemYellow); status(quad == nil ? "📖 Hold the phone over the page…" : "✋ Hold still…"); return }
-        }
-        if Date() < cooldownUntil { return }
-
-        // Steady. Crop to the page if we have an outline, else keep the whole picture.
-        var img = frame
-        if let q = quad {
-            let ext = frame.extent
-            func px(_ p: CGPoint) -> CIVector { CIVector(x: p.x * ext.width, y: p.y * ext.height) }
-            img = frame.applyingFilter("CIPerspectiveCorrection", parameters: [
-                "inputTopLeft": px(q[0]), "inputTopRight": px(q[1]),
-                "inputBottomRight": px(q[2]), "inputBottomLeft": px(q[3])])
-        }
-        guard let raw = ci.createCGImage(img, from: img.extent) else { return }
-        let (cg, quickLines) = upright(raw)
-        let quick = words(quickLines.map(\.text).joined(separator: " "))
-        logLine("candidate: \(quick.count) words")
-        if quick.count < 8 && !forceNext { status("🔍 I don't see text yet — closer or more light"); return }
-        let ov = recentWords.map { overlap(quick, $0) }.max() ?? 0
-        if ov >= sameThresh && !forceNext {
-            armed = false
-            status("✅ Page \(pagesCount()) saved — turn the page")
-            return
-        }
-        forceNext = false
-        capturedQuad = quad
-        onQuad?(quad, .systemGreen)
-        capture(cg, quickWords: quick)
-    }
-
-    func capture(_ cg: CGImage, quickWords: Set<String>) {
-        let n = pagesCount() + 1
-        let url = pagesDir.appendingPathComponent(String(format: "%04d.jpg", n))
-        guard let dest = CGImageDestinationCreateWithURL(url as CFURL, UTType.jpeg.identifier as CFString, 1, nil) else { return }
-        CGImageDestinationAddImage(dest, cg, [kCGImageDestinationLossyCompressionQuality as String: 0.9] as CFDictionary)
-        guard CGImageDestinationFinalize(dest) else { return }
-        recentWords.append(quickWords); if recentWords.count > 3 { recentWords.removeFirst() }
-        cooldownUntil = Date().addingTimeInterval(1.0)
-        steadySince = nil
-        armed = false
-        onCapture?(cg, n)
-        sound("Tink")
-        announce("📸 page \(n) captured (\(cg.width)×\(cg.height)) — next page!")
-        say("next")
-        pagesLock.lock(); pages.append(Page(jpg: url, width: cg.width, height: cg.height, lines: [])); pagesLock.unlock()
-        // Accurate OCR + PDF rewrite off the camera path.
-        ocrQueue.async {
-            let lines = ocr(cg, fast: false)
-            pagesLock.lock()
-            if let i = pages.firstIndex(where: { $0.jpg == url }) { pages[i].lines = lines }
-            pagesLock.unlock()
-            writePDF()
-        }
-    }
-
-    func undo() {
-        pagesLock.lock()
-        guard let last = pages.popLast() else { pagesLock.unlock(); announce("nothing to undo"); return }
-        pagesLock.unlock()
-        try? FileManager.default.removeItem(at: last.jpg)
-        if !recentWords.isEmpty { recentWords.removeLast() }
-        armed = true
-        ocrQueue.async { writePDF() }
-        sound("Funk"); announce("↩️  removed page \(pagesCount() + 1) — show it again")
-    }
-}
-let ocrQueue = DispatchQueue(label: "bookscan.ocr")
-func pagesCount() -> Int { pagesLock.lock(); defer { pagesLock.unlock() }; return pages.count }
-func polygonArea(_ p: [CGPoint]) -> Double {
-    var a = 0.0
-    for i in 0..<p.count { let j = (i + 1) % p.count; a += p[i].x * p[j].y - p[j].x * p[i].y }
-    return abs(a) / 2
 }
 
 // ---- session -----------------------------------------------------------------
@@ -360,7 +115,6 @@ func vdim(_ f: AVCaptureDevice.Format) -> Int {
     let d = CMVideoFormatDescriptionGetDimensions(f.formatDescription); return Int(d.width) * Int(d.height)
 }
 let session = AVCaptureSession()
-let watcher = Watcher()
 session.beginConfiguration()
 do { session.addInput(try AVCaptureDeviceInput(device: device)) } catch { err("camera input failed: \(error)"); exit(3) }
 if !screenMode, let best = device.formats.max(by: { vdim($0) < vdim($1) }), (try? device.lockForConfiguration()) != nil {
@@ -368,7 +122,7 @@ if !screenMode, let best = device.formats.max(by: { vdim($0) < vdim($1) }), (try
 }
 let out = AVCaptureVideoDataOutput()
 out.alwaysDiscardsLateVideoFrames = true
-out.setSampleBufferDelegate(watcher, queue: DispatchQueue(label: "bookscan.frames"))
+out.setSampleBufferDelegate(engine, queue: DispatchQueue(label: "bookscan.frames"))
 session.addOutput(out)
 session.commitConfiguration()
 let dims = CMVideoFormatDescriptionGetDimensions(device.activeFormat.formatDescription)
@@ -425,14 +179,14 @@ thumb.wantsLayer = true; thumb.layer?.borderColor = NSColor.darkGray.cgColor; th
 for v in [statusLabel, hintLabel, thumb] as [NSView] { root.addSubview(v) }
 
 onStatus = { s in statusLabel.stringValue = s }
-watcher.onQuad = { quad, color in
+engine.onQuad = { quad, color in
     DispatchQueue.main.async {
         guard let quad = quad else { quadLayer.path = nil; return }
         let path = CGMutablePath()
         // Vision: normalised, origin bottom-left. Capture-device points: origin top-left.
         // Frames arrive already rotated to how the phone is held, so map Vision's
         // normalised coords (origin bottom-left) into the aspect-fit video rect.
-        let b = preview.bounds, fs = watcher.frameSize
+        let b = preview.bounds, fs = engine.frameSize
         let sc = min(b.width / fs.width, b.height / fs.height)
         let vw = fs.width * sc, vh = fs.height * sc
         let vx = b.midX - vw / 2, vy = b.midY - vh / 2
@@ -442,7 +196,7 @@ watcher.onQuad = { quad, color in
         quadLayer.path = path; quadLayer.strokeColor = color.cgColor
     }
 }
-watcher.onCapture = { cg, n in
+engine.onCapture = { cg, n in
     DispatchQueue.main.async {
         thumb.image = NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height))
         let a = CABasicAnimation(keyPath: "opacity"); a.fromValue = 0.7; a.toValue = 0; a.duration = 0.35
@@ -452,10 +206,10 @@ watcher.onCapture = { cg, n in
 }
 func handleKey(_ k: String) {
     switch k {
-    case "u": watcher.undo()
-    case "p": watcher.paused.toggle(); announce(watcher.paused ? "⏸  Paused — press P to resume" : "▶️  Resumed")
+    case "u": engine.undo()
+    case "p": engine.togglePause()
     case "q": finish()
-    case " ": watcher.forceNext = true; announce("📸 Taking it now…")
+    case " ": engine.takeNow()
     default: break
     }
 }
@@ -491,8 +245,8 @@ say("ready")
 
 func finish() -> Never {
     session.stopRunning()
-    ocrQueue.sync { writePDF() }
-    announce("\n📕 done — \(pagesCount()) pages\n   \(pdfURL.path)\n   \(txtURL.path)")
+    let n = engine.finish()
+    announce("\n📕 done — \(n) pages\n   \(pdfURL.path)\n   \(txtURL.path)")
     exit(0)
 }
 signal(SIGINT, SIG_IGN)
