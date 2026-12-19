@@ -352,8 +352,8 @@ final class GlassView: NSView {
         // ⌥← / ⌥→ = the clip just before / after this one in the same film.
         if e.keyCode == 123 && e.modifierFlags.contains(.option) { stage.call("/context?d=-1"); return }
         if e.keyCode == 124 && e.modifierFlags.contains(.option) { stage.call("/context?d=1"); return }
-        if e.keyCode == 123 && e.modifierFlags.contains(.shift) { stage.call("/step?d=-1"); return }
-        if e.keyCode == 124 && e.modifierFlags.contains(.shift) { stage.call("/step?d=1"); return }
+        if e.keyCode == 123 && e.modifierFlags.contains(.shift) { stage.prevAnswer(); return }
+        if e.keyCode == 124 && e.modifierFlags.contains(.shift) { stage.nextAnswer(); return }
         if e.keyCode == 123 { stage.seek(-5); return }
         if e.keyCode == 124 { stage.seek(5); return }
         // Tools are on ⌥ so plain typing is free for questions.
@@ -453,6 +453,11 @@ final class StageLayer {
         bar.addSubview(dot); bar.addSubview(ask)
         setPlaceholder("Ask anything — type, or just talk")
         setupTransport()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.startPlaylist() }
+        NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: nil, queue: .main) { [weak self] _ in
+            guard let self, self.playlistMode else { return }
+            self.episode(self.epIndex + 1)
+        }
         timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in self?.poll() }
         startKaraoke()
     }
@@ -476,8 +481,38 @@ final class StageLayer {
         for l in [title, clock] { l.textColor = .white.withAlphaComponent(0.75); l.font = .systemFont(ofSize: 12, weight: .medium); l.lineBreakMode = .byTruncatingTail; view.addSubview(l) }
         clock.alignment = .right; clock.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
     }
-    @objc func prevAnswer() { call("/step?d=-1") }
-    @objc func nextAnswer() { call("/step?d=1") }
+    @objc func prevAnswer() { if playlistMode { episode(epIndex - 1) } else { call("/step?d=-1") } }
+    @objc func nextAnswer() { if playlistMode { episode(epIndex + 1) } else { call("/step?d=1") } }
+
+    // ── The playlist: Mirror opens playing Energy from the Vacuum, episode by episode ──
+    var playlist: [[String: Any]] = [], epIndex = 0, playlistMode = false
+    let films = "http://cloudcitymacmini:8796"
+    func startPlaylist(_ prefix: String = "eftv-") {
+        guard let u = URL(string: "\(films)/list/\(prefix)") else { return }
+        URLSession.shared.dataTask(with: u) { d, _, _ in
+            let list = (d.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [[String: Any]]) ?? []
+            DispatchQueue.main.async {
+                guard !list.isEmpty else { self.setPlaceholder("The Mini's film server isn't answering — ask anything meanwhile"); return }
+                self.playlist = list
+                let saved = UserDefaults.standard.integer(forKey: "playlistIndex")
+                self.episode(saved)
+            }
+        }.resume()
+    }
+    func episode(_ k: Int) {
+        guard !playlist.isEmpty else { startPlaylist(); return }
+        epIndex = (k % playlist.count + playlist.count) % playlist.count
+        UserDefaults.standard.set(epIndex, forKey: "playlistIndex")
+        let e = playlist[epIndex]
+        let stem = e["stem"] as? String ?? ""
+        let src = "\(films)/film/" + (stem.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? stem)
+        guard let url = URL(string: src) else { return }
+        let a: [String: Any] = ["film_src": src, "guest": "Energy from the Vacuum", "work": e["title"] as? String ?? stem, "head": true, "text": ""]
+        play(a, url: url, addr: "", n: playlist.count, i: epIndex)
+        playlistMode = true
+        title.stringValue = "Energy from the Vacuum — \(e["title"] as? String ?? stem)  ·  \(epIndex + 1) of \(playlist.count)"
+        prefix = ""; caption.stringValue = ""
+    }
     func layout(in b: NSRect) {
         let m: CGFloat = 14, barH: CGFloat = 40, capH: CGFloat = 58, rowH: CGFloat = 28
         bar.frame = NSRect(x: m, y: m, width: b.width - 2 * m, height: barH)
@@ -556,6 +591,7 @@ final class StageLayer {
     var items: [AVPlayerItem] = []
     func play(_ a: [String: Any], url: URL, addr: String, n: Int, i: Int) {
         self.addr = addr
+        playlistMode = false
         guard let p = player.player as? AVQueuePlayer else { return }
         if let b = boundary { p.removeTimeObserver(b); boundary = nil }
         p.pause(); p.removeAllItems()

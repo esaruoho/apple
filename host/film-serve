@@ -12,6 +12,7 @@ Nothing else on the disk is reachable.
 
   GET /films                 → JSON {stem: size} of every film it can serve
   GET /film/<stem>           → the film (Range supported), or 404
+  GET /list/<pack-prefix>    → playlist, e.g. /list/eftv- = every Energy from the Vacuum episode
   GET /health                → "ok"
 
 Run on the Mini by Cloudcity-Boot (pane "Film Serve"); never nohup.
@@ -67,6 +68,12 @@ class H(BaseHTTPRequestHandler):
                 seen = {str(p): p for p in _films.values()}
             data = {p.stem: p.stat().st_size for p in seen.values()}
             return self._small(200, json.dumps(data).encode(), "application/json")
+        if path.startswith("/list/"):
+            # A playlist: every film in packs whose folder starts with the prefix, in folder order.
+            pre = path[len("/list/"):]
+            out = [{"stem": f.stem, "pack": f.parent.parent.name, "title": f.parent.parent.name[len(pre):].replace("-", " ").strip()}
+                   for f in sorted(PACKS.glob(pre + "*/downloads/*")) if f.suffix.lower() in EXTS and f.is_file()]
+            return self._small(200, json.dumps(out).encode(), "application/json")
         if not path.startswith("/film/"):
             return self._small(404, b"not found", "text/plain")
         f = find(path[len("/film/"):])
