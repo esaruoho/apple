@@ -225,9 +225,11 @@ final class BookScanEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDelega
             let seg = VNDetectDocumentSegmentationRequest()
             try? VNImageRequestHandler(ciImage: input).perform([seg])
             var img = input
+            var foundPage = false
             if let q = seg.results?.first, q.confidence > 0.5 {
                 let qd = [q.topLeft, q.topRight, q.bottomRight, q.bottomLeft]
                 if BookScanText.polygonArea(qd) >= 0.12 {
+                    foundPage = true
                     let ext = input.extent
                     func px(_ p: CGPoint) -> CIVector { CIVector(x: p.x * ext.width, y: p.y * ext.height) }
                     img = input.applyingFilter("CIPerspectiveCorrection", parameters: [
@@ -238,6 +240,13 @@ final class BookScanEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDelega
             guard let raw = self.ci.createCGImage(img, from: img.extent) else { return }
             let (cg, quick) = BookScanText.upright(raw)
             self.log("still: \(photo.width)×\(photo.height) → page \(cg.width)×\(cg.height), \(quick.count) lines")
+            // Not a page (no page outline AND almost no text): a holiday photo or a selfie that
+            // turned up on the phone must never land in the book (2026-12-19: a family photo did).
+            if !foundPage && quick.count < 5 {
+                self.log("  skipped: not a book page")
+                DispatchQueue.main.async { self.onStatus?("⏭ Skipped a photo that isn't a book page", false) }
+                return
+            }
             // Save IN ORDER on this serial queue. (A background hop let two photos take the same
             // page number and finish() run before the last page was saved: 3 photos → 2 pages.)
             self.capture(cg, quickWords: [])

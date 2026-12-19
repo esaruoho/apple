@@ -25,6 +25,11 @@ let watch = args.contains("--watch")
 let latest = args.contains("--latest")
 let nameOnly = args.contains("--name-only")   // --latest: print newest name, no download
 let watchInitial = args.contains("--initial")   // --watch: also grab current newest first
+let since: Date? = args.firstIndex(of: "--since").flatMap { i in i+1 < args.count ? Double(args[i+1]).map { Date(timeIntervalSince1970: $0) } : nil }
+func isPhoto(_ f: ICCameraFile) -> Bool {
+    let n = (f.name ?? "").lowercased()
+    return n.hasSuffix(".jpg") || n.hasSuffix(".jpeg") || n.hasSuffix(".heic") || n.hasSuffix(".png") || n.hasSuffix(".dng")
+}
 let destDir = args.last.flatMap { $0.hasPrefix("--") ? nil : $0 }
 
 guard listOnly || ((watch || latest) && destDir != nil) else {
@@ -194,16 +199,20 @@ final class Importer: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate,
         guard Date().timeIntervalSince(lastAdd) >= 2.5 || Date().timeIntervalSince(r) >= 25 else { return }
         let files = mediaFiles(cam)
         if !catalogReady {
-            baseline = Set(files.map { $0.name ?? "" }); catalogReady = true
+            // --since <epoch>: photos taken after that time count as unseen (backfill).
+            baseline = Set(files.filter { f in since.map { (f.creationDate ?? .distantPast) < $0 } ?? true }.map { $0.name ?? "" })
+            catalogReady = true
             if watchInitial, let n = files.max(by: { ($0.creationDate ?? .distantPast) < ($1.creationDate ?? .distantPast) }) {
                 err("[iphone-import] initial newest: \(n.name ?? "?")")
                 downloading = true; download(cam, n); return
             }
             err("[iphone-import] catalog settled, \(files.count) item(s) — watching. Take a shot…")
         } else {
-            let fresh = files.filter { !baseline.contains($0.name ?? "") }
-            if let f = fresh.max(by: { ($0.creationDate ?? .distantPast) < ($1.creationDate ?? .distantPast) }) {
-                fresh.forEach { baseline.insert($0.name ?? "") }
+            // Take the OLDEST unseen photo, one per cycle, so a burst of shots all
+            // arrive in order (taking only the newest silently dropped the rest).
+            let fresh = files.filter { !baseline.contains($0.name ?? "") && isPhoto($0) }
+            if let f = fresh.min(by: { ($0.creationDate ?? .distantPast) < ($1.creationDate ?? .distantPast) }) {
+                baseline.insert(f.name ?? "")
                 err("[iphone-import] new photo detected: \(f.name ?? "?")")
                 downloading = true; download(cam, f); return
             }

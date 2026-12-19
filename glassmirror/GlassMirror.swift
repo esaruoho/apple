@@ -37,6 +37,10 @@ final class Camera: ObservableObject {
     // they carry the Camera app's grid/buttons and are ~1000 px (analysis/bookscan-screen-capture-junk-2026-12-19.md).
     private var importer: Process?
     private var photoMode = false
+    /// Every photo taken on the phone since this moment goes into the book — so a photo shot
+    /// while the importer was reconnecting is never skipped. GLASSMIRROR_SINCE=<epoch> backfills.
+    private var photosSince: Double?
+    private var usedPhotos = Set<String>()   // names already in the book (importer restarts re-offer them)
     private let importDir = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("glassmirror-import")
 
     private func runImporter() {
@@ -44,7 +48,11 @@ final class Camera: ObservableObject {
         try? FileManager.default.createDirectory(at: importDir, withIntermediateDirectories: true)
         let p = Process()
         p.executableURL = URL(fileURLWithPath: NSHomeDirectory() + "/work/apple/bin/iphone-import")
-        p.arguments = ["--watch", importDir.path]
+        if photosSince == nil {
+            photosSince = ProcessInfo.processInfo.environment["GLASSMIRROR_SINCE"].flatMap(Double.init)
+                ?? Date().timeIntervalSince1970
+        }
+        p.arguments = ["--watch", "--since", String(photosSince!), importDir.path]
         let out = Pipe(); p.standardOutput = out; p.standardError = FileHandle.nullDevice
         // iphone-import --watch stays running and prints one path per photo as it lands,
         // so read stdout LINE BY LINE as it arrives (reading only at exit never fired:
@@ -53,6 +61,9 @@ final class Camera: ObservableObject {
         let lineQueue = DispatchQueue(label: "glassmirror.import")
         let handle: (String) -> Void = { path in
             guard FileManager.default.fileExists(atPath: path) else { return }
+            let name = (path as NSString).lastPathComponent
+            if self.usedPhotos.contains(name) { try? FileManager.default.removeItem(atPath: path); return }
+            self.usedPhotos.insert(name)
             if let cg = BookScanEngine.loadPhoto(URL(fileURLWithPath: path)) {
                 DispatchQueue.main.async { self.scanStatus = "📥 Reading the photo…" }
                 self.engine?.addStill(cg)
