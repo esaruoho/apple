@@ -103,7 +103,7 @@ enum TerminalText {
     }
 }
 
-final class GlassView: NSView {
+final class GlassView: NSView, ImageAnalysisOverlayViewDelegate {
     let image = CALayer()
     let sheen = CAGradientLayer()
     // Live Text, ONE overlay per window under the glass, so side-by-side windows are never
@@ -268,6 +268,7 @@ final class GlassView: NSView {
                 let o = ImageAnalysisOverlayView(frame: r.rect)
                 o.preferredInteractionTypes = .textSelection
                 o.analysis = a
+                o.delegate = self          // adds "Ask Claude" to the right-click menu
                 addSubview(o, positioned: .below, relativeTo: stage.view)
                 return (o, r)
             }
@@ -316,6 +317,26 @@ final class GlassView: NSView {
         return d.appendingPathComponent("clips.md")
     }()
     var lastSaved = ""
+    // ── Right-click a selection → Ask Claude ──
+    func overlayView(_ overlayView: ImageAnalysisOverlayView, updatedMenuFor menu: NSMenu, for event: NSEvent, at point: CGPoint) -> NSMenu {
+        guard overlays.contains(where: { $0.0.hasActiveTextSelection }) else { return menu }
+        let ask = NSMenuItem(title: "Ask Claude about this", action: #selector(askClaudeNow), keyEquivalent: "")
+        let askQ = NSMenuItem(title: "Ask Claude a question about this…", action: #selector(askClaudeQuestion), keyEquivalent: "")
+        ask.target = self; askQ.target = self
+        menu.insertItem(.separator(), at: 0); menu.insertItem(askQ, at: 0); menu.insertItem(ask, at: 0)
+        return menu
+    }
+    @objc func askClaudeNow() {
+        guard let t = copySelection() else { return }
+        stage.askAgent(selection: t, question: "")
+    }
+    @objc func askClaudeQuestion() {
+        guard let t = copySelection() else { return }
+        stage.agentSelection = t
+        stage.bar.isHidden = false
+        stage.setPlaceholder("Your question to Claude about the selection — Enter sends")
+        window?.makeFirstResponder(stage.ask)
+    }
     func rememberSelection() {
         guard let t = copySelection(), t != lastSaved else { return }
         lastSaved = t
@@ -741,8 +762,21 @@ final class StageLayer {
             if k >= 12 { t.invalidate(); p.pause(); self?.fadeTimer = nil }
         }
     }
+    var agentSelection: String?
+    func askAgent(selection: String, question: String) {
+        var c = URLComponents(string: base + "/agent")!
+        c.queryItems = [URLQueryItem(name: "sel", value: selection), URLQueryItem(name: "q", value: question)]
+        URLSession.shared.dataTask(with: c.url!).resume()
+        replyT = -1   // show the "Thinking…" panel as soon as the host has it
+        mic.stringValue = "Asking Claude about your selection…"; setPlaceholder(mic.stringValue)
+    }
     func submit() {
         let q = ask.stringValue.trimmingCharacters(in: .whitespaces)
+        if let sel = agentSelection {      // a question about a selection → Claude
+            agentSelection = nil; ask.stringValue = ""
+            ask.window?.makeFirstResponder(ask.window?.contentView)
+            askAgent(selection: sel, question: q); return
+        }
         expectAnswer = true
         ask.stringValue = ""
         ask.window?.makeFirstResponder(ask.window?.contentView)
@@ -1351,7 +1385,7 @@ final class AskDelegate: NSObject, NSTextFieldDelegate {
     func control(_ c: NSControl, textView: NSTextView, doCommandBy sel: Selector) -> Bool {
         if sel == #selector(NSResponder.insertNewline(_:)) {
             // Enter with an empty field sends what you SAID (shown in the field); otherwise what you typed.
-            if stage?.ask.stringValue.trimmingCharacters(in: .whitespaces).isEmpty ?? true {
+            if stage?.agentSelection == nil, stage?.ask.stringValue.trimmingCharacters(in: .whitespaces).isEmpty ?? true {
                 stage?.fadeOutForAsk(); stage?.expectAnswer = true; stage?.call("/answer"); c.window?.makeFirstResponder(c.window?.contentView)
             } else { stage?.submit() }
             return true

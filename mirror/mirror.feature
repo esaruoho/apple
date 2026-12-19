@@ -108,5 +108,7 @@ Feature: Mirror — a piece of glass showing the live screen behind it
   Scenario: With no video up, a tap of Space on the glass unfreezes, clears highlights and takes a fresh live picture (it no longer asks); Enter asks
   @built
   Scenario: Host finds claude by full path (Mirror starts it without your shell PATH) — the "[Errno 2] No such file 'claude'" reply is gone
+  @built
+  Scenario: Right-click a selection on the glass → "Ask Claude about this" (sends now) / "Ask Claude a question about this…" (focus the ask box, Enter sends) → host /agent → reply in the frosted panel — host route tested end to end 2026-12-19 (reply about "node")
   @untested
   Scenario: Per-window selection alignment and exact terminal copy, hand-tested by Esa

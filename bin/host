@@ -825,6 +825,11 @@ class H(BaseHTTPRequestHandler):
                 # Mirror.app is playing the answer → the stage page stays silent (no double audio).
                 S["glass"] = time.time() - S.get("_mirror_seen", 0) < 2.0
                 return self._send(200, S)
+        if u.path == "/agent":                          # Mirror: right-click ▸ Ask Claude
+            sel = q.get("sel", "").strip()
+            if not sel: return self._send(400, {"error": "no selection"})
+            threading.Thread(target=agent_reply, args=(sel, q.get("q", "")), daemon=True).start()
+            return self._send(200, {"agent": True})
         if u.path == "/answer":
             with lock: said = " ".join(S["pending"]).strip(); sel = last_mirror() or S.get("mirror")
             if sel and not guest_from(said):          # spoken question about a glass selection → the agent
