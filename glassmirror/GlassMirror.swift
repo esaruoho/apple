@@ -46,17 +46,36 @@ final class Camera: ObservableObject {
         p.executableURL = URL(fileURLWithPath: NSHomeDirectory() + "/work/apple/bin/iphone-import")
         p.arguments = ["--watch", importDir.path]
         let out = Pipe(); p.standardOutput = out; p.standardError = FileHandle.nullDevice
-        p.terminationHandler = { _ in
-            let data = out.fileHandleForReading.readDataToEndOfFile()
-            let paths = String(decoding: data, as: UTF8.self).split(separator: "\n").map(String.init)
-            for path in paths where FileManager.default.fileExists(atPath: path) {
-                if let cg = BookScanEngine.loadPhoto(URL(fileURLWithPath: path)) {
-                    DispatchQueue.main.async { self.scanStatus = "📥 Reading the photo…" }
-                    self.engine?.addStill(cg)
-                }
-                try? FileManager.default.removeItem(atPath: path)
+        // iphone-import --watch stays running and prints one path per photo as it lands,
+        // so read stdout LINE BY LINE as it arrives (reading only at exit never fired:
+        // the photo was downloaded but never reached the book — 2026-12-19).
+        var pending = ""
+        let lineQueue = DispatchQueue(label: "glassmirror.import")
+        let handle: (String) -> Void = { path in
+            guard FileManager.default.fileExists(atPath: path) else { return }
+            if let cg = BookScanEngine.loadPhoto(URL(fileURLWithPath: path)) {
+                DispatchQueue.main.async { self.scanStatus = "📥 Reading the photo…" }
+                self.engine?.addStill(cg)
             }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { self.runImporter() }   // wait for the next shot
+            try? FileManager.default.removeItem(atPath: path)
+        }
+        // Photos that landed earlier but were never read (e.g. an app restart) go in first.
+        let leftovers = ((try? FileManager.default.contentsOfDirectory(atPath: importDir.path)) ?? []).sorted()
+        for f in leftovers where !f.hasPrefix(".") { let path = importDir.appendingPathComponent(f).path; lineQueue.async { handle(path) } }
+        out.fileHandleForReading.readabilityHandler = { fh in
+            let chunk = String(decoding: fh.availableData, as: UTF8.self)
+            lineQueue.async {
+                pending += chunk
+                while let nl = pending.firstIndex(of: "\n") {
+                    let line = String(pending[..<nl]); pending = String(pending[pending.index(after: nl)...])
+                    if !line.isEmpty { handle(line) }
+                }
+            }
+        }
+        p.terminationHandler = { _ in
+            out.fileHandleForReading.readabilityHandler = nil
+            lineQueue.async { if !pending.isEmpty { handle(pending.trimmingCharacters(in: .whitespacesAndNewlines)); pending = "" } }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { self.runImporter() }   // restart if it ever exits
         }
         do { try p.run(); importer = p } catch {
             DispatchQueue.main.async { self.scanStatus = "⚠️ iphone-import could not start" }
