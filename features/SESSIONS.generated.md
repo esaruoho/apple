@@ -8,7 +8,7 @@
 > Metadata only -- no conversation content is copied into the repo. The list
 > reflects the machine it was generated on (transcripts are local).
 
-**38 card conversations** plugged in:
+**41 card conversations** plugged in:
 
 ### `4156268f-1e1c-43c1-8da6-2662d80a7fb3`  (2026-11-19)
 - Resume: `claude --resume 4156268f-1e1c-43c1-8da6-2662d80a7fb3`
@@ -223,5 +223,23 @@
 ### `280e2872-5751-450f-afa0-90933e2f0e09`  (2026-12-19)
 - Resume: `claude --resume 280e2872-5751-450f-afa0-90933e2f0e09`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/280e2872-5751-450f-afa0-90933e2f0e09.jsonl
+- Tooling touched: INDEX.md, STATUS.md, cards.conf, gen-sessions.py, gen-status.py, print-card.py
+- Cards touched (33): aimeat-email-pdf.feature, aimeat-roundtable.feature, aimeat-whiteboard.feature, app-audio-record.feature, apple-energy.feature, apple-harness.feature, applebar-karaoke.feature, converse-to-obsidian.feature, filechat.feature, fm-converse.feature, guidance-mouse.feature, hey-sal-fold.feature, homepod-live-climate.feature, hue.feature … (+19)
+
+### `6d65abe4-964b-48c1-8fb2-83d7a5cf4baf`  (2026-12-19)
+- Resume: `claude --resume 6d65abe4-964b-48c1-8fb2-83d7a5cf4baf`
+- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/6d65abe4-964b-48c1-8fb2-83d7a5cf4baf.jsonl
+- Tooling touched: INDEX.md, STATUS.md, cards.conf, gen-sessions.py, gen-status.py, print-card.py
+- Cards touched (5): filechat.feature, hue.feature, notes-process.feature, obsidian-process.feature, sesh.feature
+
+### `c6773c9d-a58d-4d31-aa1d-209b377666d2`  (2026-12-19)
+- Resume: `claude --resume c6773c9d-a58d-4d31-aa1d-209b377666d2`
+- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/c6773c9d-a58d-4d31-aa1d-209b377666d2.jsonl
 - Tooling touched: INDEX.md
-- Cards touched (3): filechat.feature, hue.feature, obsidian-process.feature
+- Cards touched (4): filechat.feature, lens.feature, notes-process.feature, obsidian-process.feature
+
+### `d3261e7b-fda9-4c49-a007-9ecbbeb15036`  (2026-12-19)
+- Resume: `claude --resume d3261e7b-fda9-4c49-a007-9ecbbeb15036`
+- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/d3261e7b-fda9-4c49-a007-9ecbbeb15036.jsonl
+- Tooling touched: INDEX.md
+- Cards touched (3): filechat.feature, lens.feature, obsidian-process.feature

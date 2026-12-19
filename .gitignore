@@ -137,3 +137,4 @@ iphonemirror/*.app/
 dualcam/build/
 # Private corpus snapshots installed only on the inference host.
 /roundtable/corpora/
+/mirror/Mirror.app

@@ -46,6 +46,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - [Read the iPhone Compass onto the Mac and point out East](#iphone-compass) — `iphone-compass.feature`
 - [iPhoneLatest.app — take a photo with the iPhone, drag it into any chat](#iphone-latest) — `iphone-latest.feature`
 - [iPhoneMirror — live, auto-oriented, auto-cropped mirror of a USB iPhone screen](#iphonemirror-rotated-live-mirror) — `iphonemirror-rotated-live-mirror.feature`
+- [Lens — capture the macOS screen as an image and as text, then find it again, zero tokens](#lens) — `lens.feature`
 - [Free Energy documents retain the complete editorial format across entry points](#mail-material-editor-contract) — `mail-material-editor-contract.feature`
 - [Deliver analysis when returned original attachments exceed the mail service limit](#mail-reply-attachment-fallback) — `mail-reply-attachment-fallback.feature`
 - [mailfe is a reusable Convey belt from source material to emailed analysis](#mailfe-convey-belt) — `mailfe-convey-belt.feature`
@@ -1002,6 +1003,31 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - recburn can bake the phone feed in directly — `@todo`
 
 **Grade:** @built ×32 · @hw-verified ×29 · @todo ×1 · @untested ×3
+
+
+<a id="lens"></a>
+## Lens — capture the macOS screen as an image and as text, then find it again, zero tokens
+
+`features/lens.feature`
+
+**Behaviour (14 scenarios):**
+
+- full-screen capture becomes a record (image + OCR text + app + time) — `@built @hw-verified`
+- text comes from the app itself, not OCR (Terminal, Notes) — `@built @hw-verified`
+- iTerm2 session contents (lens text iTerm2) — `@built @untested`
+- Accessibility fallback for other apps is THIN — `@built @hw-verified`
+- frontmost app via lsappinfo (System Events 'frontmost process' hung for minutes) — `@built @hw-verified`
+- vault search, read-only (lens vault <phrase>, fixed string, no embeddings) — `@built @hw-verified`
+- a capture is written into the Obsidian vault as a note (default LENS_VAULT=~/work/merlib-dump) — `@built @hw-verified`
+- find returns the capture that contains every word — `@built @hw-verified`
+- region capture — `@built @untested`
+- refuses to capture without the grant (no silent wallpaper) — `@built @hw-verified`
+- lens as an overlay over the desktop (drag a region, it is captured and asked about) — `@todo`
+- query over captures by meaning, not only substring (NLEmbedding via bin/apple-embed) — `@todo`
+- ask an agent about a record (opt-in only, local or remote) — `@todo`
+- the record links into the videosynthesizer lens (transcript ↔ screen) — `@untested`
+
+**Grade:** @built ×10 · @hw-verified ×8 · @todo ×3 · @untested ×3
 
 
 <a id="mail-material-editor-contract"></a>
