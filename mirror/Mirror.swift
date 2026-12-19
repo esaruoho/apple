@@ -394,7 +394,8 @@ final class GlassView: NSView, ImageAnalysisOverlayViewDelegate {
             case "v": stage.view.isHidden.toggle()
             case "x": stage.call("/cull?film=1")
             case "b": stage.toggleDock()
-            case "e": stage.toggleEditor()
+            case "v": stage.toggleViewer()
+            case "e": if stage.viewerMode { stage.toggleViewer() }; stage.toggleEditor()
             case "l": _ = stage.resumePlace()
             case "r": stage.replyPanel.isHidden = false; stage.replyPanel.superview?.addSubview(stage.replyPanel)
             case "n": stage.call("/agent-new"); stage.replyPanel.isHidden = true
@@ -480,7 +481,7 @@ final class StageLayer {
     func showReply(_ r: [String: Any], reveal: Bool = true) {
         let hist = r["hist"] as? [[String: Any]] ?? []
         if hist.isEmpty { replyPanel.isHidden = true; return }
-        if reveal { replyPanel.isHidden = false }
+        if reveal && !viewerMode { replyPanel.isHidden = false }
         if let sv = replyPanel.superview {
             let b = sv.bounds, w = min(640, b.width - 40), h = min(560, b.height - 120)
             replyPanel.frame = NSRect(x: b.width - w - 20, y: 70, width: w, height: h)
@@ -508,6 +509,12 @@ final class StageLayer {
     let subtitle = NSTextField(wrappingLabelWithString: "")
     /// Ask mode (the mirror) by default; ⌥E switches to the editor (full transcript, select, trim, keep).
     var editorMode = UserDefaults.standard.bool(forKey: "editorMode")
+    var viewerMode = UserDefaults.standard.bool(forKey: "viewerMode")
+    @objc func toggleViewer() {
+        viewerMode.toggle(); UserDefaults.standard.set(viewerMode, forKey: "viewerMode")
+        if !viewerMode { bar.isHidden = false }
+        if let sv = view.superview { layout(in: sv.bounds) }
+    }
     @objc func toggleEditor() {
         editorMode.toggle(); UserDefaults.standard.set(editorMode, forKey: "editorMode")
         continuous = editorMode            // the mirror answers with the passage and stops; the editor plays on
@@ -760,6 +767,14 @@ final class StageLayer {
             player.frame = NSRect(x: 8, y: ry + row + sub, width: colW - 4, height: max(60, h - (ry + row + sub) - 8))
         }
         ask.frame = NSRect(x: 34, y: 10, width: bar.frame.width - 80, height: 20)
+        // VIEWER mode (⌥V): the video player and nothing else — fills the glass, timeline on hover.
+        subtitle.isHidden = viewerMode || editorMode
+        if viewerMode {
+            bar.isHidden = true; side.isHidden = true; replyPanel.isHidden = true
+            for c in [prevB, playB, nextB, clock, title, closeB, copyB, dockB, caption] as [NSView] { c.isHidden = true }
+            player.controlsStyle = .floating
+            player.frame = view.bounds.insetBy(dx: 6, dy: 6)
+        }
         tvB.frame = NSRect(x: bar.frame.width - 40, y: 6, width: 28, height: 28)
     }
     func startTyping(_ c: String, in w: NSWindow?) {

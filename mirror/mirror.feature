@@ -118,5 +118,7 @@ Feature: Mirror — a piece of glass showing the live screen behind it
   Scenario: Every film moment in a reply is a ▶ link (Claude writes [m:ss](play:id@sec); bare times after a known film id are linked too); clicking plays that film at that second on the glass (host /play, local copy first) and the panel steps aside (⌥R brings it back) — verified: EFTV 7 @2021 lands on the chalkboard "node develops across this coil"
   @built
   Scenario: Archive Claude also reads ~/work/convey-packs (timed clips/words) and is told to take times only from there
+  @built @hw-verified
+  Scenario: VIEWER mode (⌥V, remembered): only the video player fills the glass — no subtitle, ask capsule, buttons or reply panel; timeline floats in on hover; ⌥V again returns to the mirror; ⌥E goes to the editor — screenshot 2026-12-19
   @untested
   Scenario: Per-window selection alignment and exact terminal copy, hand-tested by Esa
