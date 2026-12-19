@@ -67,10 +67,16 @@ def names_in(line, authors):
 def match_line(line, posts, by_topic, authors):
     """Find the posts a single line is about. Evidence order: topic id > quote > author+keywords."""
     ids = [t for t in TOPIC_ID.findall(line) if t in by_topic]
-    if ids:
-        return [p for t in ids for p in by_topic[t][:1]], "topic-id"
     quotes = [norm(q) for q in QUOTE.findall(line)]
     who = names_in(line, authors)
+    if ids:
+        out = []
+        for t in ids:
+            tp = by_topic[t]
+            pick = [p for p in tp if any(q[:60] in p["text"] for q in quotes)]
+            pick = pick or [p for p in tp if p["author"] in who]
+            out += pick[:1] or tp[:1]
+        return out, "topic-id"
     found = []
     for q in quotes:
         probe = q[:60]
