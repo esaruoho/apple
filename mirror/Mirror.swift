@@ -374,6 +374,14 @@ final class GlassView: NSView {
             }
             return
         }
+        // Enter / keypad Enter on the glass = Enter in the ask box: send what you SAID (or typed),
+        // so you never have to click into the field first.
+        if e.keyCode == 36 || e.keyCode == 76 {
+            if stage.ask.stringValue.trimmingCharacters(in: .whitespaces).isEmpty {
+                stage.bar.isHidden = false; stage.expectAnswer = true; stage.call("/answer")
+            } else { stage.submit() }
+            return
+        }
         if e.keyCode == 53 { if !stage.view.isHidden || !stage.bar.isHidden { stage.closeVideo() } else { window?.close() }; return }
         // Space: TAP = ask (what you said + highlighted). HOLD while it plays = extract: the words
         // spoken while Space is down become a Reel when you let go.
