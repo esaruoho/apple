@@ -110,5 +110,7 @@ Feature: Mirror — a piece of glass showing the live screen behind it
   Scenario: Host finds claude by full path (Mirror starts it without your shell PATH) — the "[Errno 2] No such file 'claude'" reply is gone
   @built
   Scenario: Right-click a selection on the glass → "Ask Claude about this" (sends now) / "Ask Claude a question about this…" (focus the ask box, Enter sends) → host /agent → reply in the frosted panel — host route tested end to end 2026-12-19 (reply about "node")
+  @built
+  Scenario: Ask Claude = the ARCHIVE Claude — claude -p in ~/work/merlib-dump, free-energy skill, read-only tools (Read, Grep, Glob, Skill), ONE session per topic (--resume); follow-ups typed while the panel is open continue it; ⌥N new topic; the panel shows the whole exchange — tested 2026-12-19: "node" answered from the Bedini whiteboard transcript with citation, follow-up "which EFTV film" answered EFTV 7 in the same session
   @untested
   Scenario: Per-window selection alignment and exact terminal copy, hand-tested by Esa

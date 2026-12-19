@@ -363,22 +363,39 @@ import shutil as _sh
 CLAUDE = next((p for p in [_sh.which("claude"), str(Path.home() / ".local/bin/claude"), "/opt/homebrew/bin/claude",
                "/usr/local/bin/claude"] if p and Path(p).exists()), "claude")
 
+MERLIB_DIR = Path.home() / "work/merlib-dump"
+AGENT_TOOLS = "Read,Grep,Glob,Skill"          # look things up in the archive; never write
+
 def agent_reply(sel, q):
-    """The selection you made on the glass + your question → Claude (claude -p, no tools) → the reply,
-    shown on the glass. Only runs when you ask; one at a time."""
-    prompt = (f"I selected this text on my screen:\n\n<<<\n{sel}\n>>>\n\n{q or 'What is this, and what matters in it?'}\n\n"
-              "Answer directly and briefly, in plain language.")
-    with lock: S["status"] = "thinking"; S["reply"] = {"q": q, "sel": sel[:400], "text": "", "t": time.time(), "busy": True}; bump()
+    """Your selection on the glass (or a follow-up) → the ARCHIVE Claude: runs in ~/work/merlib-dump
+    with the free-energy skill and read-only tools, ONE session per topic (--resume), so you can keep
+    asking. ⌥N in Mirror (/agent-new) starts a new topic."""
+    sid = S.get("agent_sid")
+    if sel:
+        body = f"I selected this on my screen:\n\n<<<\n{sel}\n>>>\n\n{q or 'What is this, and what does the archive say about it?'}"
+    else:
+        body = q
+    if not sid:
+        body = "Use the free-energy skill. Answer from the archive (ledgers, whiteboards, transcripts) and cite what you used. Keep it short.\n\n" + body
+    hist = S.setdefault("agent_hist", [])
+    hist.append({"who": "you", "text": (sel[:300] + "\n\n" if sel else "") + (q or "")})
+    with lock: S["status"] = "thinking"; S["reply"] = {"hist": hist, "busy": True, "t": time.time()}; bump()
+    cmd = [CLAUDE, "-p", "--output-format", "json", "--tools", AGENT_TOOLS, "--allowedTools", AGENT_TOOLS]
+    if sid: cmd += ["--resume", sid]
     try:
-        r = subprocess.run([CLAUDE, "-p", "--tools", "", "--output-format", "text"], input=prompt,
-                           capture_output=True, text=True, timeout=240)
-        text = (r.stdout or r.stderr).strip() or "(no reply)"
+        r = subprocess.run(cmd, input=body, capture_output=True, text=True, timeout=600, cwd=str(MERLIB_DIR))
+        try:
+            j = json.loads(r.stdout); text = (j.get("result") or "").strip() or "(no reply)"
+            if j.get("session_id"): S["agent_sid"] = j["session_id"]
+        except ValueError:
+            text = (r.stdout or r.stderr).strip()[-1500:] or "(no reply)"
     except Exception as e:
         text = f"The agent didn't answer: {e}"
+    hist.append({"who": "claude", "text": text})
     with lock:
-        S["reply"] = {"q": q, "sel": sel[:400], "text": text, "t": time.time()}
+        S["reply"] = {"hist": hist, "t": time.time(), "sid": S.get("agent_sid")}
         S["status"] = "listening"; S["mirror"] = None; S["transcript"].append({"who": "agent", "text": text}); bump()
-    record("agent", q=q, sel=sel[:400], text=text)
+    record("agent", q=q, sel=sel[:400], text=text, sid=S.get("agent_sid"))
 
 def ask_typed(q):
     g = guest_from(q) or guest_from(" ".join(q.split()[-2:]))
@@ -825,9 +842,12 @@ class H(BaseHTTPRequestHandler):
                 # Mirror.app is playing the answer → the stage page stays silent (no double audio).
                 S["glass"] = time.time() - S.get("_mirror_seen", 0) < 2.0
                 return self._send(200, S)
+        if u.path == "/agent-new":                      # Mirror ⌥N: a new topic
+            with lock: S["agent_sid"] = None; S["agent_hist"] = []; S["reply"] = {"hist": [], "t": time.time()}; bump()
+            return self._send(200, {"new": True})
         if u.path == "/agent":                          # Mirror: right-click ▸ Ask Claude
             sel = q.get("sel", "").strip()
-            if not sel: return self._send(400, {"error": "no selection"})
+            if not sel and not q.get("q", "").strip(): return self._send(400, {"error": "nothing to ask"})
             threading.Thread(target=agent_reply, args=(sel, q.get("q", "")), daemon=True).start()
             return self._send(200, {"agent": True})
         if u.path == "/answer":

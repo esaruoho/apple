@@ -395,6 +395,7 @@ final class GlassView: NSView, ImageAnalysisOverlayViewDelegate {
             case "b": stage.toggleDock()
             case "e": stage.toggleEditor()
             case "l": _ = stage.resumePlace()
+            case "n": stage.call("/agent-new"); stage.replyPanel.isHidden = true
             case "p": stage.previewSelection()
             case "s": if !stage.keepSelectionAsAnswer() { stage.reelSentence() }          // keep this sentence as a Reel
             case "i": stage.markIn()                // reel from here…
@@ -470,15 +471,21 @@ final class StageLayer {
     var replyT = 0.0
     func showReply(_ r: [String: Any]) {
         let busy = r["busy"] as? Bool ?? false
-        let q = r["q"] as? String ?? "", text = r["text"] as? String ?? ""
+        let hist = r["hist"] as? [[String: Any]] ?? []
+        if hist.isEmpty { replyPanel.isHidden = true; return }
         let t = NSMutableAttributedString()
-        t.append(NSAttributedString(string: "Claude (claude -p on this Mac, no archive access) · Esc closes\n",
+        t.append(NSAttributedString(string: "Archive Claude (merlib-dump · free-energy skill) · type to follow up · ⌥N new topic · Esc hides\n\n",
             attributes: [.font: NSFont.systemFont(ofSize: 11, weight: .medium), .foregroundColor: NSColor.white.withAlphaComponent(0.45)]))
-        if !q.isEmpty { t.append(NSAttributedString(string: q + "\n\n", attributes: [.font: NSFont.systemFont(ofSize: 12, weight: .semibold),
-                                                                                .foregroundColor: NSColor.white.withAlphaComponent(0.6)])) }
-        t.append(NSAttributedString(string: busy ? "Thinking…" : text, attributes: [.font: NSFont.systemFont(ofSize: 15),
-                                                                                    .foregroundColor: NSColor.white]))
+        for m in hist {
+            let you = (m["who"] as? String) == "you"
+            t.append(NSAttributedString(string: (m["text"] as? String ?? "") + "\n\n", attributes: [
+                .font: you ? NSFont.systemFont(ofSize: 12, weight: .semibold) : NSFont.systemFont(ofSize: 15),
+                .foregroundColor: NSColor.white.withAlphaComponent(you ? 0.6 : 1)]))
+        }
+        if busy { t.append(NSAttributedString(string: "Looking in the archive…", attributes: [.font: NSFont.systemFont(ofSize: 15),
+                                                                                        .foregroundColor: NSColor.systemYellow])) }
         replyText.textStorage?.setAttributedString(t)
+        replyText.scrollToEndOfDocument(nil)
         replyPanel.isHidden = false
         if let sv = replyPanel.superview {
             let b = sv.bounds, w = min(560, b.width - 40), h = min(420, b.height - 120)
@@ -774,6 +781,10 @@ final class StageLayer {
     }
     func submit() {
         let q = ask.stringValue.trimmingCharacters(in: .whitespaces)
+        if agentSelection == nil, !replyPanel.isHidden, !q.isEmpty {    // a follow-up in the open topic
+            ask.stringValue = ""; ask.window?.makeFirstResponder(ask.window?.contentView)
+            askAgent(selection: "", question: q); return
+        }
         if let sel = agentSelection {      // a question about a selection → Claude
             agentSelection = nil; ask.stringValue = ""
             ask.window?.makeFirstResponder(ask.window?.contentView)
