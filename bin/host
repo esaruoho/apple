@@ -29,6 +29,7 @@ ap.add_argument("--films", default="http://cloudcitymacmini:8796",
                 help="film-serve on the Mini: the FULL films behind the clips (host/film-serve)")
 ap.add_argument("--no-open", action="store_true")
 A = ap.parse_args()
+SELF = f"http://127.0.0.1:{A.port}"     # clip files are streamed by THIS host (GET /media/<pack>/<kind>/<file>)
 
 S = {"guest": A.guest, "voices": {}, "partial": "", "pending": [], "mirror": None,
      "transcript": [], "answer": None, "answers": [], "index": 0, "auto": False, "query": "", "status": "starting", "seq": 0}
@@ -173,9 +174,14 @@ def record(kind, **kw):
     with SHOW.open("a") as f: f.write(json.dumps({"t": time.time(), "op": kind, **kw}) + "\n")
 
 def ff(path):
-    with urllib.request.urlopen(A.freezeflow + path, timeout=20) as r: return json.load(r)
+    with urllib.request.urlopen(SELF + path, timeout=20) as r: return json.load(r)
 
 def load_voices():
+    if FF:      # straight from freezeflow's code: no server needed
+        try:
+            S["voices"] = {k: v["name"] for k, v in FF.voices().items()}
+            if S["voices"]: return
+        except Exception as e: print("host: FF.voices failed, asking the server:", e)
     try: ff("/api/ask?q=" + urllib.parse.quote("__nobody__, hi"))
     except urllib.error.HTTPError as e:
         v = json.load(e).get("voices", [])
@@ -239,6 +245,7 @@ def _answer():
         if sel: q = (q + " " if q else "") + sel
         if not q: return {"error": "say something first"}
         guest = S["guest"]; S["status"] = "asking"; bump()
+    named = bool(guest_from(q) or guest_from(" ".join(q.split()[-2:])))   # did THIS question name a person?
     name = S["voices"].get(guest, guest).split()[-1]
     try:
         if FF: r = FF.ask_voice(guest, q, top=40)
@@ -272,27 +279,59 @@ def _answer():
         cand.sort(key=lambda x: -said(x))          # stable: ties keep the ranker's / on-camera order
     for x in cand:
         if x.get("words"): x["at"] = locate(x, q)
+    # Weak match: nothing of the guest's says any asked word.
+    weak = bool(want) and not any(said(x) for x in cand[:10])   # (the ranker's own "confident" is no help: it is sure of nonsense too)
+    # Any film that SAYS it (the spine). No person named, or the guest has nothing → the exact phrase
+    # in any film comes first; a named guest keeps the floor and the other films follow.
+    spine = spine_hits(q)
+    exact = [x for x in spine if x["exact"]]
+    if (not named or weak) and exact: cand = exact + cand + [x for x in spine if not x["exact"]]
+    else: cand = cand[:7] + spine + cand[7:]
     with lock:
         pool = matching_picks(guest, q) + matching_reels(guest, q) + cand
     # Only answer from films the Mini has IN FULL (the pack clips are cut short); reels always count.
     full = [x for x in pool if x.get("reel") or x.get("pick") or film_src(x.get("work", ""))]
     with lock:
         ans = (full or pool)[:10]
-    if ans: with_film(ans[0])
+    if ans and not ans[0].get("spine"): with_film(ans[0])
     with lock:
         for x in ans:
-            if not x.get("reel") and not x.get("pick"): x["src"] = A.freezeflow + x["local"] if x.get("local") else x.get("film_src")
+            if not x.get("reel") and not x.get("pick"): x["src"] = SELF + x["local"] if x.get("local") else x.get("film_src")
             x["guest"] = S["voices"].get(guest, guest); x["question"] = q
         S["answers"], S["index"] = ans, 0
         S["heard"], S["heard_partial"] = [], ""
         if ans:
             a = ans[0]; S["answer"] = a
             S["transcript"].append({"who": a["guest"], "text": a.get("text", "")})
-            record("answer", guest=guest, question=q, addr=a.get("addr"), score=a.get("score"), n=len(ans))
+            record("answer", guest=guest, question=q, addr=a.get("addr"), score=a.get("score"), n=len(ans),
+                   weak=weak, spine=sum(1 for x in ans if x.get("spine")))
         else:
             S["transcript"].append({"who": "stage", "text": r.get("error", "no clip left after culling")})
-        S["status"] = "listening"; bump()
+        # 3 — say so when the match is weak (the glass shows any status that is not "listening")
+        who = S["voices"].get(guest, guest)
+        S["status"] = ("listening" if not weak or (ans and ans[0].get("spine")) else
+                       f"Weak match — nothing of {who}'s says that. This is the closest · ⇧→ next · ask again")
+        bump()
     return {"n": len(S["answers"])}
+
+def spine_hits(q, n=12):
+    """Every film on this Mac that SAYS the phrase, whoever the guest is — freezeflow's lens
+    (find_clips over the convey spine). Exact phrase first, then all-words. Only moments whose
+    cut file is on this disk. Cards are 'play' cards: start at t0 inside the cut, stop at t1."""
+    words = [w for w in q.split() if norm(w) and norm(w) not in STOP]
+    if not (FF and words): return []
+    try: found = FF.find_clips(" ".join(words), top=80)
+    except Exception as e: print("host: spine search failed:", e); return []
+    out = []
+    for c in found:
+        if not c.get("local"): continue
+        src = SELF + c["local"]
+        out.append({"addr": c["addr"], "kind": "play", "pick": True, "spine": True, "exact": c.get("exact", False),
+                    "voice": c["work"], "work": c["work"], "title": c["title"], "t0": c["t0"], "t1": c["t1"],
+                    "text": c["text"], "cut": False, "local": None, "src": src, "film_src": src, "follow": [],
+                    "head": True, "verified": False, "guest": c["title"], "question": q})
+        if len(out) >= n: break
+    return out
 
 def find(q):
     """Typed search: every clip of the guest whose words contain the phrase (case-insensitive)."""
@@ -305,10 +344,11 @@ def find(q):
         if phrase in " ".join(str(w.get("text", "")).lower().split()):
             c = FF._voice_clip(guest, idx, w)
             if c["work"] in dead or fully_culled(c): continue
-            c["src"] = A.freezeflow + c["local"] if c.get("local") else None
+            c["src"] = SELF + c["local"] if c.get("local") else None
             c["guest"] = S["voices"].get(guest, guest); c["question"] = f'find "{q}"'
             hits.append(c)
     hits.sort(key=lambda c: (c["work"], c["t0"]))
+    hits += spine_hits(q, n=30)                       # then every other film that says it
     with lock:
         S["answers"], S["index"], S["query"] = hits, 0, q
         S["answer"] = hits[0] if hits else None
@@ -601,7 +641,7 @@ def film():
     seq = []
     for w in same:
         c = FF._voice_clip(guest, idx, w)
-        c["src"] = A.freezeflow + c["local"] if c.get("local") else None
+        c["src"] = SELF + c["local"] if c.get("local") else None
         c["guest"] = a["guest"]; c["question"] = "film"; c["film"] = True
         c["head"] = faces.get(clip_file(c) or "", 0) >= 0.5
         seq.append(truthful(c))
@@ -728,7 +768,7 @@ def goto(t):
     seq = []
     for w in same:
         c = FF._voice_clip(guest, idx, w)
-        c["src"] = A.freezeflow + c["local"] if c.get("local") else None
+        c["src"] = SELF + c["local"] if c.get("local") else None
         c["guest"] = a["guest"]; c["question"] = a.get("question", "film"); c["film"] = True
         seq.append(c)
     inside = [i for i, c in enumerate(seq) if c["t0"] - 0.5 <= t <= c["t1"] + 0.5]
@@ -769,7 +809,7 @@ def follow_of(a, n=60):
     for w in same[pos + 1: pos + 1 + n]:
         c = FF._voice_clip(guest, idx, w)
         if not c.get("local"): continue
-        c["src"] = A.freezeflow + c["local"]; truthful(c)
+        c["src"] = SELF + c["local"]; truthful(c)
         out.append({k: c.get(k) for k in ("src", "text", "words", "cut", "t0", "t1", "verified")})
     return out
 
@@ -790,7 +830,7 @@ def context(d):
     pos = min(range(len(same)), key=lambda i: abs(float(same[i]["start"]) - a["t0"]), default=None)
     if pos is None or not (0 <= pos + d < len(same)): return {"end": True}
     c = FF._voice_clip(guest, idx, same[pos + d])
-    c["src"] = A.freezeflow + c["local"] if c.get("local") else None
+    c["src"] = SELF + c["local"] if c.get("local") else None
     c["guest"] = a["guest"]; c["question"] = a.get("question", ""); c["context"] = True
     c["head"] = faces.get(clip_file(c) or "", 0) >= 0.5
     truthful(c)
@@ -848,6 +888,16 @@ class H(BaseHTTPRequestHandler):
         roots = [sm.ARCHIVE.resolve(), sm.PACKS.resolve()] if sm else []
         if not (ct and f.is_file() and any(str(f).startswith(str(r)) for r in roots)):
             return self._send(404, {"error": "no such media"})
+        return self._file(f, ct)
+
+    def _clip(self, rel):
+        """GET /media/<pack>/<clips|corpus>/<file> — the same clip URLs freezeflow serves, streamed from
+        here so the glass plays with freezeflow's server stopped. freezeflow.media_file guards the path."""
+        f = FF.media_file(urllib.parse.unquote(rel)) if FF else None
+        if not f: return self._send(404, {"error": "no such media"})
+        return self._file(f, FF.MEDIA_TYPES[f.suffix.lower()])
+
+    def _file(self, f, ct):
         size, rng = f.stat().st_size, self.headers.get("Range", "")
         start, end, code = 0, size - 1, 200
         if rng.startswith("bytes="):
@@ -897,6 +947,7 @@ class H(BaseHTTPRequestHandler):
             return self._send(200, summon_cards(q.get("q", "")))
         if u.path == "/media":
             return self._media(q.get("p", ""))
+        if u.path.startswith("/media/"): return self._clip(u.path[len("/media/"):])
         if u.path == "/find": return self._send(200, find(q.get("q", "")))
         if u.path == "/ask": return self._send(200, ask_typed(q.get("q", "")))
         if u.path == "/export": return self._send(200, export(q))

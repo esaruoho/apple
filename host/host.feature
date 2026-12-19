@@ -64,3 +64,27 @@ Feature: You host, the videosynthesizer answers with clips from the vault
   Scenario: film-serve locally — /films lists, Range bytes=1000-1999 gives 206 with 1000 bytes, a path-traversal request gives 404 (2026-12-19)
   @untested
   Scenario: film-serve live on the Mini, reached from the laptop over Tailscale (cloudcitymacmini:8796)
+
+  # 2026-12-19 evening — "take what's in freezeflow for videos, and make mirror work the same way"
+  # (session 6d65abe4-964b-48c1-8fb2-83d7a5cf4baf; comparison: analysis/mirror-lens-state-2026-12-19.md)
+  @built @code-verified
+  Scenario: The host streams the clip files itself — freezeflow's server does not have to be running
+    # bin/host: SELF, H._clip (GET /media/<pack>/<clips|corpus>/<file>, guarded by freezeflow.media_file),
+    # H._file (byte ranges); load_voices reads freezeflow.voices() in-process.
+    # Test host on :8791: 35 voices; Range bytes=0-999 on a Bearden clip and on an EFTV cut → 206 video/mp4;
+    # /media/tom-bearden/clips/..%2Fcorpus.index.json → 404.
+    # Not tested with the freezeflow server actually stopped.
+  @built @code-verified
+  Scenario: Any phrase, across ALL films — not only the guest's own pack
+    # bin/host spine_hits → freezeflow.find_clips (the convey spine); cards are "play" cards on the local cut.
+    # No person named ("monopole motor") → the exact phrase in any film comes first (EFTV 2, 7, 10).
+    # A named guest keeps the floor; other films follow after the guest's first seven.
+    # /find lists the guest's clips, then every other film that says it ("radiant": 30).
+  @built @code-verified
+  Scenario: A weak match says so
+    # "bearden, zebra lollipop" → status "Weak match — nothing of Tom Bearden's says that. This is the
+    # closest · ⇧→ next · ask again" (the glass shows any status that is not "listening").
+    # Weak = no asked word is said in the guest's top ten. The ranker's own "confident" flag is not used:
+    # it was sure of nonsense.
+  @untested
+  Scenario: The three above, seen on the glass itself (Mirror.app was not launched for this change)
