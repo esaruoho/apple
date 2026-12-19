@@ -348,6 +348,11 @@ final class GlassView: NSView {
     let stage = StageLayer()
     override func keyDown(with e: NSEvent) {
         if e.modifierFlags.contains(.command), e.charactersIgnoringModifiers == "c" { copySelection(); return }
+        if e.modifierFlags.contains(.command), e.charactersIgnoringModifiers == "f" {   // search the transcript
+            window?.makeFirstResponder(stage.sideText)
+            let it = NSMenuItem(); it.tag = Int(NSTextFinder.Action.showFindInterface.rawValue)
+            stage.sideText.performTextFinderAction(it); return
+        }
         // The talk-show keys work right here on the glass (bin/host must be running).
         // ⌥← / ⌥→ = the clip just before / after this one in the same film.
         if e.keyCode == 123 && e.modifierFlags.contains(.option) { stage.call("/context?d=-1"); return }
@@ -365,6 +370,8 @@ final class GlassView: NSView {
             case "k": stage.togglePlay()
             case "v": stage.view.isHidden.toggle()
             case "x": stage.call("/cull?film=1")
+            case "b": stage.toggleDock()
+            case "p": stage.previewSelection()
             case "s": if !stage.keepSelectionAsAnswer() { stage.reelSentence() }          // keep this sentence as a Reel
             case "i": stage.markIn()                // reel from here…
             case "o": stage.markOut()               // …to here
@@ -387,6 +394,14 @@ final class GlassView: NSView {
         // spoken while Space is down become a Reel when you let go.
         if e.charactersIgnoringModifiers == " " {
             if !e.isARepeat { spaceDown = Date(); stage.holdStart() }
+            return
+        }
+        // A selection in the transcript: [ ] move its start a word, { } move its end a word.
+        if stage.sideText.selectedRange().length > 0, let c = e.characters, ["[", "]", "{", "}"].contains(c) {
+            switch c { case "[": stage.trimSelection(start: -1, end: 0)
+                       case "]": stage.trimSelection(start: 1, end: 0)
+                       case "{": stage.trimSelection(start: 0, end: -1)
+                       default:  stage.trimSelection(start: 0, end: 1) }
             return
         }
         // Any other typed character starts a question in the ask box.
@@ -463,6 +478,9 @@ final class StageLayer {
         sideText.isVerticallyResizable = true; sideText.autoresizingMask = [.width]
         sideText.textContainer?.widthTracksTextView = true
         sideScroll.documentView = sideText
+        // a clear, always-visible selection, and ⌘F search inside the transcript
+        sideText.selectedTextAttributes = [.backgroundColor: NSColor.systemBlue.withAlphaComponent(0.55), .foregroundColor: NSColor.white]
+        sideText.usesFindBar = true; sideText.isIncrementalSearchingEnabled = true
         sideText.delegate = linkDelegate
         // the ray-graph editor's mouse: click = play from that word (and set the start point),
         // shift-click = select start point → this word, drag = select; selections snap to whole words
@@ -481,7 +499,10 @@ final class StageLayer {
         bar.addSubview(dot); bar.addSubview(ask)
         setPlaceholder("Ask anything — type, or just talk")
         setupTransport()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.startPlaylist() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+            guard let self else { return }
+            if !self.resumePlace() { self.startPlaylist() }
+        }
         NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: nil, queue: .main) { [weak self] _ in
             guard let self, self.playlistMode else { return }
             self.episode(self.epIndex + 1)
@@ -496,7 +517,7 @@ final class StageLayer {
     }
     /// Professional layout: the video uses the whole mirror width (aspect-fit), then the
     /// transport row (prev · play/pause · next · title · time), then the sentence, then the ask field.
-    let prevB = NSButton(), playB = NSButton(), nextB = NSButton(), closeB = NSButton(), tvB = NSButton(), copyB = NSButton()
+    let prevB = NSButton(), playB = NSButton(), nextB = NSButton(), closeB = NSButton(), tvB = NSButton(), copyB = NSButton(), dockB = NSButton()
     let title = NSTextField(labelWithString: ""), clock = NSTextField(labelWithString: "")
     func setupTransport() {
         for (bt, sym, act) in [(prevB, "backward.end.fill", #selector(prevAnswer)), (playB, "pause.fill", #selector(clickVideo)),
@@ -511,6 +532,8 @@ final class StageLayer {
         copyB.image = NSImage(systemSymbolName: "doc.on.doc", accessibilityDescription: "Copy transcript")
         copyB.isBordered = false; copyB.contentTintColor = .white; copyB.target = self; copyB.action = #selector(copyTranscript)
         copyB.toolTip = "Copy the file path + the full transcript to the clipboard"; view.addSubview(copyB)
+        dockB.isBordered = false; dockB.contentTintColor = .white; dockB.target = self; dockB.action = #selector(toggleDock)
+        view.addSubview(dockB); setDockIcon()
         tvB.image = NSImage(systemSymbolName: "play.rectangle.fill", accessibilityDescription: "Show video")
         tvB.isBordered = false; tvB.contentTintColor = .white; tvB.target = self; tvB.action = #selector(showVideo)
         tvB.toolTip = "Show the video again"; bar.addSubview(tvB)
@@ -608,14 +631,21 @@ final class StageLayer {
             // transcript sidebar on the right, top to bottom.
             view.frame = NSRect(x: m, y: m, width: b.width - 2 * m, height: max(160, top - m))
             let w = view.frame.width, h = view.frame.height
-            let sideW = min(380, max(200, w * 0.32))
-            side.frame = NSRect(x: w - sideW - 6, y: 6, width: sideW, height: h - 12)
-            caption.frame = NSRect(x: 10, y: side.frame.height - 44, width: sideW - 20, height: 36)
-            sideScroll.frame = NSRect(x: 0, y: 0, width: sideW, height: side.frame.height - 48)
+            let colW: CGFloat, base: CGFloat     // video column width; where the ask bar sits (view coords)
+            if dockBottom {      // transcript along the bottom, ~800 px (400 pt) tall, full width; video above
+                let th = min(400, max(160, h * 0.55))
+                side.frame = NSRect(x: 6, y: 6, width: w - 12, height: th)
+                colW = w - 12; base = th + 12
+            } else {
+                let sideW = min(380, max(200, w * 0.32))
+                side.frame = NSRect(x: w - sideW - 6, y: 6, width: sideW, height: h - 12)
+                colW = w - sideW - 18; base = 6
+            }
+            caption.frame = NSRect(x: 10, y: side.frame.height - 48, width: side.frame.width - 20, height: 42)
+            sideScroll.frame = NSRect(x: 0, y: 0, width: side.frame.width, height: side.frame.height - 48)
             sideText.frame.size.width = sideScroll.contentSize.width
-            let colW = w - sideW - 18
-            bar.frame = NSRect(x: m + 6, y: m + 6, width: colW, height: barH)
-            let ry = barH + 12
+            bar.frame = NSRect(x: m + 6, y: m + base, width: colW, height: barH)
+            let ry = base + barH + 6
             // Transport packed tight on the left, clock after it (never over a button),
             // copy and close hard against the right edge.
             prevB.frame = NSRect(x: 4, y: ry, width: 26, height: rowH)
@@ -624,8 +654,9 @@ final class StageLayer {
             clock.frame = NSRect(x: 88, y: ry + 6, width: 104, height: 16)
             closeB.frame = NSRect(x: colW - 22, y: ry, width: 24, height: rowH)
             copyB.frame = NSRect(x: colW - 48, y: ry, width: 24, height: rowH)
-            title.frame = NSRect(x: 196, y: ry + 6, width: max(40, colW - 196 - 54), height: 16)
-            title.isHidden = colW - 196 - 54 < 60
+            dockB.frame = NSRect(x: colW - 74, y: ry, width: 24, height: rowH)
+            title.frame = NSRect(x: 196, y: ry + 6, width: max(40, colW - 196 - 80), height: 16)
+            title.isHidden = colW - 196 - 80 < 60
             player.frame = NSRect(x: 8, y: ry + rowH + 4, width: colW - 4, height: max(60, h - (ry + rowH + 4) - 8))
         }
         ask.frame = NSRect(x: 34, y: 10, width: bar.frame.width - 80, height: 20)
@@ -709,6 +740,7 @@ final class StageLayer {
     var items: [AVPlayerItem] = []
     func play(_ a: [String: Any], url: URL, addr: String, n: Int, i: Int) {
         self.addr = addr
+        current = a.filter { !($0.value is NSNull) }
         playlistMode = false
         guard let p = player.player as? AVQueuePlayer else { return }
         if let b = boundary { p.removeTimeObserver(b); boundary = nil }
@@ -748,7 +780,12 @@ final class StageLayer {
         else { filmKey = ""; filmLines = []; litLine = -2 }   // playlist episode: loadWords fills it
         let head = (a["head"] as? Bool ?? false) ? "on camera" : "voice-over"
         title.stringValue = "\(who) — \(a["work"] as? String ?? "")  ·  answer \(i + 1) of \(n)"
-        prefix = "\(who) · answer \(i + 1)/\(n) · \(head)\((a["film_src"] as? String) != nil ? " · full film" : "")\n"
+        // Always say WHICH film this is and why it is playing — a jump to another film is never silent.
+        let film = (a["work"] as? String ?? "").replacingOccurrences(of: "-", with: " ").replacingOccurrences(of: "_", with: " ")
+        let q = (a["question"] as? String).map { " for “\($0)”" } ?? ""
+        let at = (a["t0"] as? Double).map { String(format: " @ %d:%02d", Int($0) / 60, Int($0) % 60) } ?? ""
+        let moved = (a["moved_from"] as? String) != nil ? " · film corrected" : ""
+        prefix = "\(who) · \(film)\(at)\nanswer \(i + 1)/\(n)\(q) · \(head)\((a["film_src"] as? String) != nil ? " · full film" : "")\(moved)"
         setPart(0)
         view.isHidden = false; bar.isHidden = false
         if let sv = view.superview { layout(in: sv.bounds) }
@@ -869,6 +906,90 @@ final class StageLayer {
             sideScroll.contentView.scroll(to: NSPoint(x: 0, y: y)); sideScroll.reflectScrolledClipView(sideScroll.contentView)
         }
     }
+    /// Transcript as a right sidebar or a bottom bar (⌥B or the dock button). Remembered.
+    var dockBottom = UserDefaults.standard.bool(forKey: "transcriptBottom")
+    func setDockIcon() {
+        dockB.image = NSImage(systemSymbolName: dockBottom ? "rectangle.righthalf.inset.filled" : "rectangle.bottomhalf.inset.filled",
+                              accessibilityDescription: "Move transcript")
+        dockB.toolTip = dockBottom ? "Transcript to the right side (⌥B)" : "Transcript to the bottom (⌥B)"
+    }
+    @objc func toggleDock() {
+        dockBottom.toggle(); UserDefaults.standard.set(dockBottom, forKey: "transcriptBottom"); setDockIcon()
+        if let w = view.window, dockBottom, w.frame.height < 760 {   // room for video + 400 pt of transcript
+            var f = w.frame; let vis = w.screen?.visibleFrame ?? f
+            f.size.height = min(vis.height, 820); f.origin.y = max(vis.minY, f.maxY - f.size.height); w.setFrame(f, display: true)
+        }
+        if let sv = view.superview { layout(in: sv.bounds) }
+        litLine = -2; paintLines(lastFT)
+    }
+
+    // ── Resume: Mirror reopens on the answer and second you were at ──
+    var current: [String: Any]? = nil, lastFT = 0.0, lastSave = Date.distantPast
+    func savePlace(_ ft: Double) {
+        lastFT = ft
+        guard Date().timeIntervalSince(lastSave) > 2 else { return }
+        lastSave = Date()
+        let d = UserDefaults.standard
+        d.set(player.player?.currentTime().seconds ?? 0, forKey: "resumeTime")
+        d.set(playlistMode, forKey: "resumePlaylist")
+        if !playlistMode, let a = current, JSONSerialization.isValidJSONObject(a),
+           let j = try? JSONSerialization.data(withJSONObject: a) { d.set(j, forKey: "resumeAnswer") }
+    }
+    func resumePlace() -> Bool {
+        let d = UserDefaults.standard, t = d.double(forKey: "resumeTime")
+        guard t > 0 else { return false }
+        let seekBack = { [weak self] in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
+                self?.player.player?.seek(to: CMTime(seconds: t, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+                self?.player.player?.play()
+            }
+        }
+        if d.bool(forKey: "resumePlaylist") { startPlaylist(); seekBack(); return true }
+        guard let j = d.data(forKey: "resumeAnswer"), let a = try? JSONSerialization.jsonObject(with: j) as? [String: Any],
+              let src = a["src"] as? String, let url = URL(string: src) else { return false }
+        play(a, url: url, addr: a["addr"] as? String ?? "resume", n: 1, i: 0); seekBack()
+        mic.stringValue = "Back where you were"; setPlaceholder(mic.stringValue)
+        return true
+    }
+
+    // ── Trim the selection word by word, and preview just the selection (like the editor) ──
+    func trimSelection(start: Int, end: Int) {
+        var r = sideText.selectedRange()
+        guard r.length > 0 else { return }
+        let ns = sideText.string as NSString
+        func step(_ at: Int, _ d: Int) -> Int {   // move to the next/previous word boundary
+            var i = at
+            if d > 0 { while i < ns.length, !CharacterSet.whitespacesAndNewlines.contains(ns.character(at: i).scalar) { i += 1 }
+                       while i < ns.length, CharacterSet.whitespacesAndNewlines.contains(ns.character(at: i).scalar) { i += 1 } }
+            else { i = max(0, i - 1)
+                   while i > 0, CharacterSet.whitespacesAndNewlines.contains(ns.character(at: i).scalar) { i -= 1 }
+                   while i > 0, !CharacterSet.whitespacesAndNewlines.contains(ns.character(at: i - 1).scalar) { i -= 1 } }
+            return i
+        }
+        var a = r.location, b = r.location + r.length
+        if start != 0 { a = step(a, start) }
+        if end != 0 {   // end: move to the end of the next/previous word
+            if end > 0 { b = step(b, 1); while b < ns.length, !CharacterSet.whitespacesAndNewlines.contains(ns.character(at: b).scalar) { b += 1 } }
+            else { b = step(b, -1); while b > 0, CharacterSet.whitespacesAndNewlines.contains(ns.character(at: b - 1).scalar) { b -= 1 }
+                   if b <= a { return } }
+        }
+        guard b > a else { return }
+        r = NSRange(location: a, length: b - a)
+        sideText.setSelectedRange(r); sideText.scrollRangeToVisible(r); selectionMade(r)
+    }
+    var previewEnd: Any?
+    func previewSelection() {
+        let r = sideText.selectedRange()
+        guard r.length > 0, let a = filmTimeAt(r.location), let b = filmTimeAt(r.location + r.length),
+              let p = player.player else { return }
+        if let o = previewEnd { p.removeTimeObserver(o); previewEnd = nil }
+        let local = filmMode || playlistMode ? 0 : clipT0
+        p.seek(to: CMTime(seconds: max(0, a - local - 0.05), preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+        p.play()
+        previewEnd = p.addBoundaryTimeObserver(forTimes: [NSValue(time: CMTime(seconds: b - local + 0.25, preferredTimescale: 600))], queue: .main) { [weak self] in
+            p.pause(); if let o = self?.previewEnd { p.removeTimeObserver(o); self?.previewEnd = nil }
+        }
+    }
     /// One button: the transcript's file path on this Mac, then the full transcript, to the clipboard.
     /// The file is the merlib-dump source transcript when the person has one, else a copy Mirror keeps.
     @objc func copyTranscript() {
@@ -968,13 +1089,13 @@ final class StageLayer {
         let fmt = { (x: Double) -> String in x.isFinite && x >= 0 ? String(format: "%d:%02d", Int(x) / 60, Int(x) % 60) : "–" }
         clock.stringValue = "\(fmt(t)) / \(fmt(item.duration.seconds))"
         playB.image = NSImage(systemSymbolName: (player.player?.rate ?? 0) > 0 ? "pause.fill" : "play.fill", accessibilityDescription: nil)
-        paintLines(filmTime(t))
+        paintLines(filmTime(t)); savePlace(filmTime(t))
         var t = t
         if filmMode {
             // One long film: the words on screen are those of the clip-span the playhead is in.
             let k = parts.lastIndex(where: { ($0["t0"] as? Double ?? 0) <= t + 0.05 }) ?? 0
             if k != currentPart || (words.isEmpty && t >= clipT0 && t <= clipT1) { setPart(k) }
-            if t > clipT1 + 1.5 { if lastLit != -1 || !words.isEmpty { words = []; wordTimes = []; caption.stringValue = "" ; lastLit = -1 }; return }
+            if t > clipT1 + 1.5 { if lastLit != -1 || !words.isEmpty { words = []; wordTimes = []; caption.attributedStringValue = NSAttributedString(string: prefix, attributes: [.foregroundColor: NSColor.white.withAlphaComponent(0.5), .font: NSFont.systemFont(ofSize: 11, weight: .medium)]); lastLit = -1   // the header (film · answer) stays }; return }
             t -= clipT0
             if wordTimes.count != words.count {      // estimate across the clip's own span
                 let f = t / max(0.1, clipT1 - clipT0), total = Double(words.reduce(0) { $0 + $1.count + 1 })
@@ -1080,7 +1201,18 @@ final class StageLayer {
 }
 
 /// The sidebar's text: behaves like the ray-graph editor's transcript.
+extension unichar { var scalar: Unicode.Scalar { Unicode.Scalar(self) ?? " " } }
+
 final class WordTextView: NSTextView {
+    // the selection keeps its blue even when focus is on the glass
+    override var shouldDrawInsertionPoint: Bool { false }
+    override func setSelectedRanges(_ r: [NSValue], affinity: NSSelectionAffinity, stillSelecting: Bool) {
+        super.setSelectedRanges(r, affinity: affinity, stillSelecting: stillSelecting)
+        layoutManager?.removeTemporaryAttribute(.backgroundColor, forCharacterRange: NSRange(location: 0, length: (string as NSString).length))
+        if let s = r.first?.rangeValue, s.length > 0 {
+            layoutManager?.addTemporaryAttribute(.backgroundColor, value: NSColor.systemBlue.withAlphaComponent(0.55), forCharacterRange: s)
+        }
+    }
     var onClick: ((Int) -> Void)?
     var onSelect: ((NSRange) -> Void)?
     var anchor: Int?

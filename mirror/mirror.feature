@@ -23,8 +23,13 @@ Feature: Mirror — a piece of glass showing the live screen behind it
   Scenario: Live image renders after Screen Recording grant (screenshot 2026-12-19)
   @built
   Scenario: Pointer on the glass freezes the picture to one copied frame and reads THAT frame, so highlights sit exactly on the visible text (freezeAndRead); leaving unfreezes, Space re-snaps
-  @built
-  Scenario: Every finished selection is copied AND appended to ~/Library/Application Support/Mirror/clips.md (time + app), green border flash; right-click ▸ Show Saved Clips (rememberSelection)
+  @built @untested
+  Scenario: Every finished selection is copied AND recorded through bin/lens (Lens.run "record --stdin"): lens stores it, appends the same clips.md entry (time + owners), writes the vault note; green border flash (rememberSelection)
+    # 2026-12-19: Mirror no longer appends clips.md itself and no longer reads Terminal with its own AppleScript.
+    # The lens is the one reader (`lens terminal-lines`) and the one record store. Built; the running Mirror
+    # instance is the OLD build until it is relaunched.
+  @built @untested
+  Scenario: Terminal/iTerm2 exact text comes from `lens terminal-lines --owner X --window-id N` (TerminalText.lines → Lens.run)
   @built
   Scenario: Every finished selection stays pinned as a yellow highlight on the snapshot (Vision line boxes + drag start/end, pin()); a new click-drag adds, never erases; Space clears with a fresh snapshot
   @hw-verified
@@ -81,5 +86,13 @@ Feature: Mirror — a piece of glass showing the live screen behind it
   Scenario: Wrong-film guard: an answer's words must be spoken in its own film near t0 (5-word windows, fuzzy across transcriptions); if not, it is moved to the film that says them — EFTV 12 @28:08 → EFTV 7 (PuVeZL63Hvs) @4:03 (verify_place, 2026-12-19)
   @built
   Scenario: If the full film shows no picture within 5 s, Mirror says so and plays the clip from this Mac
+  @built
+  Scenario: Transcript dock: right sidebar or bottom bar (~800 px / 400 pt tall, full width), ⌥B or the dock button, remembered; window grows to fit
+  @hw-verified
+  Scenario: Mirror reopens on the answer and second you were at (resumeAnswer/resumeTime) — came back at 8j0GxRM-9V8 56:08 with karaoke following (screenshot 2026-12-19 18:23)
+  @built
+  Scenario: Editor parity — always-visible blue selection; trim with [ ] (start ±1 word) and { } (end ±1 word); ⌥P plays only the selection; ⌘F find bar inside the transcript
+  @built
+  Scenario: Header always names the film, its time, answer N/M, your question, and "film corrected" when the wrong-film guard moved it — never cleared during full-film play
   @untested
   Scenario: Per-window selection alignment and exact terminal copy, hand-tested by Esa
