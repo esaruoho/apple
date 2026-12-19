@@ -535,15 +535,37 @@ final class StageLayer {
     lazy var replyNav = ReplyNav(stage: self)
     var replyLoaded = false, pendingReply: [String: Any]?
     var replyT = 0.0
+    var lastReply: [[String: Any]] = []
+    var replySize = NSSize(width: max(320, UserDefaults.standard.double(forKey: "replyW")),
+                           height: max(200, UserDefaults.standard.double(forKey: "replyH")))
+    lazy var replyGrip: ReplyGrip = ReplyGrip(stage: self)
+    /// The panel hangs from the bottom-right; the grip at its top-left corner drags it bigger or smaller.
+    func layoutReply(in b: NSRect) {
+        if UserDefaults.standard.double(forKey: "replyW") == 0 { replySize = NSSize(width: 640, height: 560) }
+        let w = min(max(320, replySize.width), b.width - 40), h = min(max(200, replySize.height), b.height - 90)
+        replyPanel.frame = NSRect(x: b.width - w - 20, y: 70, width: w, height: h)
+        replyWeb.frame = replyPanel.bounds.insetBy(dx: 2, dy: 2)
+        replyGrip.frame = NSRect(x: 0, y: h - 18, width: 18, height: 18)
+        replyPanel.addSubview(replyGrip)
+    }
+    /// The answer as plain text (markdown kept), every reply in the topic, for the clipboard.
+    func copyReply() {
+        let t = lastReply.map { m -> String in
+            let who = m["who"] as? String ?? "", tx = m["text"] as? String ?? ""
+            return who == "you" ? "> " + tx : tx
+        }.joined(separator: "\n\n")
+        guard !t.isEmpty else { return }
+        NSPasteboard.general.clearContents(); NSPasteboard.general.setString(t, forType: .string)
+        mic.stringValue = "Answer copied to the clipboard."; setPlaceholder(mic.stringValue)
+    }
     func showReply(_ r: [String: Any], reveal: Bool = true) {
         let hist = r["hist"] as? [[String: Any]] ?? []
         if hist.isEmpty { replyPanel.isHidden = true; return }
         if reveal && !viewerMode { replyPanel.isHidden = false }
         if let sv = replyPanel.superview {
-            let b = sv.bounds, w = min(640, b.width - 40), h = min(560, b.height - 120)
-            replyPanel.frame = NSRect(x: b.width - w - 20, y: 70, width: w, height: h)
-            replyWeb.frame = replyPanel.bounds.insetBy(dx: 2, dy: 2)
+            layoutReply(in: sv.bounds)
         }
+        lastReply = hist
         guard replyLoaded else { pendingReply = r; return }
         if let j = try? JSONSerialization.data(withJSONObject: r), let js = String(data: j, encoding: .utf8) {
             replyWeb.evaluateJavaScript("render(\(js))")
@@ -1478,6 +1500,32 @@ final class LineLinkDelegate: NSObject, NSTextViewDelegate {
 }
 
 /// The reply web view: loads once, then ▶ play: links go to the glass instead of navigating.
+/// Top-left corner of the answer panel: drag to resize it; the size is remembered.
+final class ReplyGrip: NSView {
+    weak var stage: StageLayer?
+    var start = NSPoint.zero, startSize = NSSize.zero
+    init(stage: StageLayer) { self.stage = stage; super.init(frame: .zero); toolTip = "Drag to resize the answer" }
+    required init?(coder: NSCoder) { nil }
+    override func draw(_ r: NSRect) {
+        NSColor.white.withAlphaComponent(0.35).setStroke()
+        for i in 0..<3 { let k = CGFloat(4 + i * 4); let p = NSBezierPath()
+            p.move(to: NSPoint(x: 3, y: bounds.height - 3 - k)); p.line(to: NSPoint(x: 3 + k, y: bounds.height - 3)); p.stroke() }
+    }
+    override func resetCursorRects() { addCursorRect(bounds, cursor: .crosshair) }
+    override func mouseDown(with e: NSEvent) { start = NSEvent.mouseLocation; startSize = stage?.replySize ?? .zero }
+    override func mouseDragged(with e: NSEvent) {
+        guard let st = stage, let sv = st.replyPanel.superview else { return }
+        let p = NSEvent.mouseLocation
+        st.replySize = NSSize(width: startSize.width - (p.x - start.x), height: startSize.height + (p.y - start.y))
+        st.layoutReply(in: sv.bounds)
+    }
+    override func mouseUp(with e: NSEvent) {
+        guard let st = stage else { return }
+        st.replySize = st.replyPanel.frame.size
+        UserDefaults.standard.set(st.replySize.width, forKey: "replyW"); UserDefaults.standard.set(st.replySize.height, forKey: "replyH")
+    }
+}
+
 final class ReplyNav: NSObject, WKNavigationDelegate {
     weak var stage: StageLayer?
     init(stage: StageLayer) { self.stage = stage }
@@ -1488,6 +1536,7 @@ final class ReplyNav: NSObject, WKNavigationDelegate {
     }
     func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let u = a.request.url else { decisionHandler(.allow); return }
+        if u.scheme == "copy" { stage?.copyReply(); decisionHandler(.cancel); return }
         if u.scheme == "play" {
             let s = u.absoluteString.dropFirst("play:".count)
             let parts = s.split(separator: "@", maxSplits: 1).map(String.init)
@@ -1704,6 +1753,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let appMenu = NSMenu()
         appMenu.addItem(withTitle: "Quit Mirror", action: #selector(NSApp.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu
+        let editItem = NSMenuItem(); main.addItem(editItem)      // ⌘C / ⌘A reach the answer panel's text selection
+        let editMenu = NSMenu(title: "Edit")
+        editMenu.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        editMenu.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        editItem.submenu = editMenu
         let winItem = NSMenuItem(); main.addItem(winItem)
         let winMenu = NSMenu(title: "Window")
         winMenu.addItem(withTitle: "Flip (Mirror)", action: #selector(flip), keyEquivalent: "f")

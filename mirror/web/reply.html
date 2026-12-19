@@ -73,8 +73,8 @@ function render(data) {
   const out = document.getElementById('out');
   const isHue = (data.hist || []).some(m => m.who === 'hue');
   let h = isHue
-    ? `<div class="who">Hue · found in the archive, no AI model used · click a link to open its source · Esc hides</div>`
-    : `<div class="who">Archive Claude · ~/work/merlib-dump · free-energy skill · type to follow up · ⌥N new topic · Esc hides</div>`;
+    ? `<div class="who">Hue · found in the archive, no AI model used · click a link to open its source · <a href="copy:all">Copy</a> · Esc hides</div>`
+    : `<div class="who">Archive Claude · ~/work/merlib-dump · free-energy skill · type to follow up · ⌥N new topic · <a href="copy:all">Copy</a> · Esc hides</div>`;
   for (const m of data.hist || []) {
     if (m.who === 'you') h += `<div class="you"></div>`;
     else h += `<div class="claude">${md.render(m.text || '')}</div>`;
