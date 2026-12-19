@@ -2,7 +2,7 @@
 Feature: Mirror — a piece of glass showing the live screen behind it
 
   @built
-  Scenario: Floating borderless glass window, drag to move, edges resize (GlassWindow, isMovableByWindowBackground)
+  Scenario: Floating borderless glass window; only the top grip strip moves it (GripView), so selecting never jitters the window; edges resize
   @built
   Scenario: Shows the region behind it via ScreenCaptureKit, own app excluded (Capture.restart, sourceRect = window frame)
   @built
@@ -12,8 +12,14 @@ Feature: Mirror — a piece of glass showing the live screen behind it
   @built
   Scenario: Shared Help + donate panel (AppHelpView, ⌘?)
   @built
+  Scenario: One Live Text overlay per window under the glass (regions(), CGWindowList front-to-back, covered parts cut away), so side-by-side terminals are never merged into one line
+  @built
+  Scenario: ⌘C copies the REAL text for Terminal (window id) and iTerm2 (best-matching session), aligned to the OCR selection (TerminalText.exact); other apps copy the OCR text
+  @built
   Scenario: Select text in what the glass sees (VisionKit ImageAnalysisOverlayView, re-read ~1s while hovering, never while a selection is held; ⌘C copies)
   @built
   Scenario: Signed with the Apple Development identity so the Screen Recording grant survives rebuilds
+  @hw-verified
+  Scenario: Live image renders after Screen Recording grant (screenshot 2026-12-19)
   @untested
-  Scenario: Live image renders after Screen Recording grant — blocked on the TCC click
+  Scenario: Per-window selection alignment and exact terminal copy, hand-tested by Esa

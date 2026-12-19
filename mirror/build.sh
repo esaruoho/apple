@@ -16,6 +16,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>1.0</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
+<key>NSAppleEventsUsageDescription</key><string>Mirror copies the real text from Terminal and iTerm2 instead of the OCR guess.</string>
 <key>NSScreenCaptureUsageDescription</key><string>Mirror shows the screen behind its own glass.</string>
 </dict></plist>
 PLIST

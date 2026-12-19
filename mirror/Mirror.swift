@@ -14,13 +14,103 @@ final class GlassWindow: NSWindow {
     override var canBecomeMain: Bool { true }
 }
 
+/// Thin strip along the top edge: the only place a drag moves the glass.
+final class GripView: NSView {
+    override init(frame: NSRect) { super.init(frame: frame); wantsLayer = true
+        layer!.backgroundColor = NSColor.white.withAlphaComponent(0.12).cgColor }
+    required init?(coder: NSCoder) { fatalError() }
+    override var mouseDownCanMoveWindow: Bool { true }
+    override func mouseDown(with e: NSEvent) { window?.performDrag(with: e) }
+    override func resetCursorRects() { addCursorRect(bounds, cursor: .openHand) }
+}
+
+/// Real text behind a terminal window, used to replace the OCR guess on copy.
+enum TerminalText {
+    static func run(_ src: String) -> String? {
+        var err: NSDictionary?
+        return NSAppleScript(source: src)?.executeAndReturnError(&err).stringValue
+    }
+    /// Every visible line of the terminal window (Terminal: by window id; iTerm2: all sessions, best match wins).
+    static func lines(owner: String, windowID: CGWindowID) -> [[String]] {
+        if owner == "Terminal" {
+            if let t = run("tell application \"Terminal\" to get contents of selected tab of window id \(windowID)") {
+                return [t.components(separatedBy: "\n")] }
+        } else if owner == "iTerm2" {
+            let src = """
+            set out to ""
+            tell application "iTerm2"
+              repeat with w in windows
+                repeat with t in tabs of w
+                  repeat with s in sessions of t
+                    set out to out & (contents of s) & (ASCII character 30)
+                  end repeat
+                end repeat
+              end repeat
+            end tell
+            return out
+            """
+            if let t = run(src) {
+                return t.components(separatedBy: "\u{1e}").map { $0.components(separatedBy: "\n") } }
+        }
+        return []
+    }
+    static func score(_ a: String, _ b: String) -> Double {   // share of equal chars, position-aligned
+        let x = Array(a), y = Array(b)
+        guard !x.isEmpty, x.count <= y.count else { return 0 }
+        var best = 0
+        for off in 0...(y.count - x.count) {
+            var n = 0
+            for i in 0..<x.count where x[i] == y[off + i] { n += 1 }
+            best = max(best, n)
+        }
+        return Double(best) / Double(x.count)
+    }
+    /// Best substring of `line` matching `frag` (same length), or nil.
+    static func align(_ frag: String, in line: String) -> String? {
+        let x = Array(frag), y = Array(line)
+        guard !x.isEmpty, x.count <= y.count else { return x.count > y.count ? line : nil }
+        var best = (0, 0)
+        for off in 0...(y.count - x.count) {
+            var n = 0
+            for i in 0..<x.count where x[i] == y[off + i] { n += 1 }
+            if n > best.0 { best = (n, off) }
+        }
+        return String(y[best.1..<(best.1 + x.count)])
+    }
+    static func exact(for ocr: String, owner: String, windowID: CGWindowID) -> String? {
+        let sources = lines(owner: owner, windowID: windowID)
+        guard !sources.isEmpty else { return nil }
+        let want = ocr.components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        guard !want.isEmpty else { return nil }
+        var bestOut: [String] = []; var bestScore = 0.0
+        for src in sources {
+            var out: [String] = []; var total = 0.0; var from = 0
+            for w in want {
+                var pick = (0.0, -1)
+                for j in from..<src.count {
+                    let s = score(w, src[j]); if s > pick.0 { pick = (s, j) }
+                }
+                if pick.1 >= 0, pick.0 >= 0.6, let a = align(w, in: src[pick.1]) {
+                    out.append(a); total += pick.0; from = pick.1 + 1
+                } else { out.append(w) }
+            }
+            if total > bestScore { bestScore = total; bestOut = out }
+        }
+        return bestScore > 0 ? bestOut.joined(separator: "\n") : nil
+    }
+}
+
 final class GlassView: NSView {
     let image = CALayer()
     let sheen = CAGradientLayer()
-    // Live Text: select text in what the glass sees (VisionKit, same engine as Preview/Photos).
-    let textOverlay = ImageAnalysisOverlayView()
+    // Live Text, ONE overlay per window under the glass, so side-by-side windows are never
+    // read as one picture (that merged lines across terminals). ⌘C swaps the OCR guess for the
+    // terminal's real text when the window is Terminal or iTerm2 (TerminalText).
+    struct Region { let rect: CGRect; let windowID: CGWindowID; let owner: String }
+    var overlays: [(ImageAnalysisOverlayView, Region)] = []
     let analyzer = ImageAnalyzer()
     let ciContext = CIContext()
+    let grip = GripView()
     var latest: IOSurface?
     var frameDirty = false
     var analyzing = false
@@ -41,49 +131,106 @@ final class GlassView: NSView {
                         NSColor.white.withAlphaComponent(0.06).cgColor]
         sheen.startPoint = CGPoint(x: 0, y: 1); sheen.endPoint = CGPoint(x: 1, y: 0)
         layer!.addSublayer(sheen)
-        textOverlay.preferredInteractionTypes = .textSelection
-        textOverlay.autoresizingMask = [.width, .height]
-        textOverlay.frame = bounds
-        addSubview(textOverlay)
+        addSubview(grip)
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
-        // Re-read the text about once a second while the pointer is on the glass,
-        // but never while a selection is held (it would be wiped).
         timer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in self?.analyzeIfNeeded() }
     }
     required init?(coder: NSCoder) { fatalError() }
+    // Dragging the glass selects text; only the grip bar (top edge) moves the window.
+    override var mouseDownCanMoveWindow: Bool { false }
     override func layout() { super.layout(); layoutSublayers() }
     func layoutSublayers() {
         CATransaction.begin(); CATransaction.setDisableActions(true)
         image.frame = bounds; sheen.frame = bounds
-        textOverlay.isHidden = mirrored   // mirrored text is unreadable; Live Text off while flipped
+        grip.frame = NSRect(x: 0, y: bounds.height - 14, width: bounds.width, height: 14)
+        for (o, _) in overlays { o.isHidden = mirrored }
         image.setAffineTransform(mirrored ? CGAffineTransform(scaleX: -1, y: 1) : .identity)
         CATransaction.commit()
     }
     override func mouseEntered(with e: NSEvent) { hovering = true; frameDirty = true; analyzeIfNeeded() }
     override func mouseExited(with e: NSEvent) { hovering = false }
+    var anySelection: Bool { overlays.contains { $0.0.hasActiveTextSelection } }
+
+    /// Visible part of each on-screen window beneath the glass, in view coordinates, front to back.
+    func regions() -> [Region] {
+        guard let w = window else { return [] }
+        let primaryH = NSScreen.screens.first?.frame.height ?? 0
+        let gf = w.frame
+        let glass = CGRect(x: gf.minX, y: primaryH - gf.maxY, width: gf.width, height: gf.height) // top-left global
+        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenBelowWindow, .excludeDesktopElements],
+                                                    CGWindowID(w.windowNumber)) as? [[String: Any]] else { return [] }
+        var taken: [CGRect] = []
+        var out: [Region] = []
+        for info in list {
+            guard (info[kCGWindowLayer as String] as? Int) == 0,
+                  let bd = info[kCGWindowBounds as String] as? NSDictionary,
+                  let b = CGRect(dictionaryRepresentation: bd) else { continue }
+            var r = b.intersection(glass)
+            if r.isNull || r.width < 20 || r.height < 12 { continue }
+            for t in taken { r = Self.subtract(r, t) }   // cut away the parts covered by windows in front
+            if r.isNull || r.width < 20 || r.height < 12 { continue }
+            taken.append(b)
+            // to view coords (bottom-left origin)
+            let v = CGRect(x: r.minX - glass.minX, y: glass.maxY - r.maxY, width: r.width, height: r.height)
+            out.append(Region(rect: v, windowID: info[kCGWindowNumber as String] as? CGWindowID ?? 0,
+                              owner: info[kCGWindowOwnerName as String] as? String ?? ""))
+        }
+        return out
+    }
+    /// Largest rectangle of `r` left after removing `cut`.
+    static func subtract(_ r: CGRect, _ cut: CGRect) -> CGRect {
+        let i = r.intersection(cut)
+        if i.isNull { return r }
+        let parts = [CGRect(x: r.minX, y: r.minY, width: i.minX - r.minX, height: r.height),
+                     CGRect(x: i.maxX, y: r.minY, width: r.maxX - i.maxX, height: r.height),
+                     CGRect(x: r.minX, y: r.minY, width: r.width, height: i.minY - r.minY),
+                     CGRect(x: r.minX, y: i.maxY, width: r.width, height: r.maxY - i.maxY)]
+        return parts.filter { $0.width > 0 && $0.height > 0 }.max { $0.width * $0.height < $1.width * $1.height } ?? .null
+    }
 
     func analyzeIfNeeded() {
-        guard hovering, frameDirty, !analyzing, !mirrored, !textOverlay.hasActiveTextSelection,
-              let surf = latest else { return }
+        guard hovering, frameDirty, !analyzing, !mirrored, !anySelection, let surf = latest else { return }
         let ci = CIImage(ioSurface: surf)
-        guard let cg = ciContext.createCGImage(ci, from: ci.extent) else { return }
+        guard let full = ciContext.createCGImage(ci, from: ci.extent), bounds.width > 0 else { return }
+        let scale = CGFloat(full.width) / bounds.width
+        let regs = regions()
         frameDirty = false; analyzing = true
         Task { @MainActor in
             defer { self.analyzing = false }
-            let cfg = ImageAnalyzer.Configuration([.text])
-            if let a = try? await analyzer.analyze(cg, orientation: .up, configuration: cfg),
-               !textOverlay.hasActiveTextSelection {
-                textOverlay.analysis = a
+            var results: [(ImageAnalysis, Region)] = []
+            for r in regs {
+                // CGImage is top-left; view rect is bottom-left.
+                let px = CGRect(x: r.rect.minX * scale, y: (bounds.height - r.rect.maxY) * scale,
+                                width: r.rect.width * scale, height: r.rect.height * scale).integral
+                guard let crop = full.cropping(to: px),
+                      let a = try? await analyzer.analyze(crop, orientation: .up, configuration: .init([.text]))
+                else { continue }
+                results.append((a, r))
+            }
+            if anySelection { return }   // user started selecting meanwhile: keep what they have
+            for (o, _) in overlays { o.removeFromSuperview() }
+            overlays = results.map { a, r in
+                let o = ImageAnalysisOverlayView(frame: r.rect)
+                o.preferredInteractionTypes = .textSelection
+                o.analysis = a
+                addSubview(o, positioned: .below, relativeTo: grip)
+                return (o, r)
             }
         }
     }
 
-    override func keyDown(with e: NSEvent) {
-        if e.modifierFlags.contains(.command), e.charactersIgnoringModifiers == "c" {
-            let t = textOverlay.selectedText
-            if !t.isEmpty { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(t, forType: .string) }
-            return
+    func copySelection() {
+        var parts: [String] = []
+        for (o, r) in overlays where o.hasActiveTextSelection {
+            let ocr = o.selectedText
+            parts.append(TerminalText.exact(for: ocr, owner: r.owner, windowID: r.windowID) ?? ocr)
         }
+        let t = parts.joined(separator: "\n")
+        if !t.isEmpty { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(t, forType: .string) }
+    }
+
+    override func keyDown(with e: NSEvent) {
+        if e.modifierFlags.contains(.command), e.charactersIgnoringModifiers == "c" { copySelection(); return }
         switch e.charactersIgnoringModifiers?.lowercased() {
         case "f": mirrored.toggle()
         case "g": sheen.isHidden.toggle()
@@ -196,7 +343,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         window.backgroundColor = .clear
         window.hasShadow = true
         window.level = .floating
-        window.isMovableByWindowBackground = true
+        window.isMovableByWindowBackground = false
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         window.minSize = NSSize(width: 60, height: 40)
         let v = GlassView(frame: NSRect(origin: .zero, size: rect.size))
@@ -231,11 +378,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         p.contentViewController = NSHostingController(rootView: AppHelpView(
             appName: "Mirror",
             tagline: "A piece of glass. It shows, live, what is on the screen behind it.",
-            usage: [("hand.draw", "Drag anywhere to move; drag an edge to resize"),
+            usage: [("hand.draw", "Drag the top strip to move; drag an edge to resize"),
                     ("arrow.left.and.right.righttriangle.left.righttriangle.right", "F flips it into a true mirror"),
                     ("sparkles", "G toggles the glass sheen"),
                     ("contextualmenu.and.cursorarrow", "Right-click for the menu"),
-                    ("text.cursor", "Hover, then drag over any text to select it; ⌘C copies"),
+                    ("text.cursor", "Drag over text to select; ⌘C copies (real text from Terminal/iTerm2)"),
                     ("escape", "Esc closes")],
             note: "Needs Screen Recording permission the first time.").frame(width: 320))
         guard let v = window.contentView else { return }
