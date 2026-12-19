@@ -1,0 +1,215 @@
+#!/usr/bin/env python3
+"""hue — tint a passage of a model reply with the facts behind it, without losing a word.
+
+You read a reply, you mark a few lines ("Confirms: …" + its bullets), and `hue`
+bolts the provenance under each line: which year, which thread, who, whether
+there's a video / attachment / image. Zero LLM tokens; it is a lookup against the
+source corpus the reply was written from. The original text is never altered —
+facets go on an indented "↳" line under the line they belong to.
+
+  pbpaste | hue                          # passage from clipboard
+  hue --last --from "Confirms" --lines 6 # cut from the latest Claude reply in this repo's transcript
+  hue --offers < passage.txt             # just list which facet kinds are available ("offers")
+  hue --facets year,video < passage.txt  # only those facets
+
+Corpus: groups.io forum mirrors (thread.json per topic). Default: the EVGRAY mirror.
+Report card: features/hue.feature
+"""
+import argparse, glob, html, json, os, re, sys
+from pathlib import Path
+
+DEFAULT_CORPUS = os.path.expanduser("~/work/convey-packs/evgray/forum/groups.io")
+ALL_FACETS = ["year", "who", "topic", "video", "attach", "image", "link"]
+
+
+def norm(s):
+    s = html.unescape(s or "").lower()
+    s = re.sub(r"[\u2018\u2019\u201c\u201d'\"`]", "", s)
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def load_corpus(root):
+    posts = []
+    for f in glob.glob(os.path.join(root, "*", "thread.json")):
+        try:
+            d = json.load(open(f))
+        except Exception:
+            continue
+        for p in d.get("posts", []):
+            posts.append({
+                "topic": d.get("id"), "title": d.get("title", ""), "url": d.get("url", ""),
+                "author": p.get("author", ""), "created": p.get("created", ""),
+                "n": p.get("number"), "text": norm(p.get("text") or ""),
+                "youtube": p.get("youtube") or [], "attachments": p.get("attachments") or [],
+                "images": p.get("images") or [], "links": p.get("links") or [],
+            })
+    return posts
+
+
+QUOTE = re.compile(r"[\"\u201c]([^\"\u201d]{12,200})[\"\u201d]")
+LEAD = re.compile(r"^\s*(?:[-*\u2022]|\d+\.)\s*\**([^:*]{3,80}?)(?:\s*\(|,|:|\*\*)")
+TOPIC_ID = re.compile(r"\b(\d{8,9})\b")
+
+
+def names_in(line, authors):
+    """Return known corpus authors mentioned in the line (case-insensitive, by full name or surname)."""
+    l = line.lower()
+    hits = []
+    for a in authors:
+        al = a.lower()
+        if len(al) < 4:
+            continue
+        if al in l or (" " in al and len(al.split()[-1]) > 3 and re.search(r"\b" + re.escape(al.split()[-1]) + r"\b", l)):
+            hits.append(a)
+    return hits
+
+
+def match_line(line, posts, by_topic, authors):
+    """Find the posts a single line is about. Evidence order: topic id > quote > author+keywords."""
+    ids = [t for t in TOPIC_ID.findall(line) if t in by_topic]
+    if ids:
+        return [p for t in ids for p in by_topic[t][:1]], "topic-id"
+    quotes = [norm(q) for q in QUOTE.findall(line)]
+    who = names_in(line, authors)
+    found = []
+    for q in quotes:
+        probe = q[:60]
+        cands = [p for p in posts if probe in p["text"]]
+        if who:
+            cands = [p for p in cands if p["author"] in who] or cands
+        found += cands[:2]
+    if found:
+        return found, "quote"
+    if who:
+        kws = [w for w in re.findall(r"[a-z0-9]{5,}", norm(line)) if w not in {"arduino", "about", "their", "there", "which"}][:6]
+        scored = []
+        for p in posts:
+            if p["author"] in who:
+                s = sum(1 for k in kws if k in p["text"])
+                if s >= 2:
+                    scored.append((s, p))
+        scored.sort(key=lambda x: -x[0])
+        if scored:
+            return [p for _, p in scored[:2]], "author+keywords (weak)"
+    return [], None
+
+
+def facet_line(posts, how, want):
+    bits, seen = [], set()
+    for p in posts:
+        key = (p["topic"], p["n"])
+        if key in seen:
+            continue
+        seen.add(key)
+        b = []
+        if "year" in want and p["created"]:
+            b.append(p["created"][:10])
+        if "who" in want and p["author"]:
+            b.append(p["author"])
+        if "topic" in want:
+            b.append(f"topic {p['topic']} \u00ab{p['title'][:50]}\u00bb")
+        if "video" in want and p["youtube"]:
+            b.append(f"\U0001F3A5 {len(p['youtube'])} video" + ("s" if len(p["youtube"]) > 1 else ""))
+        if "attach" in want and p["attachments"]:
+            b.append(f"\U0001F4CE {len(p['attachments'])} attachment" + ("s" if len(p["attachments"]) > 1 else ""))
+        if "image" in want and p["images"]:
+            b.append(f"\U0001F5BC {len(p['images'])} image" + ("s" if len(p["images"]) > 1 else ""))
+        if "link" in want and p["url"]:
+            b.append(p["url"])
+        bits.append(" · ".join(b))
+    tag = "" if how in ("topic-id", "quote") else f"  [{how}]"
+    return "; ".join(bits) + tag
+
+
+def last_reply():
+    """Latest assistant text from the newest Claude transcript of the current directory."""
+    slug = re.sub(r"[^A-Za-z0-9]", "-", os.getcwd())
+    files = sorted(glob.glob(os.path.expanduser(f"~/.claude/projects/{slug}/*.jsonl")), key=os.path.getmtime)
+    for f in reversed(files):
+        texts = []
+        for ln in open(f, errors="replace"):
+            try:
+                e = json.loads(ln)
+            except Exception:
+                continue
+            if e.get("type") == "assistant":
+                for c in e.get("message", {}).get("content", []) or []:
+                    if isinstance(c, dict) and c.get("type") == "text" and c.get("text", "").strip():
+                        texts.append(c["text"])
+        if texts:
+            return texts[-1]
+    sys.exit("hue: no assistant reply found in this directory's transcripts")
+
+
+def cut(text, start, n):
+    lines = text.splitlines()
+    if start:
+        idx = next((i for i, l in enumerate(lines) if start.lower() in l.lower()), None)
+        if idx is None:
+            sys.exit(f"hue: '{start}' not found in the passage")
+        lines = lines[idx:]
+    if n:
+        out, count = [], 0
+        for l in lines:  # n = paragraph rows: count non-empty lines
+            out.append(l)
+            if l.strip():
+                count += 1
+            if count >= n:
+                break
+        lines = out
+    return "\n".join(lines)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--corpus", default=DEFAULT_CORPUS)
+    ap.add_argument("--last", action="store_true", help="take the passage from the latest Claude reply here")
+    ap.add_argument("--from", dest="start", help="start at the first line containing this text")
+    ap.add_argument("--lines", type=int, default=0, help="keep this many non-empty rows")
+    ap.add_argument("--facets", default=",".join(ALL_FACETS[:-1]), help="comma list of " + ",".join(ALL_FACETS))
+    ap.add_argument("--offers", action="store_true", help="list which facets this passage can be hued with, then stop")
+    ap.add_argument("--json", action="store_true")
+    a = ap.parse_args()
+
+    text = last_reply() if a.last else sys.stdin.read()
+    text = cut(text, a.start, a.lines)
+    want = set(x.strip() for x in a.facets.split(","))
+
+    posts = load_corpus(a.corpus)
+    if not posts:
+        sys.exit(f"hue: no thread.json under {a.corpus}")
+    by_topic = {}
+    for p in posts:
+        by_topic.setdefault(p["topic"], []).append(p)
+    authors = sorted({p["author"] for p in posts if p["author"]})
+
+    out, records, offer = [], [], {f: 0 for f in ALL_FACETS}
+    for line in text.splitlines():
+        out.append(line)
+        if not line.strip():
+            continue
+        hits, how = match_line(line, posts, by_topic, authors)
+        if not hits:
+            continue
+        for f, k in (("year", "created"), ("who", "author"), ("topic", "topic"), ("video", "youtube"),
+                     ("attach", "attachments"), ("image", "images"), ("link", "url")):
+            offer[f] += sum(1 for p in hits if p[k])
+        indent = re.match(r"\s*", line).group(0) + "  "
+        out.append(f"{indent}\u21b3 {facet_line(hits, how, want)}")
+        records.append({"line": line, "how": how, "posts": [
+            {k: p[k] for k in ("topic", "title", "url", "author", "created", "n", "youtube", "attachments", "images")} for p in hits]})
+
+    if a.offers:
+        print("This passage can be hued with:")
+        for f, c in offer.items():
+            if c:
+                print(f"  {f:7} {c} hit(s)")
+        return
+    if a.json:
+        print(json.dumps(records, indent=2, ensure_ascii=False))
+    else:
+        print("\n".join(out))
+
+
+if __name__ == "__main__":
+    main()

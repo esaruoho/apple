@@ -39,6 +39,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - [guidance board — click an agent row, click again to bring it to front](#guidance-mouse) — `guidance-mouse.feature`
 - [Hey Sal folded into AppleBar — hands-free voice over the one routing pipeline](#hey-sal-fold) — `hey-sal-fold.feature`
 - [Read HomePod temperature + humidity from the laptop, live and on demand](#homepod-live-climate) — `homepod-live-climate.feature`
+- [hue — lossless facet enrichment of a reply passage](#hue) — `hue.feature`
 - [Copy iCloud Drive files and folders to external storage without Finder errors](#icdcopy) — `icdcopy.feature`
 - [image-playground — on-device pictures, locally, as the prose's twin](#image-playground) — `image-playground.feature`
 - [An iPhone photo, on the Mac clipboard, the way you took it](#iphone-clip) — `iphone-clip.feature`
@@ -805,6 +806,25 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - `homepod` in the terminal shows the climate (alias repaired) — `@built`
 
 **Grade:** @built ×2 · @runtime-untested ×1 · @runtime-verified ×5
+
+
+<a id="hue"></a>
+## hue — lossless facet enrichment of a reply passage
+
+`features/hue.feature`
+
+**Behaviour (8 scenarios):**
+
+- original lines are never altered — `@built @hw-verified`
+- quote match gives year, author, topic, video — `@built @hw-verified`
+- weak matches are labelled — `@built`
+- offers — `@built`
+- lines with no quote and no corpus-matching name get no facet (Lee Farrand line, 2026-12-19) — `@todo`
+- an LLM "hue pass" (--ask "which devices, what did they share") that rewrites only the marked passage, grounded in the matched posts — `@todo`
+- select-on-screen trigger (Services menu / hotkey) instead of pbpaste — `@todo`
+- corpora beyond groups.io thread.json (transcripts, PDFs, ledgers) — `@todo`
+
+**Grade:** @built ×4 · @hw-verified ×2 · @todo ×4
 
 
 <a id="icdcopy"></a>
