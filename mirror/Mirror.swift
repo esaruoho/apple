@@ -423,11 +423,19 @@ final class GlassView: NSView, ImageAnalysisOverlayViewDelegate {
     }
 
     let stage = StageLayer()
-    override func keyDown(with e: NSEvent) {
-        if e.modifierFlags.contains(.command), e.charactersIgnoringModifiers == "c" {
-            if copySelection() == nil { copyPicture() }      // no text selected → ⌘C = a photo of what the mirror sees
-            return
+    /// ⌘C (key or Edit menu): text highlighted in the answer panel wins; then a glass selection; else a photo.
+    @objc func copy(_ sender: Any?) {
+        let glassCopy = { [weak self] in guard let self else { return }; if self.copySelection() == nil { self.copyPicture() } }
+        guard !stage.replyPanel.isHidden else { glassCopy(); return }
+        stage.replyWeb.evaluateJavaScript("window.getSelection().toString()") { r, _ in
+            if let t = r as? String, !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                NSPasteboard.general.clearContents(); NSPasteboard.general.setString(t, forType: .string)
+                self.stage.mic.stringValue = "Copied."; self.stage.setPlaceholder("Copied.")
+            } else { glassCopy() }
         }
+    }
+    override func keyDown(with e: NSEvent) {
+        if e.modifierFlags.contains(.command), e.charactersIgnoringModifiers == "c" { copy(nil); return }
         if e.modifierFlags.contains(.command), e.charactersIgnoringModifiers == "f" {   // search the transcript
             window?.makeFirstResponder(stage.sideText)
             let it = NSMenuItem(); it.tag = Int(NSTextFinder.Action.showFindInterface.rawValue)

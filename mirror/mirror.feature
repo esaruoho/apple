@@ -142,4 +142,4 @@ Feature: Mirror — a piece of glass showing the live screen behind it
   Scenario: the answer panel can be resized and copied (2026-12-19)
     Then dragging the grip at the panel's top-left corner resizes it, and the size is remembered (replyW/replyH)
     And the header's "Copy" link puts the whole topic (questions as > quotes, answers as markdown) on the clipboard
-    And an Edit menu gives ⌘C / ⌘A for a selection inside the panel
+    And ⌘C copies text highlighted in the answer panel (GlassView.copy asks the web view for its selection first; glass selection / photo only when the panel has none)
