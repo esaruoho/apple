@@ -323,13 +323,41 @@ final class GlassView: NSView, ImageAnalysisOverlayViewDelegate {
         guard overlays.contains(where: { $0.0.hasActiveTextSelection }) else { return menu }
         let ask = NSMenuItem(title: "Ask Claude about this", action: #selector(askClaudeNow), keyEquivalent: "")
         let askQ = NSMenuItem(title: "Ask Claude a question about this…", action: #selector(askClaudeQuestion), keyEquivalent: "")
-        ask.target = self; askQ.target = self
-        menu.insertItem(.separator(), at: 0); menu.insertItem(askQ, at: 0); menu.insertItem(ask, at: 0)
+        let hue = NSMenuItem(title: "Hue this — when, who, thread, video", action: #selector(hueSelection), keyEquivalent: "")
+        ask.target = self; askQ.target = self; hue.target = self
+        menu.insertItem(.separator(), at: 0); menu.insertItem(hue, at: 0); menu.insertItem(askQ, at: 0); menu.insertItem(ask, at: 0)
         return menu
     }
     @objc func askClaudeNow() {
         guard let t = copySelection() else { return }
         stage.askAgent(selection: t, question: "")
+    }
+    /// Hue: the selected lines stay word for word; under each, the facts we hold (bin/hue, zero token).
+    @objc func hueSelection() {
+        guard let t = copySelection() else { return }
+        let st = stage
+        st.mic.stringValue = "Hueing your selection…"; st.setPlaceholder(st.mic.stringValue)
+        DispatchQueue.global().async {
+            let p = Process(), inp = Pipe(), out = Pipe()
+            p.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
+            p.arguments = [NSHomeDirectory() + "/work/apple/bin/hue", "--md"]
+            p.standardInput = inp; p.standardOutput = out; p.standardError = out
+            var md = ""
+            do {
+                try p.run()
+                inp.fileHandleForWriting.write(t.data(using: .utf8)!); try? inp.fileHandleForWriting.close()
+                md = String(data: out.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+                p.waitUntilExit()
+            } catch { md = "hue could not run: \(error.localizedDescription)" }
+            if !md.contains("\u{21B3}") { md += "\n\n*No source found for these lines in the forum archive.*" }
+            let first = t.split(separator: "\n").first.map(String.init) ?? t
+            DispatchQueue.main.async {
+                st.mic.stringValue = "Hued."; st.setPlaceholder(st.mic.stringValue)
+                st.showReply(["t": Date().timeIntervalSince1970, "hist": [
+                    ["who": "you", "text": "Hue: " + first],
+                    ["who": "hue", "text": md]]])
+            }
+        }
     }
     @objc func askClaudeQuestion() {
         guard let t = copySelection() else { return }

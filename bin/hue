@@ -100,7 +100,7 @@ def match_line(line, posts, by_topic, authors):
     return [], None
 
 
-def facet_line(posts, how, want):
+def facet_line(posts, how, want, md=False):
     bits, seen = [], set()
     for p in posts:
         key = (p["topic"], p["n"])
@@ -113,9 +113,12 @@ def facet_line(posts, how, want):
         if "who" in want and p["author"]:
             b.append(p["author"])
         if "topic" in want:
-            b.append(f"topic {p['topic']} \u00ab{p['title'][:50]}\u00bb")
+            b.append(f"[{p['title'][:60]}]({p['url']})" if md and p["url"] else f"topic {p['topic']} \u00ab{p['title'][:50]}\u00bb")
         if "video" in want and p["youtube"]:
-            b.append(f"\U0001F3A5 {len(p['youtube'])} video" + ("s" if len(p["youtube"]) > 1 else ""))
+            if md:
+                b.append(" ".join(f"[\U0001F3A5 video]({y if isinstance(y, str) else (y.get('url') or y.get('href') or '')})" for y in p["youtube"]))
+            else:
+                b.append(f"\U0001F3A5 {len(p['youtube'])} video" + ("s" if len(p["youtube"]) > 1 else ""))
         if "attach" in want and p["attachments"]:
             b.append(f"\U0001F4CE {len(p['attachments'])} attachment" + ("s" if len(p["attachments"]) > 1 else ""))
         if "image" in want and p["images"]:
@@ -175,6 +178,7 @@ def main():
     ap.add_argument("--facets", default=",".join(ALL_FACETS[:-1]), help="comma list of " + ",".join(ALL_FACETS))
     ap.add_argument("--offers", action="store_true", help="list which facets this passage can be hued with, then stop")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--md", action="store_true", help="markdown for Mirror.app's glass: facets as quoted lines with clickable thread/video links")
     a = ap.parse_args()
 
     text = last_reply() if a.last else sys.stdin.read()
@@ -201,7 +205,10 @@ def main():
                      ("attach", "attachments"), ("image", "images"), ("link", "url")):
             offer[f] += sum(1 for p in hits if p[k])
         indent = re.match(r"\s*", line).group(0) + "  "
-        out.append(f"{indent}\u21b3 {facet_line(hits, how, want)}")
+        if a.md:
+            out.append(f"> \u21b3 {facet_line(hits, how, want, md=True)}\n")
+        else:
+            out.append(f"{indent}\u21b3 {facet_line(hits, how, want)}")
         records.append({"line": line, "how": how, "posts": [
             {k: p[k] for k in ("topic", "title", "url", "author", "created", "n", "youtube", "attachments", "images")} for p in hits]})
 

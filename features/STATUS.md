@@ -43,7 +43,7 @@
 | guidance-mouse | 5 | ✗ | — | ✓ | @hw-verified @sim-verified @untested |
 | hey-sal-fold | 7 | ✗ | — | — | @built @note @verified |
 | homepod-live-climate | 7 | ✗ | ~ partial | — | @built @runtime-untested @runtime-verified |
-| hue | 8 | ✗ | — | ✓ | @built @hw-verified @todo |
+| hue | 9 | ✗ | — | ✓ | @built @hw-verified @todo @untested |
 | icdcopy | 26 | ✗ | — | — | @built @sim-verified |
 | image-playground | 16 | ✗ | — | — | @built @caveat @untested @verified-live |
 | iphone-clip | 4 | ✗ | — | — | @built @verified |

@@ -29,3 +29,6 @@ Feature: hue — lossless facet enrichment of a reply passage
   Scenario: select-on-screen trigger (Services menu / hotkey) instead of pbpaste
   @todo
   Scenario: corpora beyond groups.io thread.json (transcripts, PDFs, ledgers)
+
+  @built @untested
+  Scenario: Mirror.app right-click ▸ Hue this renders --md output in the reply panel (mirror/Mirror.swift hueSelection)

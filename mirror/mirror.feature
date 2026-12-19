@@ -122,3 +122,10 @@ Feature: Mirror — a piece of glass showing the live screen behind it
   Scenario: VIEWER mode (⌥V, remembered): only the video player fills the glass — no subtitle, ask capsule, buttons or reply panel; timeline floats in on hover; ⌥V again returns to the mirror; ⌥E goes to the editor — screenshot 2026-12-19
   @untested
   Scenario: Per-window selection alignment and exact terminal copy, hand-tested by Esa
+
+  # 2026-12-19 — Hue on the glass (bin/hue)
+  @built @untested
+  Scenario: right-click a glass selection ▸ "Hue this — when, who, thread, video"
+    Given text selected on the glass
+    Then bin/hue --md runs on the selection (zero token)
+    And the reply panel shows the lines word for word with a "↳ date · who · [thread](url) · [🎥 video](url)" line under each
