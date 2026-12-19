@@ -13,6 +13,7 @@ Nothing else on the disk is reachable.
   GET /films                 → JSON {stem: size} of every film it can serve
   GET /film/<stem>           → the film (Range supported), or 404
   GET /list/<pack-prefix>    → playlist, e.g. /list/eftv- = every Energy from the Vacuum episode
+  GET /words/<stem>          → the film's word-timed transcript (corpus/**/<id>.words.json)
   GET /health                → "ok"
 
 Run on the Mini by Cloudcity-Boot (pane "Film Serve"); never nohup.
@@ -29,7 +30,9 @@ EXTS = {".mp4", ".m4v", ".mov", ".mkv", ".webm"}
 TYPES = {".mp4": "video/mp4", ".m4v": "video/mp4", ".mov": "video/quicktime",
          ".mkv": "video/x-matroska", ".webm": "video/webm"}
 
+WORD_ROOTS = [PACKS, Path("/Volumes/CLOUDCITY4TB/convey-packs")]
 _films, _lock, _scanned = {}, threading.Lock(), 0.0
+_words = {}
 
 def norm(s):
     return re.sub(r"[^a-z0-9]+", "", s.lower())
@@ -43,8 +46,14 @@ def scan():
         st = p.stem
         for k in (st, norm(st)) + ((st.rsplit("__", 1)[1],) if "__" in st else ()):
             out.setdefault(k, p)
+    wd = {}
+    for root in WORD_ROOTS:
+        for p in root.glob("*/corpus/**/*.words.json"):
+            st = p.name[:-len(".words.json")]
+            for k in (st, norm(st)) + ((st.rsplit("__", 1)[1],) if "__" in st else ()):
+                wd.setdefault(k, p)
     with _lock:
-        _films, _scanned = out, time.time()
+        _films, _words, _scanned = out, wd, time.time()
 
 def find(stem):
     if time.time() - _scanned > 300: scan()
@@ -68,6 +77,14 @@ class H(BaseHTTPRequestHandler):
                 seen = {str(p): p for p in _films.values()}
             data = {p.stem: p.stat().st_size for p in seen.values()}
             return self._small(200, json.dumps(data).encode(), "application/json")
+        if path.startswith("/words/"):
+            # The film's whole transcript, word by word with times: {"words": [{word,start,end}, ...]}
+            stem = path[len("/words/"):]
+            if time.time() - _scanned > 300: scan()
+            with _lock:
+                f = next((_words[k] for k in (stem, norm(stem), stem.rsplit("__", 1)[-1]) if k in _words), None)
+            if not f: return self._small(404, b"no transcript", "text/plain")
+            return self._small(200, f.read_bytes(), "application/json")
         if path.startswith("/list/"):
             # A playlist: every film in packs whose folder starts with the prefix, in folder order.
             pre = path[len("/list/"):]

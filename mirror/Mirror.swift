@@ -527,7 +527,37 @@ final class StageLayer {
         play(a, url: url, addr: "", n: playlist.count, i: epIndex)
         playlistMode = true
         title.stringValue = "Energy from the Vacuum — \(e["title"] as? String ?? stem)  ·  \(epIndex + 1) of \(playlist.count)"
-        prefix = ""; caption.stringValue = ""
+        prefix = ""; caption.stringValue = "Loading the transcript…"
+        loadWords(stem, for: epIndex)
+    }
+    /// The episode's whole transcript (word-timed) → sentence-sized lines the karaoke follows.
+    func loadWords(_ stem: String, for ep: Int) {
+        let st = stem.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? stem
+        guard let u = URL(string: "\(films)/words/\(st)") else { return }
+        URLSession.shared.dataTask(with: u) { d, _, _ in
+            let ws = ((d.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any])?["words"] as? [[String: Any]]) ?? []
+            var lines: [[String: Any]] = [], cur: [(String, Double, Double)] = []
+            func flush() {
+                guard let f = cur.first, let l = cur.last else { return }
+                lines.append(["t0": f.1, "t1": l.2, "cut": false, "verified": true,
+                              "text": cur.map { $0.0 }.joined(separator: " "),
+                              "words": cur.map { [$0.0, $0.1 - f.1, $0.2 - f.1] as [Any] }])
+                cur = []
+            }
+            for w in ws {
+                guard let t = w["word"] as? String, let a = w["start"] as? Double, let b = w["end"] as? Double else { continue }
+                if let l = cur.last, a - l.2 > 1.5 { flush() }          // a pause ends a line
+                cur.append((t, a, b))
+                if Self.ends(t) && cur.count >= 4 || cur.count >= 18 { flush() }
+            }
+            flush()
+            DispatchQueue.main.async {
+                guard self.playlistMode, self.epIndex == ep else { return }
+                if lines.isEmpty { self.caption.stringValue = "No transcript for this episode yet"; return }
+                self.parts = [self.parts.first ?? [:]] + lines
+                self.currentPart = -1; self.caption.stringValue = ""
+            }
+        }.resume()
     }
     func layout(in b: NSRect) {
         let m: CGFloat = 14, barH: CGFloat = 40, capH: CGFloat = 58, rowH: CGFloat = 28

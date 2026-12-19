@@ -495,6 +495,24 @@ def goto(t):
         S["answers"], S["index"] = seq, pos; S["answer"] = seq[pos]; bump()
     return {"at": pos, "t0": seq[pos]["t0"], "t1": seq[pos]["t1"], "exact": bool(inside)}
 
+_lines_cache = {}
+def lines_of(stem):
+    """Every transcript line of a FULL film, from whichever guest's clip index holds it (matched by
+    stem or YouTube id): [{t0, t1, text, words?}] in film time. For the playlist's captions."""
+    key = stem.rsplit("__", 1)[-1]
+    if key in _lines_cache: return _lines_cache[key]
+    out = []
+    for pk in sorted(FF.PACKS.glob("*/corpus.index.json")) if FF else []:
+        guest = pk.parent.name
+        try: idx, (index, _) = FF._voice_index(guest)
+        except Exception: continue
+        same = [w for w in index.get("clips", []) if Path(str(w.get("media", ""))).stem.rsplit("__", 1)[-1] == key]
+        for w in sorted(same, key=lambda w: float(w["start"])):
+            out.append({"t0": float(w["start"]), "t1": float(w["end"]), "text": w.get("text", ""), "cut": False})
+        if out: break
+    _lines_cache[key] = out
+    return out
+
 def follow_of(a, n=60):
     """The parts of the same film that come AFTER this answer, so the glass can queue them and play
     on gaplessly like one video (no host round-trips, nothing swaps underneath you)."""
@@ -636,6 +654,7 @@ class H(BaseHTTPRequestHandler):
         if u.path == "/transcript": return self._send(200, transcript(q.get("guest", ""), q.get("work", "")))
         if u.path == "/goto": return self._send(200, goto(float(q.get("t", "0"))))
         if u.path == "/film": return self._send(200, film())
+        if u.path == "/lines": return self._send(200, lines_of(urllib.parse.parse_qs(u.query).get("stem", [""])[0]))
         if u.path == "/context": return self._send(200, context(int(q.get("d", "1"))))
         if u.path == "/step": return self._send(200, step(int(q.get("d", "1"))))
         if u.path == "/cull": return self._send(200, cull(q))
