@@ -27,5 +27,9 @@ Feature: Mirror — a piece of glass showing the live screen behind it
   Scenario: Every finished selection is copied AND appended to ~/Library/Application Support/Mirror/clips.md (time + app), green border flash; right-click ▸ Show Saved Clips (rememberSelection)
   @built
   Scenario: Every finished selection stays pinned as a yellow highlight on the snapshot (Vision line boxes + drag start/end, pin()); a new click-drag adds, never erases; Space clears with a fresh snapshot
+  @hw-verified
+  Scenario: The talk-show answer plays ON the glass (StageLayer: AVPlayerView + caption, follows bin/host /state) — Bearden clip 2/10 playing on the glass (screenshot 2026-12-19)
+  @built
+  Scenario: Talk-show keys on the glass — Space asks (speech + highlighted text), ⇧←/⇧→ prev/next, ←/→ ±5 s, K play/pause, V hide video, X not this film, R re-snapshot
   @untested
   Scenario: Per-window selection alignment and exact terminal copy, hand-tested by Esa

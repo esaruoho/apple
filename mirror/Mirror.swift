@@ -9,6 +9,7 @@ import CoreMedia
 import VisionKit
 import CoreImage
 import Vision
+import AVKit
 
 final class GlassWindow: NSWindow {
     override var canBecomeKey: Bool { true }   // borderless windows can't by default
@@ -141,6 +142,7 @@ final class GlassView: NSView {
         layer!.addSublayer(sheen)
         layer!.addSublayer(pins)
         addSubview(grip)
+        addSubview(stage.view)
         // Mouse-up after a drag on the glass = a finished selection → remember it.
         NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] e in
             if let self, e.window === self.window { self.dragStart = self.convert(e.locationInWindow, from: nil) }
@@ -166,6 +168,7 @@ final class GlassView: NSView {
         image.frame = bounds; sheen.frame = bounds
         pins.frame = bounds; pins.isHidden = mirrored
         grip.frame = NSRect(x: 0, y: bounds.height - 14, width: bounds.width, height: 14)
+        stage.layout(in: bounds)
         for (o, _) in overlays { o.isHidden = mirrored }
         image.setAffineTransform(mirrored ? CGAffineTransform(scaleX: -1, y: 1) : .identity)
         CATransaction.commit()
@@ -262,7 +265,7 @@ final class GlassView: NSView {
                 let o = ImageAnalysisOverlayView(frame: r.rect)
                 o.preferredInteractionTypes = .textSelection
                 o.analysis = a
-                addSubview(o, positioned: .below, relativeTo: grip)
+                addSubview(o, positioned: .below, relativeTo: stage.view)
                 return (o, r)
             }
         }
@@ -341,17 +344,95 @@ final class GlassView: NSView {
         return t
     }
 
+    let stage = StageLayer()
     override func keyDown(with e: NSEvent) {
         if e.modifierFlags.contains(.command), e.charactersIgnoringModifiers == "c" { copySelection(); return }
+        // The talk-show keys work right here on the glass (bin/host must be running).
+        if e.keyCode == 123 && e.modifierFlags.contains(.shift) { stage.call("/step?d=-1"); return }
+        if e.keyCode == 124 && e.modifierFlags.contains(.shift) { stage.call("/step?d=1"); return }
+        if e.keyCode == 123 { stage.seek(-5); return }
+        if e.keyCode == 124 { stage.seek(5); return }
         switch e.charactersIgnoringModifiers?.lowercased() {
         case "f": mirrored.toggle()
         case "g": sheen.isHidden.toggle()
-        case " ": freezeAndRead()   // re-snapshot what is under the glass now
+        case " ": stage.call("/answer")        // ask: what you said + what you highlighted
+        case "r": freezeAndRead()              // re-snapshot what is under the glass now
+        case "k": stage.togglePlay()
+        case "v": stage.view.isHidden.toggle()
+        case "x": stage.call("/cull?film=1")
         default:
             if e.keyCode == 53 { window?.close() } else { super.keyDown(with: e) }
         }
     }
     override var acceptsFirstResponder: Bool { true }
+}
+
+/// The video layer on the glass: follows bin/host's stage (127.0.0.1:8790) and plays its answer
+/// right here, so highlighting + asking never takes you off the mirror.
+final class StageLayer {
+    let view = NSView()
+    let player = AVPlayerView()
+    let caption = NSTextField(wrappingLabelWithString: "")
+    var addr = ""
+    var timer: Timer?
+    var boundary: Any?
+    let base = "http://127.0.0.1:8790"
+
+    init() {
+        view.wantsLayer = true
+        view.layer!.backgroundColor = NSColor.black.withAlphaComponent(0.82).cgColor
+        view.layer!.cornerRadius = 10
+        view.isHidden = true
+        player.controlsStyle = .minimal
+        player.player = AVPlayer()
+        caption.textColor = NSColor(calibratedRed: 0.95, green: 0.91, blue: 0.78, alpha: 1)
+        caption.font = .systemFont(ofSize: 13)
+        caption.maximumNumberOfLines = 4
+        view.addSubview(player); view.addSubview(caption)
+        timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in self?.poll() }
+    }
+    /// Bottom-right corner of the glass, ~45% wide, 16:9 video + caption.
+    func layout(in b: NSRect) {
+        let w = max(260, b.width * 0.45), vh = w * 9 / 16, ch: CGFloat = 70
+        view.frame = NSRect(x: b.maxX - w - 12, y: 12, width: w, height: vh + ch)
+        player.frame = NSRect(x: 0, y: ch, width: w, height: vh)
+        caption.frame = NSRect(x: 8, y: 4, width: w - 16, height: ch - 8)
+    }
+    func call(_ path: String) {
+        guard let u = URL(string: base + path) else { return }
+        URLSession.shared.dataTask(with: u).resume()
+    }
+    func seek(_ d: Double) {
+        guard let p = player.player else { return }
+        p.seek(to: CMTime(seconds: max(0, p.currentTime().seconds + d), preferredTimescale: 600))
+    }
+    func togglePlay() { guard let p = player.player else { return }; p.rate == 0 ? p.play() : p.pause() }
+    func poll() {
+        guard let u = URL(string: base + "/state") else { return }
+        URLSession.shared.dataTask(with: u) { [weak self] d, _, _ in
+            guard let self, let d, let s = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
+                  let a = s["answer"] as? [String: Any], let ad = a["addr"] as? String, ad != self.addr,
+                  let src = a["src"] as? String, let url = URL(string: src) else { return }
+            DispatchQueue.main.async { self.play(a, url: url, addr: ad, n: (s["answers"] as? [Any])?.count ?? 0,
+                                                 i: s["index"] as? Int ?? 0) }
+        }.resume()
+    }
+    func play(_ a: [String: Any], url: URL, addr: String, n: Int, i: Int) {
+        self.addr = addr
+        let p = player.player!
+        if let b = boundary { p.removeTimeObserver(b); boundary = nil }
+        p.replaceCurrentItem(with: AVPlayerItem(url: url))
+        let cut = a["cut"] as? Bool ?? true
+        if !cut, let t0 = a["t0"] as? Double, let t1 = a["t1"] as? Double {   // whole film: play only the clip's range
+            p.seek(to: CMTime(seconds: t0, preferredTimescale: 600))
+            boundary = p.addBoundaryTimeObserver(forTimes: [NSValue(time: CMTime(seconds: t1, preferredTimescale: 600))],
+                                                 queue: .main) { [weak p] in p?.pause() }
+        }
+        let who = a["guest"] as? String ?? ""
+        caption.stringValue = "\(who) · \(i + 1)/\(n):  \(a["text"] as? String ?? "")"
+        view.isHidden = false
+        p.play()
+    }
 }
 
 final class Capture: NSObject, SCStreamOutput, SCStreamDelegate {
@@ -498,7 +579,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     ("arrow.left.and.right.righttriangle.left.righttriangle.right", "F flips it into a true mirror"),
                     ("sparkles", "G toggles the glass sheen"),
                     ("contextualmenu.and.cursorarrow", "Right-click for the menu"),
-                    ("pause.circle", "Pointer on the glass = it holds still; every selection stays highlighted in yellow; Space takes a fresh snapshot"),
+                    ("pause.circle", "Pointer on the glass = it holds still; every selection stays highlighted in yellow; R takes a fresh snapshot"),
+                    ("play.rectangle", "Space asks (what you said + what you highlighted); the answer plays ON the glass · ⇧←/⇧→ prev/next · ←/→ ±5 s · K play/pause · V hide video · X not this film"),
                     ("text.cursor", "Drag over text to select: it is copied AND saved automatically (green flash); real text from Terminal/iTerm2"),
                     ("list.bullet.clipboard", "Right-click ▸ Show Saved Clips"),
                     ("escape", "Esc closes")],

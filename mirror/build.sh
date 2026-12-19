@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 APP="Mirror.app"; NAME="Mirror"
 rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 xcrun swiftc -O -parse-as-library Mirror.swift ../shared/SupportHelp.swift -o "$APP/Contents/MacOS/$NAME" \
-  -framework AppKit -framework SwiftUI -framework ScreenCaptureKit -framework CoreMedia
+  -framework AppKit -framework SwiftUI -framework ScreenCaptureKit -framework CoreMedia -framework AVKit
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -17,6 +17,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <key>CFBundleShortVersionString</key><string>1.0</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>NSAppleEventsUsageDescription</key><string>Mirror copies the real text from Terminal and iTerm2 instead of the OCR guess.</string>
+<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 <key>NSScreenCaptureUsageDescription</key><string>Mirror shows the screen behind its own glass.</string>
 </dict></plist>
 PLIST
