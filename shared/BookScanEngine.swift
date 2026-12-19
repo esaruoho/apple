@@ -238,7 +238,9 @@ final class BookScanEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDelega
             guard let raw = self.ci.createCGImage(img, from: img.extent) else { return }
             let (cg, quick) = BookScanText.upright(raw)
             self.log("still: \(photo.width)×\(photo.height) → page \(cg.width)×\(cg.height), \(quick.count) lines")
-            DispatchQueue.global().async { self.capture(cg, quickWords: []) }
+            // Save IN ORDER on this serial queue. (A background hop let two photos take the same
+            // page number and finish() run before the last page was saved: 3 photos → 2 pages.)
+            self.capture(cg, quickWords: [])
         }
     }
 

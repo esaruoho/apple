@@ -34,6 +34,7 @@ func popBool(_ n: String) -> Bool { let h = args.contains(n); args.removeAll { $
 let listOnly = popBool("--list")
 let speak = popBool("--say")
 let deviceMatch = popFlag("--device")
+let photosDir = popFlag("--photos")   // build a book from photo files already on disk (e.g. imported from the iPhone)
 let screenMode = popBool("--screen")   // record the wired iPhone's SCREEN (iPhone Camera app) instead of Continuity Camera
 let steadySecs = Double(popFlag("--steady") ?? "0.5") ?? 0.5      // how long the page must hold still
 let sameThresh = Double(popFlag("--same") ?? "0.5") ?? 0.5
@@ -82,6 +83,25 @@ func pickDevice() -> AVCaptureDevice? {
     if let m = deviceMatch { return ds.first { $0.localizedName.range(of: m, options: .caseInsensitive) != nil } }
     return ds.first { $0.deviceType == .continuityCamera }
 }
+// ---- --photos DIR: no camera; every photo in the folder, in shooting order (IMG_ number) ----
+if let dir = photosDir {
+    let exts: Set<String> = ["heic", "jpg", "jpeg", "png", "tif", "tiff"]
+    let files = ((try? FileManager.default.contentsOfDirectory(atPath: dir)) ?? [])
+        .filter { exts.contains(($0 as NSString).pathExtension.lowercased()) }
+        .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    guard !files.isEmpty else { err("no photos in \(dir)"); exit(2) }
+    let e = BookScanEngine(bookName: bookName, outRoot: outRoot)
+    for (i, f) in files.enumerated() {
+        let u = URL(fileURLWithPath: dir).appendingPathComponent(f)
+        guard let cg = BookScanEngine.loadPhoto(u) else { err("  skip (unreadable): \(f)"); continue }
+        err("  \(i + 1)/\(files.count)  \(f)")
+        e.addStill(cg)
+    }
+    let n = e.finish()
+    err("📕 done — \(n) pages\n   \(e.pdfURL.path)\n   \(e.txtURL.path)")
+    exit(0)
+}
+
 guard let device = pickDevice() else {
     if screenMode {
         err("No iPhone screen found. Plug the iPhone in by USB, unlock it, tap Trust, and close any app")
