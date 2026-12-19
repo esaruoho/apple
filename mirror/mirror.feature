@@ -39,5 +39,9 @@ Feature: Mirror — a piece of glass showing the live screen behind it
   Scenario: Mirror starts bin/host itself when it isn't running and stops it on quit (HostProcess); Info.plist carries mic + speech usage strings
   @hw-verified
   Scenario: While a clip plays on the glass, what the mic hears is the CLIP — shown as "🔊 heard:" under the video, never added to your question, never auto-asks (Mirror reports playing=1; host routes to heard) — test: pending [] · heard ["OK here we go again"]
+  @hw-verified
+  Scenario: Karaoke on the glass — the spoken word is lit in the caption (estimated timing), a window of words keeps it visible; caption says on camera / voice-over and N/10 or before/after (screenshot 2026-12-19)
+  @built
+  Scenario: ⌥←/⌥→ = clip before/after in the same film; at a clip's end the glass continues into the next part
   @untested
   Scenario: Per-window selection alignment and exact terminal copy, hand-tested by Esa

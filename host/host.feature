@@ -26,6 +26,10 @@ Feature: You host, the videosynthesizer answers with clips from the vault
   Scenario: Typed search box — Enter finds every clip containing the words (query words marked), ⌘Enter asks it as a question; results use the same Prev/Next/cull — "phase conjugation" → 1 clip
   @hw-verified
   Scenario: Save as video (E / ⇧E) renders what's left, culls removed, via AVFoundation host-export to ~/Movies/Host/*.mp4 — 83.9 s file written and revealed in Finder
+  @hw-verified
+  Scenario: Spitting heads — clips with the guest ON CAMERA rank first (host-face: Vision faces on 4 frames per clip, cached in faces.json, warmed in the background) — "what is a scalar wave": 10/10 answers on camera (2026-12-19)
+  @hw-verified
+  Scenario: Before/after — /context?d=±1 steps to the neighbouring clip of the same film (pos 100/157 shown); the glass carries on into the next part by itself
   @untested
   Scenario: Karaoke timing and cull-skip, judged by Esa while watching
   @todo

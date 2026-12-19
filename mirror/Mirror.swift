@@ -349,6 +349,9 @@ final class GlassView: NSView {
     override func keyDown(with e: NSEvent) {
         if e.modifierFlags.contains(.command), e.charactersIgnoringModifiers == "c" { copySelection(); return }
         // The talk-show keys work right here on the glass (bin/host must be running).
+        // ⌥← / ⌥→ = the clip just before / after this one in the same film.
+        if e.keyCode == 123 && e.modifierFlags.contains(.option) { stage.call("/context?d=-1"); return }
+        if e.keyCode == 124 && e.modifierFlags.contains(.option) { stage.call("/context?d=1"); return }
         if e.keyCode == 123 && e.modifierFlags.contains(.shift) { stage.call("/step?d=-1"); return }
         if e.keyCode == 124 && e.modifierFlags.contains(.shift) { stage.call("/step?d=1"); return }
         if e.keyCode == 123 { stage.seek(-5); return }
@@ -429,6 +432,7 @@ final class StageLayer {
         mic.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.6).cgColor
         mic.layer?.cornerRadius = 6
         timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in self?.poll() }
+        startKaraoke()
     }
     /// Bottom-right corner of the glass, ~45% wide, 16:9 video + caption.
     func layout(in b: NSRect) {
@@ -502,9 +506,62 @@ final class StageLayer {
                                                  queue: .main) { [weak p] in p?.pause() }
         }
         let who = a["guest"] as? String ?? ""
-        caption.stringValue = "\(who) · \(i + 1)/\(n):  \(a["text"] as? String ?? "")"
+        let head = (a["head"] as? Bool ?? false) ? "on camera" : "voice-over"
+        let where_ = (a["context"] as? Bool ?? false) ? "before/after" : "\(i + 1)/\(n)"
+        prefix = "\(who) · \(where_) · \(head):  "
+        words = (a["text"] as? String ?? "").split(separator: " ").map(String.init)
+        clipCut = cut; clipT0 = a["t0"] as? Double ?? 0; clipT1 = a["t1"] as? Double ?? 0
+        paint(-1)
         view.isHidden = false
         p.play()
+    }
+
+    // ── karaoke: light the word being spoken (time ESTIMATED by character share — no word stamps) ──
+    var prefix = "", words: [String] = [], clipCut = true, clipT0 = 0.0, clipT1 = 0.0
+    var tick: Any?
+    var lastLit = -2
+    var continuous = true          // at the end of a clip, carry on into the next part of the film
+    func startKaraoke() {
+        guard tick == nil, let p = player.player else { return }
+        tick = p.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.12, preferredTimescale: 600), queue: .main) { [weak self] t in
+            self?.follow(t.seconds)
+        }
+        NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: nil, queue: .main) { [weak self] n in
+            guard let self, (n.object as? AVPlayerItem) === self.player.player?.currentItem, self.continuous else { return }
+            self.call("/context?d=1")
+        }
+    }
+    func follow(_ t: Double) {
+        guard !words.isEmpty, let item = player.player?.currentItem else { return }
+        let (a, b) = clipCut ? (0.0, item.duration.seconds.isFinite ? item.duration.seconds : 0) : (clipT0, clipT1)
+        guard b > a else { return }
+        let f = (t - a) / (b - a)
+        let total = Double(words.reduce(0) { $0 + $1.count + 1 })
+        var acc = 0.0, lit = words.count - 1
+        for (k, w) in words.enumerated() {
+            let next = acc + Double(w.count + 1)
+            if f * total < next { lit = k; break }
+            acc = next
+        }
+        if f < 0 { lit = -1 }
+        if lit != lastLit { paint(lit) }
+    }
+    func paint(_ lit: Int) {
+        lastLit = lit
+        let base = NSColor(calibratedRed: 0.95, green: 0.91, blue: 0.78, alpha: 1)
+        let s = NSMutableAttributedString(string: prefix, attributes: [.foregroundColor: NSColor(calibratedWhite: 0.6, alpha: 1),
+                                                                        .font: NSFont.systemFont(ofSize: 12)])
+        // Show a window around the lit word so it is always visible in the 4-line caption.
+        let lo = max(0, lit - 14), hi = min(words.count, max(lo + 40, lit + 26))
+        if lo > 0 { s.append(NSAttributedString(string: "… ", attributes: [.foregroundColor: base])) }
+        for (k, w) in words.enumerated() where k >= lo && k < hi {
+            var at: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 13),
+                                                     .foregroundColor: k < lit ? base.withAlphaComponent(0.55) : base]
+            if k == lit { at[.backgroundColor] = base; at[.foregroundColor] = NSColor.black }
+            s.append(NSAttributedString(string: w, attributes: at))
+            s.append(NSAttributedString(string: " ", attributes: [.font: NSFont.systemFont(ofSize: 13)]))
+        }
+        caption.attributedStringValue = s
     }
 }
 
@@ -690,7 +747,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     ("sparkles", "G toggles the glass sheen"),
                     ("contextualmenu.and.cursorarrow", "Right-click for the menu"),
                     ("pause.circle", "Pointer on the glass = it holds still; every selection stays highlighted in yellow; R takes a fresh snapshot"),
-                    ("play.rectangle", "Talk, or type a question + Enter; Space asks what you said + highlighted. The answer plays ON the glass · ⇧←/⇧→ prev/next · ←/→ ±5 s · ⌥K play/pause · ⌥V hide video · ⌥X not this film · ⌥R fresh snapshot · ⌥F flip · ⌥G sheen"),
+                    ("play.rectangle", "Talk, or type a question + Enter; Space asks what you said + highlighted. The answer plays ON the glass · ⇧←/⇧→ prev/next answer · ⌥←/⌥→ before/after in the same film (it also carries on by itself) · ←/→ ±5 s · ⌥K play/pause · ⌥V hide video · ⌥X not this film · ⌥R fresh snapshot · ⌥F flip · ⌥G sheen"),
                     ("text.cursor", "Drag over text to select: it is copied AND saved automatically (green flash); real text from Terminal/iTerm2"),
                     ("list.bullet.clipboard", "Right-click ▸ Show Saved Clips"),
                     ("escape", "Esc closes")],

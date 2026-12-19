@@ -66,6 +66,37 @@ def summon_cards(q):
     if not sm or not q.strip(): return {"q": q, "cards": []}
     try: return sm.query(q, per_kind=4)
     except Exception as e: return {"q": q, "cards": [], "error": str(e)}
+# ── talking heads: which clips show a face on camera (host/host-face, Vision) ──────────────
+FACES = LOG / "faces.json"
+try: faces = json.loads(FACES.read_text())
+except Exception: faces = {}
+faces_lock = threading.Lock()
+
+def clip_file(x):
+    if not (FF and x.get("local")): return None
+    pack, kind, name = x["local"].split("/")[2:5]
+    f = FF.PACKS / pack / kind / name
+    return str(f) if f.is_file() else None
+
+def measure(files):
+    todo = [f for f in files if f and f not in faces]
+    for i in range(0, len(todo), 12):
+        r = subprocess.run([str(HERE / "host-face")] + todo[i:i + 12], capture_output=True, text=True)
+        with faces_lock:
+            for line in r.stdout.splitlines():
+                try: d = json.loads(line); faces[d["file"]] = round(d["face"], 2)
+                except Exception: pass
+            FACES.write_text(json.dumps(faces))
+
+def warm(guest):
+    """Measure every clip of the guest in the background, so asks are instant later."""
+    if not FF: return
+    try:
+        idx, _ = FF._voice_index(guest)
+        clips = sorted((idx.parent / "clips").glob("*.mp4"))
+        measure([str(c) for c in clips])
+    except Exception as e: print("host: face warmup:", e)
+
 def bump(): S["seq"] += 1
 def record(kind, **kw):
     with SHOW.open("a") as f: f.write(json.dumps({"t": time.time(), "op": kind, **kw}) + "\n")
@@ -142,7 +173,14 @@ def answer():
         S["pending"] = []; S["mirror"] = None
         mirror_seen = CLIPS.stat().st_mtime if CLIPS.exists() else 0
         dead = set(S["culls"]["films"].get(guest, []))
-        ans = [x for x in r.get("answers") or [] if x.get("work") not in dead and not fully_culled(x)][:10]
+        cand = [x for x in r.get("answers") or [] if x.get("work") not in dead and not fully_culled(x)]
+    # Spitting heads: put clips where the guest is ON CAMERA first (measured lazily, cached).
+    measure([clip_file(x) for x in cand[:20]])
+    for x in cand: x["head"] = faces.get(clip_file(x) or "", 0) >= 0.5
+    if S.get("heads", True) and any(x["head"] for x in cand):
+        cand = [x for x in cand if x["head"]] + [x for x in cand if not x["head"]]
+    with lock:
+        ans = cand[:10]
         for x in ans:
             x["src"] = A.freezeflow + x["local"] if x.get("local") else None
             x["guest"] = S["voices"].get(guest, guest); x["question"] = q
@@ -224,6 +262,23 @@ def export(q):
 def ask_typed(q):
     with lock: S["pending"] = [q]
     return answer()
+
+def context(d):
+    """The clip just before / after the current one in the same film (before & after the answer)."""
+    with lock: a = S["answer"]
+    if not (a and FF): return {}
+    guest = a["voice"]
+    idx, (index, _) = FF._voice_index(guest)
+    same = sorted((w for w in index["clips"] if Path(str(w.get("media", ""))).stem == a["work"]),
+                  key=lambda w: float(w["start"]))
+    pos = min(range(len(same)), key=lambda i: abs(float(same[i]["start"]) - a["t0"]), default=None)
+    if pos is None or not (0 <= pos + d < len(same)): return {"end": True}
+    c = FF._voice_clip(guest, idx, same[pos + d])
+    c["src"] = A.freezeflow + c["local"] if c.get("local") else None
+    c["guest"] = a["guest"]; c["question"] = a.get("question", ""); c["context"] = True
+    c["head"] = faces.get(clip_file(c) or "", 0) >= 0.5
+    with lock: S["answer"] = c; bump()
+    return {"pos": pos + d, "of": len(same)}
 
 def fully_culled(x):
     n = len(x.get("text", "").split())
@@ -314,10 +369,12 @@ class H(BaseHTTPRequestHandler):
         if u.path == "/auto":
             with lock: S["auto"] = q.get("on", "1") == "1"; bump()
             return self._send(200, {"auto": S["auto"]})
+        if u.path == "/context": return self._send(200, context(int(q.get("d", "1"))))
         if u.path == "/step": return self._send(200, step(int(q.get("d", "1"))))
         if u.path == "/cull": return self._send(200, cull(q))
         if u.path == "/guest":
             with lock: S["guest"] = q.get("g", S["guest"]); bump(); record("guest", guest=S["guest"])
+            threading.Thread(target=warm, args=(S["guest"],), daemon=True).start()
             return self._send(200, {"guest": S["guest"]})
         if u.path == "/clear":
             with lock: S["pending"] = []; S["mirror"] = None; bump()
@@ -326,6 +383,7 @@ class H(BaseHTTPRequestHandler):
 
 load_voices()
 threading.Thread(target=listen, daemon=True).start()
+threading.Thread(target=warm, args=(A.guest,), daemon=True).start()
 srv = ThreadingHTTPServer(("127.0.0.1", A.port), H)
 url = f"http://127.0.0.1:{A.port}/"
 print(f"host: stage at {url}  (show log {SHOW})")
