@@ -1,7 +1,7 @@
 #!/bin/bash
 # bookscan — wave the iPhone at book pages; each steady new page is captured,
 # OCR'd and appended to a live, searchable PDF. Idea: wiki/apple-could-do-it/show-the-book.md
-#   bookscan [name] [--say] [--device X] [--steady 0.6] [--same 0.6] [--list] [--out DIR]
+#   bookscan [name] [--screen] [--say] [--device X] [--steady 0.6] [--same 0.6] [--list] [--out DIR]
 # FEATURE-CARD >> bookscan/bookscan.feature
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"

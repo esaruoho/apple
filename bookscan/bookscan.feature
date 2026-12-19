@@ -38,3 +38,16 @@ Feature: Wave the iPhone at book pages and get a live, searchable PDF
 
   @todo
   Scenario: Two-page spreads split at the gutter; convey ocr-submit on finish
+
+  # 2026-12-19 — record the iPhone SCREEN (iPhone Camera app) instead of Continuity Camera
+  @built
+  Scenario: bookscan --screen scans from the wired iPhone's screen
+    Given the iPhone is plugged in by USB, unlocked and trusted, with the Camera app open
+    When I run "bookscan <name> --screen"
+    Then kCMIOHardwarePropertyAllowScreenCaptureDevices is set and the muxed screen device is used
+    And I frame/focus the page in the iPhone Camera app while BookScan captures steady new pages
+    And the device's format is left as delivered (no activeFormat change in screen mode)
+
+  @sim-verified
+  Scenario: bookscan --list shows the iPhone screen
+    Then it lists "esaiPhone16Pro [iPhone/iPad screen — use --screen]" (verified 2026-12-19)

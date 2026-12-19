@@ -8,7 +8,8 @@
 // FEATURE-CARD >> bookscan/bookscan.feature
 //
 // Usage (via bin/bookscan, which execs this in-bundle binary):
-//   bookscan [name] [--device <substr>] [--steady 0.6] [--same 0.6] [--say] [--list] [--out DIR]
+//   bookscan [name] [--screen] [--device <substr>] [--steady 0.6] [--same 0.6] [--say] [--list] [--out DIR]
+// --screen: record the USB iPhone's SCREEN — open the iPhone Camera app and frame the page there.
 // While running, type + Enter:  u = undo last page · p = pause/resume · q = finish
 
 import Foundation
@@ -20,6 +21,7 @@ import CoreText
 import ImageIO
 import UniformTypeIdentifiers
 import Vision
+import CoreMediaIO
 
 // ---- args ------------------------------------------------------------------
 var args = Array(CommandLine.arguments.dropFirst())
@@ -31,6 +33,7 @@ func popBool(_ n: String) -> Bool { let h = args.contains(n); args.removeAll { $
 let listOnly = popBool("--list")
 let speak = popBool("--say")
 let deviceMatch = popFlag("--device")
+let screenMode = popBool("--screen")   // record the wired iPhone's SCREEN (iPhone Camera app) instead of Continuity Camera
 let steadySecs = Double(popFlag("--steady") ?? "0.5") ?? 0.5      // how long the page must hold still
 let sameThresh = Double(popFlag("--same") ?? "0.5") ?? 0.5
 let steadyMotion = Double(popFlag("--motion") ?? "6") ?? 6     // mean thumbnail change below this = still        // word overlap ≥ this = same page
@@ -41,21 +44,51 @@ let bookName = args.first ?? "book-\(fmt.string(from: Date()))"
 func err(_ s: String) { FileHandle.standardError.write((s + "\n").data(using: .utf8)!) }
 
 // ---- device ------------------------------------------------------------------
-let discovery = AVCaptureDevice.DiscoverySession(
-    deviceTypes: [.continuityCamera, .external, .builtInWideAngleCamera],
-    mediaType: .video, position: .unspecified)
+// A USB-wired iPhone/iPad SCREEN is a "muxed" device that macOS hides until this is set.
+func allowScreenDevices() {
+    var addr = CMIOObjectPropertyAddress(
+        mSelector: CMIOObjectPropertySelector(kCMIOHardwarePropertyAllowScreenCaptureDevices),
+        mScope: CMIOObjectPropertyScope(kCMIOObjectPropertyScopeGlobal),
+        mElement: CMIOObjectPropertyElement(kCMIOObjectPropertyElementMain))
+    var allow: UInt32 = 1
+    CMIOObjectSetPropertyData(CMIOObjectID(kCMIOObjectSystemObject), &addr, 0, nil, UInt32(MemoryLayout<UInt32>.size), &allow)
+}
+allowScreenDevices()
+func screenDevices() -> [AVCaptureDevice] {
+    AVCaptureDevice.DiscoverySession(deviceTypes: [.external], mediaType: .muxed, position: .unspecified).devices
+}
+func cameraDevices() -> [AVCaptureDevice] {
+    AVCaptureDevice.DiscoverySession(deviceTypes: [.continuityCamera, .external, .builtInWideAngleCamera],
+                                     mediaType: .video, position: .unspecified).devices
+}
+// The screen device appears a moment after the property is set: wait up to 6 s for it.
+func waitForScreen() -> [AVCaptureDevice] {
+    for _ in 0..<30 { let d = screenDevices(); if !d.isEmpty { return d }; RunLoop.current.run(until: Date().addingTimeInterval(0.2)) }
+    return []
+}
 if listOnly {
-    for d in discovery.devices { print("• \(d.localizedName)  [\(d.deviceType.rawValue)]") }
+    for d in cameraDevices() { print("• \(d.localizedName)  [\(d.deviceType.rawValue)]") }
+    for d in waitForScreen() { print("• \(d.localizedName)  [iPhone/iPad screen — use --screen]") }
     exit(0)
 }
 func pickDevice() -> AVCaptureDevice? {
-    let ds = discovery.devices
+    if screenMode {
+        let ds = waitForScreen()
+        if let m = deviceMatch { return ds.first { $0.localizedName.range(of: m, options: .caseInsensitive) != nil } }
+        return ds.first
+    }
+    let ds = cameraDevices()
     if let m = deviceMatch { return ds.first { $0.localizedName.range(of: m, options: .caseInsensitive) != nil } }
     return ds.first { $0.deviceType == .continuityCamera }
 }
 guard let device = pickDevice() else {
-    err("No Continuity Camera found. Bring the iPhone near (same Apple ID, BT+Wi-Fi on, or USB),")
-    err("lock it, keep it still for a moment, or pick another camera: bookscan --list / --device X")
+    if screenMode {
+        err("No iPhone screen found. Plug the iPhone in by USB, unlock it, tap Trust, and close any app")
+        err("using it (QuickTime, Continuity Camera, GlassMirror — one app at a time). Then open the Camera app.")
+    } else {
+        err("No Continuity Camera found. Bring the iPhone near (same Apple ID, BT+Wi-Fi on, or USB),")
+        err("lock it, keep it still for a moment, or pick another camera: bookscan --list / --device X")
+    }
     exit(2)
 }
 
@@ -330,7 +363,7 @@ let session = AVCaptureSession()
 let watcher = Watcher()
 session.beginConfiguration()
 do { session.addInput(try AVCaptureDeviceInput(device: device)) } catch { err("camera input failed: \(error)"); exit(3) }
-if let best = device.formats.max(by: { vdim($0) < vdim($1) }), (try? device.lockForConfiguration()) != nil {
+if !screenMode, let best = device.formats.max(by: { vdim($0) < vdim($1) }), (try? device.lockForConfiguration()) != nil {
     device.activeFormat = best; device.unlockForConfiguration()
 }
 let out = AVCaptureVideoDataOutput()
