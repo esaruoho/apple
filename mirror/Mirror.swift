@@ -134,6 +134,13 @@ final class GlassView: NSView {
         sheen.startPoint = CGPoint(x: 0, y: 1); sheen.endPoint = CGPoint(x: 1, y: 0)
         layer!.addSublayer(sheen)
         addSubview(grip)
+        // Mouse-up after a drag on the glass = a finished selection → remember it.
+        NSEvent.addLocalMonitorForEvents(matching: .leftMouseUp) { [weak self] e in
+            if let self, e.window === self.window {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { if self.anySelection { self.rememberSelection() } }
+            }
+            return e
+        }
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
     }
     required init?(coder: NSCoder) { fatalError() }
@@ -242,14 +249,43 @@ final class GlassView: NSView {
         }
     }
 
-    func copySelection() {
+    /// Every finished selection is remembered: clipboard + appended to the clip log.
+    static let logURL: URL = {
+        let d = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Mirror", isDirectory: true)
+        try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
+        return d.appendingPathComponent("clips.md")
+    }()
+    var lastSaved = ""
+    func rememberSelection() {
+        guard let t = copySelection(), t != lastSaved else { return }
+        lastSaved = t
+        let owners = overlays.filter { $0.0.hasActiveTextSelection }.map { $0.1.owner }.joined(separator: ", ")
+        let stamp = ISO8601DateFormatter.string(from: Date(), timeZone: .current, formatOptions: [.withInternetDateTime])
+        let entry = "\n## \(stamp) · \(owners)\n\n```\n\(t)\n```\n"
+        if let h = try? FileHandle(forWritingTo: Self.logURL) { h.seekToEndOfFile(); h.write(entry.data(using: .utf8)!); try? h.close() }
+        else { try? ("# Mirror clips\n" + entry).write(to: Self.logURL, atomically: true, encoding: .utf8) }
+        flash()
+    }
+    /// Brief border pulse = "saved".
+    func flash() {
+        let a = CABasicAnimation(keyPath: "borderColor")
+        a.fromValue = NSColor.systemGreen.cgColor; a.toValue = layer!.borderColor
+        a.duration = 0.6
+        layer!.add(a, forKey: "saved")
+    }
+
+    @discardableResult
+    func copySelection() -> String? {
         var parts: [String] = []
         for (o, r) in overlays where o.hasActiveTextSelection {
             let ocr = o.selectedText
             parts.append(TerminalText.exact(for: ocr, owner: r.owner, windowID: r.windowID) ?? ocr)
         }
         let t = parts.joined(separator: "\n")
-        if !t.isEmpty { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(t, forType: .string) }
+        if t.isEmpty { return nil }
+        NSPasteboard.general.clearContents(); NSPasteboard.general.setString(t, forType: .string)
+        return t
     }
 
     override func keyDown(with e: NSEvent) {
@@ -372,6 +408,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let menu = NSMenu()
         menu.addItem(withTitle: "Flip (Mirror)  F", action: #selector(flip), keyEquivalent: "")
         menu.addItem(withTitle: "Glass Sheen  G", action: #selector(sheen), keyEquivalent: "")
+        menu.addItem(withTitle: "Show Saved Clips", action: #selector(clips), keyEquivalent: "")
         menu.addItem(.separator())
         menu.addItem(withTitle: "Mirror Help", action: #selector(help), keyEquivalent: "")
         menu.addItem(withTitle: "Quit Mirror", action: #selector(NSApp.terminate(_:)), keyEquivalent: "")
@@ -393,6 +430,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     @objc func flip() { (window.contentView as? GlassView)?.mirrored.toggle() }
     @objc func sheen() { (window.contentView as? GlassView)?.sheen.isHidden.toggle() }
+    @objc func clips() {
+        if !FileManager.default.fileExists(atPath: GlassView.logURL.path) {
+            try? "# Mirror clips\n".write(to: GlassView.logURL, atomically: true, encoding: .utf8) }
+        NSWorkspace.shared.open(GlassView.logURL)
+    }
     @objc func help() {
         let p = NSPopover()
         p.behavior = .transient
@@ -404,7 +446,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     ("sparkles", "G toggles the glass sheen"),
                     ("contextualmenu.and.cursorarrow", "Right-click for the menu"),
                     ("pause.circle", "Pointer on the glass = it holds still, so you select exactly what you see; Space re-snaps"),
-                    ("text.cursor", "Drag over text to select; ⌘C copies (real text from Terminal/iTerm2)"),
+                    ("text.cursor", "Drag over text to select: it is copied AND saved automatically (green flash); real text from Terminal/iTerm2"),
+                    ("list.bullet.clipboard", "Right-click ▸ Show Saved Clips"),
                     ("escape", "Esc closes")],
             note: "Needs Screen Recording permission the first time.").frame(width: 320))
         guard let v = window.contentView else { return }

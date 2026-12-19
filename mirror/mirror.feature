@@ -23,5 +23,7 @@ Feature: Mirror — a piece of glass showing the live screen behind it
   Scenario: Live image renders after Screen Recording grant (screenshot 2026-12-19)
   @built
   Scenario: Pointer on the glass freezes the picture to one copied frame and reads THAT frame, so highlights sit exactly on the visible text (freezeAndRead); leaving unfreezes, Space re-snaps
+  @built
+  Scenario: Every finished selection is copied AND appended to ~/Library/Application Support/Mirror/clips.md (time + app), green border flash; right-click ▸ Show Saved Clips (rememberSelection)
   @untested
   Scenario: Per-window selection alignment and exact terminal copy, hand-tested by Esa
