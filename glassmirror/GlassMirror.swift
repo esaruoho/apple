@@ -275,9 +275,17 @@ struct WindowStyler: NSViewRepresentable {
     func updateNSView(_ v: NSView, context: Context) {}
 }
 
+/// Always show the mirror: no "restore zero windows" at launch; a Dock click reopens it.
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool { true }
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+}
+
 @main
 struct GlassMirrorApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     @StateObject private var camera = Camera()
+    init() { UserDefaults.standard.register(defaults: ["ApplePersistenceIgnoreState": true]) }
     var body: some Scene {
         WindowGroup("GlassMirror") { ContentView(camera: camera) }
             .defaultSize(width: 420, height: 560)
