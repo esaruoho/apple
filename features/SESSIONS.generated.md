@@ -236,7 +236,7 @@
 - Resume: `claude --resume c6773c9d-a58d-4d31-aa1d-209b377666d2`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/c6773c9d-a58d-4d31-aa1d-209b377666d2.jsonl
 - Tooling touched: INDEX.md, STATUS.md
-- Cards touched (7): aimeat-roundtable.feature, apple-harness.feature, filechat.feature, lens.feature, notes-process.feature, obsidian-process.feature, transcript-vault-email-analysis.feature
+- Cards touched (8): aimeat-roundtable.feature, apple-harness.feature, filechat.feature, iphonemirror-rotated-live-mirror.feature, lens.feature, notes-process.feature, obsidian-process.feature, transcript-vault-email-analysis.feature
 
 ### `d3261e7b-fda9-4c49-a007-9ecbbeb15036`  (2026-12-19)
 - Resume: `claude --resume d3261e7b-fda9-4c49-a007-9ecbbeb15036`

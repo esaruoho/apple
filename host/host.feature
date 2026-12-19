@@ -30,3 +30,9 @@ Feature: You host, the videosynthesizer answers with clips from the vault
   Scenario: Karaoke timing and cull-skip, judged by Esa while watching
   @todo
   Scenario: Answers that are ABOUT the guest rather than BY the guest (corpus issue, freezeflow side)
+
+  @built @verified
+  Scenario: Cards beside the guest — whatever is on stage (guest + the question / find words) summons devices, T1 quotes, boards, clips and deep-reads from convey's summon index into a strip under the caption; click opens it (video with sound from its moment, full image, full text). /summon + /media (archive + convey-packs only, byte ranges) — tested on :8791: "Tom Bearden dipole vacuum" → 4 devices (Bearden OU device schematics), 4 quotes, 4 clips; outside paths 404
+    # cite: bin/host summon_cards _media · host/stage.html summonFor cardEl openCard · ~/work/convey/convey/summon.py
+  @untested
+  Scenario: The card strip, judged by Esa during a live show

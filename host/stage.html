@@ -33,6 +33,16 @@
   #q { flex: 1; min-width: 200px; font: inherit; background: #14181d; color: inherit; border: 1px solid #333; border-radius: 6px; padding: 7px 10px; }
   #caption mark { background: #e0b400; color: #000; border-radius: 3px; }
   #exportBtn, #exportAllBtn { border-color: #6a4fb3; }
+#cards{display:flex;gap:10px;overflow-x:auto;padding:8px 0 10px;min-height:0}
+#cards .c{flex:none;width:220px;background:#161b22;border:1px solid #30363d;border-radius:10px;padding:7px;font-size:13px;line-height:1.35;cursor:pointer;animation:pop .4s ease both}
+#cards .c.device{border-color:#d29922}#cards .c.quote{width:300px;font-style:italic}
+#cards .c img,#cards .c video{width:100%;height:120px;object-fit:cover;border-radius:7px;background:#000;display:block;margin-bottom:5px}
+#cards .k{color:#8b949e;font-size:11px;font-style:normal;margin-top:4px}
+#cardview{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;z-index:50}
+#cardview.on{display:flex}#cardview .b{max-width:92vw;max-height:92vh;overflow:auto;background:#161b22;border-radius:12px;padding:14px;color:#e6edf3}
+#cardview video,#cardview img{max-width:88vw;max-height:74vh;display:block;border-radius:8px}
+#cardview pre{white-space:pre-wrap;max-width:880px;font:14px/1.5 -apple-system,sans-serif}
+@keyframes pop{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 </style></head>
 <body>
 <div id="screen">
@@ -60,6 +70,7 @@
   </div>
   <div id="who"></div>
   <div id="caption"></div>
+  <div id="cards"></div>
   <div id="mic"></div>
   <div id="queue"></div>
   <div id="mirror" hidden></div>
@@ -198,5 +209,57 @@ document.addEventListener("keydown", e => {
   if (e.key === "ArrowRight") { e.preventDefault(); e.shiftKey ? fetch("/step?d=1")  : v.currentTime += 5; }
 });
 poll();
+</script>
+<div id="cardview"></div>
+<script>
+// ── cards beside the guest: whatever is being asked also summons devices/quotes/boards/deep-reads (convey summon)
+let cardsQ = "";
+const KORDER = {device:0, quote:1, board:2, clip:3, read:4, face:5};
+function mediaUrl(c){ return "/media?p=" + encodeURIComponent(c.path); }
+function cardEl(c){
+  const d = document.createElement("div"); d.className = "c " + c.kind;
+  const img = /\.(png|jpe?g|gif|webp)$/i.test(c.path), vid = /\.mp4$/i.test(c.path);
+  const frag = c.start != null ? "#t=" + c.start + "," + c.end : "#t=0.5";
+  let h = img ? `<img loading="lazy" src="${mediaUrl(c)}">` : vid ? `<video muted playsinline preload="metadata" src="${mediaUrl(c)}${frag}"></video>` : "";
+  h += c.kind === "quote" ? `“${esc(c.text)}”` : `<div>${esc(c.text).slice(0, 160)}</div>`;
+  const tag = {device:"🔧 device", quote:"T1 quote", board:"board", clip:"clip", read:"deep-read", face:"picture"}[c.kind] || c.kind;
+  h += `<div class="k">${tag}${c.person ? " · " + esc(c.person) : ""}${c.source ? " · " + esc(c.source).slice(0, 60) : ""}</div>`;
+  d.innerHTML = h;
+  const v = d.querySelector("video");
+  if (v) { d.onmouseenter = () => { if (c.start != null) v.currentTime = c.start; v.play(); }; d.onmouseleave = () => v.pause(); }
+  d.onclick = () => openCard(c);
+  return d;
+}
+async function openCard(c){
+  const cv = $("cardview"), m = mediaUrl(c);
+  const img = /\.(png|jpe?g|gif|webp)$/i.test(c.path), vid = /\.mp4$/i.test(c.path);
+  $("v").pause();
+  cv.innerHTML = `<div class="b">${vid ? `<video controls autoplay playsinline src="${m}"></video>` : img ? `<img src="${m}">` :
+    c.kind === "quote" ? `<p style="font-size:22px;font-style:italic;max-width:880px">“${esc(c.text)}”</p>` : "<pre>loading…</pre>"}
+    <div style="margin-top:8px">${esc(c.text)}</div><div class="k">${esc([c.person, c.source, c.path.split("/").pop()].filter(Boolean).join(" · "))} · Esc closes</div></div>`;
+  cv.classList.add("on");
+  const v = cv.querySelector("video"); if (v && c.start != null) v.addEventListener("loadedmetadata", () => { v.currentTime = c.start; }, {once: true});
+  const pre = cv.querySelector("pre"); if (pre) pre.textContent = await (await fetch(m)).text();
+}
+function closeCard(){ const cv = $("cardview"); const v = cv.querySelector("video"); if (v) v.pause(); cv.classList.remove("on"); cv.innerHTML = ""; }
+$("cardview").onclick = e => { if (e.target.id === "cardview") closeCard(); };
+document.addEventListener("keydown", e => { if (e.key === "Escape" && $("cardview").classList.contains("on")) { e.stopImmediatePropagation(); closeCard(); } }, true);
+async function summonFor(q){
+  if (!q || q === cardsQ) return; cardsQ = q;
+  const j = await (await fetch("/summon?q=" + encodeURIComponent(q))).json();
+  if (q !== cardsQ) return;
+  const box = $("cards"); box.innerHTML = "";
+  j.cards.sort((a, b) => (KORDER[a.kind] ?? 9) - (KORDER[b.kind] ?? 9)).slice(0, 18).forEach((c, i) => {
+    const el = cardEl(c); el.style.animationDelay = (i * 40) + "ms"; box.appendChild(el); });
+}
+setInterval(async () => {   // follow what's on stage: the guest + the question/find words
+  try {
+    const s = await (await fetch("/state")).json();
+    const a = s.answer, g = a ? a.guest : ($("guest").selectedOptions[0]?.textContent || "");
+    const words = (a && a.question) || s.query || "";
+    if (words) summonFor((g + " " + words).trim());
+    else if (g) summonFor(g);
+  } catch (_) {}
+}, 1000);
 </script>
 </body></html>

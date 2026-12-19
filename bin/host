@@ -50,6 +50,22 @@ try:
 except Exception as e:
     print("host: freezeflow import failed, using HTTP:", e)
 
+_SM = []
+def _summon():
+    """convey's summon index (~/work/convey/convey/summon.py), imported once; None if convey isn't here."""
+    if not _SM:
+        try:
+            sys.path.insert(0, str(Path.home() / "work/convey"))
+            from convey import summon as sm
+            _SM.append(sm)
+        except Exception as e:
+            print("summon unavailable:", e, file=sys.stderr); _SM.append(None)
+    return _SM[0]
+def summon_cards(q):
+    sm = _summon()
+    if not sm or not q.strip(): return {"q": q, "cards": []}
+    try: return sm.query(q, per_kind=4)
+    except Exception as e: return {"q": q, "cards": [], "error": str(e)}
 def bump(): S["seq"] += 1
 def record(kind, **kw):
     with SHOW.open("a") as f: f.write(json.dumps({"t": time.time(), "op": kind, **kw}) + "\n")
@@ -239,6 +255,33 @@ class H(BaseHTTPRequestHandler):
         b = body if isinstance(body, bytes) else json.dumps(body).encode()
         self.send_response(code); self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+    def _media(self, p):
+        """Serve a summoned card's file — only from the archive / convey-packs, byte ranges for Safari."""
+        sm = _summon()
+        f = Path(p).resolve()
+        ct = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif",
+              ".webp": "image/webp", ".mp4": "video/mp4", ".md": "text/plain; charset=utf-8"}.get(f.suffix.lower())
+        roots = [sm.ARCHIVE.resolve(), sm.PACKS.resolve()] if sm else []
+        if not (ct and f.is_file() and any(str(f).startswith(str(r)) for r in roots)):
+            return self._send(404, {"error": "no such media"})
+        size, rng = f.stat().st_size, self.headers.get("Range", "")
+        start, end, code = 0, size - 1, 200
+        if rng.startswith("bytes="):
+            a, _, z = rng[6:].split(",")[0].partition("-")
+            start = int(a) if a else max(0, size - int(z))
+            end = min(int(z) if (a and z) else size - 1, size - 1, start + 4_000_000)
+            code = 206
+        elif size > 8_000_000:
+            end, code = min(size - 1, 4_000_000), 206
+        with open(f, "rb") as fh:
+            fh.seek(start); chunk = fh.read(end - start + 1)
+        self.send_response(code)
+        self.send_header("Content-Type", ct); self.send_header("Accept-Ranges", "bytes")
+        if code == 206: self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+        self.send_header("Content-Length", str(len(chunk))); self.end_headers()
+        try: self.wfile.write(chunk)
+        except BrokenPipeError: pass
+
     def do_GET(self):
         u = urllib.parse.urlparse(self.path); q = dict(urllib.parse.parse_qsl(u.query))
         if u.path == "/": return self._send(200, (HERE / "stage.html").read_bytes(), "text/html; charset=utf-8")
@@ -250,6 +293,10 @@ class H(BaseHTTPRequestHandler):
                 S["glass"] = time.time() - S.get("_mirror_seen", 0) < 2.0
                 return self._send(200, S)
         if u.path == "/answer": return self._send(200, answer())
+        if u.path == "/summon":   # cards beside the stage: devices, quotes, boards, deep-reads (convey summon)
+            return self._send(200, summon_cards(q.get("q", "")))
+        if u.path == "/media":
+            return self._media(q.get("p", ""))
         if u.path == "/find": return self._send(200, find(q.get("q", "")))
         if u.path == "/ask": return self._send(200, ask_typed(q.get("q", "")))
         if u.path == "/export": return self._send(200, export(q))
