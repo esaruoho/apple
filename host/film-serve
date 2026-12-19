@@ -33,6 +33,7 @@ TYPES = {".mp4": "video/mp4", ".m4v": "video/mp4", ".mov": "video/quicktime",
 WORD_ROOTS = [PACKS, Path("/Volumes/CLOUDCITY4TB/convey-packs")]
 _films, _lock, _scanned = {}, threading.Lock(), 0.0
 _words = {}
+_errs = []
 
 def norm(s):
     return re.sub(r"[^a-z0-9]+", "", s.lower())
@@ -48,7 +49,7 @@ def scan():
             out.setdefault(k, p)
     wd = {}
     for root in WORD_ROOTS:
-        for d, _, fs in os.walk(root, followlinks=True):     # corpus folders are often symlinks
+        for d, _, fs in os.walk(root, followlinks=True, onerror=lambda e: _errs.append(str(e)[:160])):     # corpus folders are often symlinks
             for fn in fs:
                 if not fn.endswith(".words.json"): continue
                 p = Path(d) / fn; st = fn[:-len(".words.json")]
@@ -72,7 +73,7 @@ class H(BaseHTTPRequestHandler):
         path = unquote(self.path.split("?", 1)[0])
         if path == "/health":
             with _lock: n = (len(set(map(str, _films.values()))), len(set(map(str, _words.values()))))
-            return self._small(200, f"ok films={n[0]} transcripts={n[1]}".encode(), "text/plain")
+            return self._small(200, f"ok films={n[0]} transcripts={n[1]} errors={len(_errs)} {_errs[:2]}".encode(), "text/plain")
         if path == "/films":
             with _lock:
                 seen = {str(p): p for p in _films.values()}
