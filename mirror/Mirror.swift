@@ -419,7 +419,11 @@ final class StageLayer {
     /// Frosted glass panel for the answer: video on top, the sentence being spoken below.
     let view = NSVisualEffectView()
     let player = AVPlayerView()
-    let caption = NSTextField(wrappingLabelWithString: "")
+    let caption = NSTextField(wrappingLabelWithString: "")   // sidebar header: who · answer n/N · status
+    /// Right sidebar, full height of the glass: the whole transcript of the playing part, spoken word lit.
+    let side = NSVisualEffectView()
+    let sideScroll = NSScrollView()
+    let sideText = NSTextView()
     /// The ask field: a frosted capsule you can click, type into, or just talk to.
     let bar = NSVisualEffectView()
     let dot = NSView()
@@ -427,6 +431,7 @@ final class StageLayer {
     let mic = NSTextField(wrappingLabelWithString: "")     // status text, shown as the field's placeholder
     let heard = NSTextField(wrappingLabelWithString: "")   // clip audio heard by the mic (kept, not shown)
     lazy var askDelegate = AskDelegate(stage: self)
+    lazy var linkDelegate = LineLinkDelegate(stage: self)
     var addr = ""
     var timer: Timer?
     var boundary: Any?
@@ -449,7 +454,18 @@ final class StageLayer {
         caption.font = .systemFont(ofSize: 15, weight: .medium)
         caption.maximumNumberOfLines = 3
         caption.lineBreakMode = .byWordWrapping
-        view.addSubview(player); view.addSubview(caption)
+        view.addSubview(player)
+        Self.glass(side, radius: 12)
+        side.material = .underWindowBackground
+        sideScroll.drawsBackground = false; sideScroll.hasVerticalScroller = true; sideScroll.autohidesScrollers = true
+        sideText.isEditable = false; sideText.isSelectable = true; sideText.drawsBackground = false
+        sideText.textContainerInset = NSSize(width: 8, height: 8)
+        sideText.isVerticallyResizable = true; sideText.autoresizingMask = [.width]
+        sideText.textContainer?.widthTracksTextView = true
+        sideScroll.documentView = sideText
+        sideText.delegate = linkDelegate
+        side.addSubview(caption); side.addSubview(sideScroll)
+        view.addSubview(side)
         player.addGestureRecognizer(NSClickGestureRecognizer(target: self, action: #selector(clickVideo)))
 
         Self.glass(bar, radius: 20)
@@ -496,7 +512,7 @@ final class StageLayer {
         clock.alignment = .right; clock.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
     }
     @objc func closeVideo() {
-        player.player?.pause(); view.isHidden = true; expectAnswer = false
+        player.player?.pause(); view.isHidden = true; expectAnswer = false; if let sv = view.superview { layout(in: sv.bounds) }
         bar.isHidden = true; ask.stringValue = ""; ask.window?.makeFirstResponder(ask.window?.contentView)
         if let sv = view.superview { layout(in: sv.bounds) }
     }
@@ -564,28 +580,44 @@ final class StageLayer {
                 if lines.isEmpty { self.caption.stringValue = "No transcript for this episode yet"; return }
                 self.parts = [self.parts.first ?? [:]] + lines
                 self.currentPart = -1; self.caption.stringValue = ""
+                // the whole episode's transcript into the sidebar
+                self.filmKey = "ep:" + stem; self.litLine = -2
+                self.filmLines = lines.compactMap { l in
+                    guard let a = l["t0"] as? Double, let b = l["t1"] as? Double, let t = l["text"] as? String else { return nil }
+                    return (a, b, t) }
+                self.paintLines(-1)
             }
         }.resume()
     }
     func layout(in b: NSRect) {
-        let m: CGFloat = 14, barH: CGFloat = 40, capH: CGFloat = 58, rowH: CGFloat = 28
-        bar.frame = NSRect(x: m, y: m, width: b.width - 2 * m, height: barH)
+        let m: CGFloat = 14, barH: CGFloat = 40, rowH: CGFloat = 28, top = b.height - 20
+        tvB.isHidden = !view.isHidden
         dot.frame = NSRect(x: 16, y: 16, width: 8, height: 8)
+        if view.isHidden {      // nothing playing: the ask capsule alone, full width at the bottom
+            bar.frame = NSRect(x: m, y: m, width: b.width - 2 * m, height: barH)
+        } else {
+            // One frosted panel, full height: video column on the left (ask capsule under it),
+            // transcript sidebar on the right, top to bottom.
+            view.frame = NSRect(x: m, y: m, width: b.width - 2 * m, height: max(160, top - m))
+            let w = view.frame.width, h = view.frame.height
+            let sideW = min(380, max(200, w * 0.32))
+            side.frame = NSRect(x: w - sideW - 6, y: 6, width: sideW, height: h - 12)
+            caption.frame = NSRect(x: 10, y: side.frame.height - 44, width: sideW - 20, height: 36)
+            sideScroll.frame = NSRect(x: 0, y: 0, width: sideW, height: side.frame.height - 48)
+            sideText.frame.size.width = sideScroll.contentSize.width
+            let colW = w - sideW - 18
+            bar.frame = NSRect(x: m + 6, y: m + 6, width: colW, height: barH)
+            let ry = barH + 12
+            prevB.frame = NSRect(x: 10, y: ry, width: 28, height: rowH)
+            playB.frame = NSRect(x: 40, y: ry, width: 28, height: rowH)
+            nextB.frame = NSRect(x: 70, y: ry, width: 28, height: rowH)
+            closeB.frame = NSRect(x: colW - 30, y: ry, width: 28, height: rowH)
+            clock.frame = NSRect(x: colW - 152, y: ry + 6, width: 116, height: 16)
+            title.frame = NSRect(x: 106, y: ry + 6, width: max(40, colW - 106 - 158), height: 16)
+            player.frame = NSRect(x: 8, y: ry + rowH + 4, width: colW - 4, height: max(60, h - (ry + rowH + 4) - 8))
+        }
         ask.frame = NSRect(x: 34, y: 10, width: bar.frame.width - 80, height: 20)
         tvB.frame = NSRect(x: bar.frame.width - 40, y: 6, width: 28, height: 28)
-        tvB.isHidden = !view.isHidden
-        let top = b.height - 20
-        view.frame = NSRect(x: m, y: m + barH + 8, width: b.width - 2 * m, height: max(120, top - (m + barH + 8)))
-        let w = view.frame.width, h = view.frame.height
-        caption.frame = NSRect(x: 14, y: 6, width: w - 28, height: capH)
-        let ry = capH + 8
-        prevB.frame = NSRect(x: 10, y: ry, width: 28, height: rowH)
-        playB.frame = NSRect(x: 40, y: ry, width: 28, height: rowH)
-        nextB.frame = NSRect(x: 70, y: ry, width: 28, height: rowH)
-        closeB.frame = NSRect(x: w - 38, y: ry, width: 28, height: rowH)
-        clock.frame = NSRect(x: w - 160, y: ry + 6, width: 116, height: 16)
-        title.frame = NSRect(x: 106, y: ry + 6, width: w - 106 - 166, height: 16)
-        player.frame = NSRect(x: 8, y: ry + rowH + 4, width: w - 16, height: max(60, h - (ry + rowH + 4) - 8))
     }
     func startTyping(_ c: String, in w: NSWindow?) {
         bar.isHidden = false
@@ -684,6 +716,8 @@ final class StageLayer {
         for it in items { p.insert(it, after: nil) }
         p.actionAtItemEnd = continuous ? .advance : .pause
         let who = a["guest"] as? String ?? ""
+        if let g = a["voice"] as? String, let wk = a["work"] as? String { loadFilmTranscript(guest: g, work: wk) }
+        else { filmKey = ""; filmLines = []; litLine = -2 }   // playlist episode: loadWords fills it
         let head = (a["head"] as? Bool ?? false) ? "on camera" : "voice-over"
         title.stringValue = "\(who) — \(a["work"] as? String ?? "")  ·  answer \(i + 1) of \(n)"
         prefix = "\(who) · answer \(i + 1)/\(n) · \(head)\((a["film_src"] as? String) != nil ? " · full film" : "")\n"
@@ -721,6 +755,75 @@ final class StageLayer {
     var currentPart = 0
     var filmMode = false
 
+    // ── Sidebar: the WHOLE film's transcript (host /transcript), the spoken line lit, click a line to go there ──
+    var filmLines: [(Double, Double, String)] = [], filmKey = "", litLine = -2
+    func loadFilmTranscript(guest: String, work: String) {
+        let key = guest + "/" + work
+        guard key != filmKey else { return }
+        filmKey = key; filmLines = []; litLine = -2
+        var c = URLComponents(string: base + "/transcript")!
+        c.queryItems = [URLQueryItem(name: "guest", value: guest), URLQueryItem(name: "work", value: work)]
+        URLSession.shared.dataTask(with: c.url!) { [weak self] d, _, _ in
+            guard let self, let d, let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
+                  let ls = j["lines"] as? [[String: Any]] else { return }
+            let lines = ls.compactMap { l -> (Double, Double, String)? in
+                guard let a = l["t0"] as? Double, let b = l["t1"] as? Double, let t = l["text"] as? String else { return nil }
+                return (a, b, t) }
+            DispatchQueue.main.async { guard self.filmKey == key else { return }; self.filmLines = lines; self.paintLines(-1) }
+        }.resume()
+    }
+    /// Film time of the playhead: clips play from their own 0, the full film plays in film time.
+    func filmTime(_ t: Double) -> Double { filmMode || !clipCut ? t : clipT0 + t }
+    var litWord = -2
+    func paintLines(_ ft: Double) {
+        guard !filmLines.isEmpty else { return }
+        let k = filmLines.lastIndex(where: { $0.0 <= ft + 0.05 }) ?? -1
+        // karaoke inside the current line: the word by its share of the line's time
+        var wk = -1, ws: [String] = []
+        if k >= 0 {
+            let l = filmLines[k]; ws = l.2.split(separator: " ").map(String.init)
+            let f = min(1, max(0, (ft - l.0) / max(0.1, l.1 - l.0)))
+            let total = Double(ws.reduce(0) { $0 + $1.count + 1 }); var acc = 0.0
+            wk = ws.count - 1
+            for (i, w) in ws.enumerated() { acc += Double(w.count + 1); if f * total < acc { wk = i; break } }
+        }
+        if k == litLine && wk == litWord { return }
+        let lineChanged = k != litLine
+        litLine = k; litWord = wk
+        let t = NSMutableAttributedString(), base = NSColor.white
+        let ps = NSMutableParagraphStyle(); ps.paragraphSpacing = 8
+        var litRange = NSRange(location: 0, length: 0)
+        for (i, l) in filmLines.enumerated() {
+            let start = t.length, link = "goto:\(l.0)"
+            t.append(NSAttributedString(string: String(format: "%d:%02d  ", Int(l.0) / 60, Int(l.0) % 60), attributes:
+                [.font: NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .regular), .foregroundColor: base.withAlphaComponent(0.4),
+                 .paragraphStyle: ps, .link: link]))
+            if i == k {
+                for (j, w) in ws.enumerated() {
+                    var at: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 15, weight: j == wk ? .bold : .medium),
+                        .foregroundColor: base.withAlphaComponent(j <= wk ? 1 : 0.8), .paragraphStyle: ps, .link: link]
+                    if j == wk { at[.underlineStyle] = NSUnderlineStyle.thick.rawValue; at[.underlineColor] = NSColor.systemYellow }
+                    t.append(NSAttributedString(string: w + (j == ws.count - 1 ? "\n" : " "), attributes: at))
+                }
+                litRange = NSRange(location: start, length: t.length - start)
+            } else {
+                t.append(NSAttributedString(string: l.2 + "\n", attributes: [.font: NSFont.systemFont(ofSize: 13),
+                    .foregroundColor: base.withAlphaComponent(i < k ? 0.45 : 0.65), .paragraphStyle: ps, .link: link]))
+            }
+        }
+        sideText.linkTextAttributes = [.cursor: NSCursor.pointingHand]
+        sideText.textStorage?.setAttributedString(t)
+        // keep the spoken line in the MIDDLE: the sentences before it above, the ones after below
+        if k >= 0, lineChanged || true, let lm = sideText.layoutManager, let tc = sideText.textContainer {
+            lm.ensureLayout(for: tc)
+            let g = lm.glyphRange(forCharacterRange: litRange, actualCharacterRange: nil)
+            let r = lm.boundingRect(forGlyphRange: g, in: tc)
+            let vis = sideScroll.contentView.bounds.height
+            let y = max(0, min(r.midY + sideText.textContainerInset.height - vis / 2, sideText.frame.height - vis))
+            sideScroll.contentView.scroll(to: NSPoint(x: 0, y: y)); sideScroll.reflectScrolledClipView(sideScroll.contentView)
+        }
+    }
+
     // ── karaoke: light the word being spoken (time ESTIMATED by character share — no word stamps) ──
     var prefix = "", words: [String] = [], clipCut = true, clipT0 = 0.0, clipT1 = 0.0
     var wordTimes: [(Double, Double)] = []
@@ -743,6 +846,7 @@ final class StageLayer {
         let fmt = { (x: Double) -> String in x.isFinite && x >= 0 ? String(format: "%d:%02d", Int(x) / 60, Int(x) % 60) : "–" }
         clock.stringValue = "\(fmt(t)) / \(fmt(item.duration.seconds))"
         playB.image = NSImage(systemSymbolName: (player.player?.rate ?? 0) > 0 ? "pause.fill" : "play.fill", accessibilityDescription: nil)
+        paintLines(filmTime(t))
         var t = t
         if filmMode {
             // One long film: the words on screen are those of the clip-span the playhead is in.
@@ -831,18 +935,38 @@ final class StageLayer {
         let base = NSColor.white
         let s = NSMutableAttributedString(string: prefix, attributes: [.foregroundColor: NSColor.white.withAlphaComponent(0.5),
                                                                         .font: NSFont.systemFont(ofSize: 11, weight: .medium)])
-        // Sentence by sentence: only the sentence being spoken is shown.
+        caption.attributedStringValue = filmLines.isEmpty ? s
+            : NSAttributedString(string: prefix, attributes: [.foregroundColor: NSColor.white.withAlphaComponent(0.5),
+                                                              .font: NSFont.systemFont(ofSize: 11, weight: .medium)])
+        // The whole transcript in the sidebar; the spoken word lit and kept in view.
+        let t = NSMutableAttributedString(), f = NSFont.systemFont(ofSize: 14)
+        var litRange = NSRange(location: 0, length: 0)
         let (lo, hiIncl) = sentence(at: max(lit, 0))
-        let hi = hiIncl + 1
-        for (k, w) in words.enumerated() where k >= lo && k < hi {
-            var at: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 15, weight: k == lit ? .semibold : .regular),
-                                                     .foregroundColor: k < lit ? base.withAlphaComponent(0.6) : base.withAlphaComponent(k == lit ? 1 : 0.85)]
+        for (k, w) in words.enumerated() {
+            let inSentence = k >= lo && k <= hiIncl
+            var at: [NSAttributedString.Key: Any] = [.font: k == lit ? NSFont.systemFont(ofSize: 14, weight: .semibold) : f,
+                .foregroundColor: k == lit ? base : base.withAlphaComponent(inSentence ? 0.9 : (k < lit ? 0.4 : 0.6))]
             if let h = holdFrom, k >= h, k <= lit { at[.backgroundColor] = NSColor.systemRed.withAlphaComponent(0.55) }
-            if k == lit { at[.underlineStyle] = NSUnderlineStyle.thick.rawValue; at[.underlineColor] = NSColor.systemYellow }
-            s.append(NSAttributedString(string: w, attributes: at))
-            s.append(NSAttributedString(string: " ", attributes: [.font: NSFont.systemFont(ofSize: 15)]))
+            if k == lit { at[.underlineStyle] = NSUnderlineStyle.thick.rawValue; at[.underlineColor] = NSColor.systemYellow
+                          litRange = NSRange(location: t.length, length: (w as NSString).length) }
+            t.append(NSAttributedString(string: w + " ", attributes: at))
         }
-        caption.attributedStringValue = s
+        guard filmLines.isEmpty else { return }   // the whole film's transcript owns the sidebar
+        sideText.textStorage?.setAttributedString(t)
+        if lit >= 0 { sideText.scrollRangeToVisible(litRange) }
+    }
+}
+
+/// Click a line in the sidebar transcript → play the film from there (host /goto).
+final class LineLinkDelegate: NSObject, NSTextViewDelegate {
+    weak var stage: StageLayer?
+    init(stage: StageLayer) { self.stage = stage }
+    func textView(_ v: NSTextView, clickedOnLink link: Any, at i: Int) -> Bool {
+        guard let s = link as? String, s.hasPrefix("goto:"), let st = stage, let t = Double(s.dropFirst(5)) else { return false }
+        if st.playlistMode || st.filmMode {      // the whole film is loaded: just seek it
+            st.player.player?.seek(to: CMTime(seconds: t, preferredTimescale: 600)); st.player.player?.play()
+        } else { st.expectAnswer = true; st.call("/goto?t=\(t)") }
+        return true
     }
 }
 

@@ -461,6 +461,9 @@ def transcript(guest, work):
     (a sentence, or a pause > 2 s, or ~28 words)."""
     pack = FF.PACKS / guest if FF else Path.home() / "work/convey-packs" / guest
     f = next(iter(sorted(pack.glob(f"corpus/*/{work}.words.json"))), None)
+    if not f:   # the ray-graph media editor keeps full word-timed transcripts for many films
+        rg = Path.home() / "work/ray-graph/media/videos" / f"{work}_words.json"
+        f = rg if rg.is_file() else None
     if not f: return {"work": work, "lines": [], "error": "no word-timed transcript for this film"}
     W = json.loads(f.read_text()).get("words", [])
     lines, cur = [], []
