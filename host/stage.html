@@ -169,6 +169,19 @@ function selectedWords() {
   const idx = [...document.querySelectorAll("#caption .w")].filter(el => sel.containsNode(el, true)).map(el => +el.dataset.i);
   return idx.length ? [Math.min(...idx), Math.max(...idx)] : null;
 }
+// select (or click) words in the caption → the video jumps there and plays from that word;
+// the selection stays, so "-" can still cull it
+$("caption").addEventListener("mouseup", () => {
+  if (!cur || !words.length) return;
+  setTimeout(() => {
+    let r = selectedWords();
+    if (!r) { const el = document.elementFromPoint(lastXY[0], lastXY[1]); if (el && el.classList.contains("w")) r = [+el.dataset.i, +el.dataset.i]; }
+    if (!r) return;
+    const v = $("v"); v.currentTime = wordTimes()[r[0]] + 0.01; v.play();
+  }, 0);
+});
+let lastXY = [0, 0];
+$("caption").addEventListener("mousemove", e => { lastXY = [e.clientX, e.clientY]; });
 function cullSelection() {
   const r = selectedWords(); if (!r || !cur) return;
   getSelection().removeAllRanges();
