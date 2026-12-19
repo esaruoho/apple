@@ -103,7 +103,15 @@ def listen():
         try: ev = json.loads(line)
         except ValueError: continue
         with lock:
-            if "partial" in ev: S["partial"] = ev["partial"]
+            # While the glass is playing a clip, the mic hears the CLIP, not you: route it to "heard"
+            # (shown under the video), never into your question, never auto-answer.
+            video = time.time() - S.get("_playing_seen", 0) < 1.5
+            if "partial" in ev and video: S["heard_partial"] = ev["partial"]; S["partial"] = ""
+            elif "final" in ev and video:
+                S["heard_partial"] = ""
+                S["heard"] = (S.get("heard", []) + [ev["final"]])[-6:]
+                record("heard", text=ev["final"])
+            elif "partial" in ev: S["partial"] = ev["partial"]
             elif "final" in ev:
                 t = ev["final"]; S["partial"] = ""
                 g = guest_from(t)
@@ -139,6 +147,7 @@ def answer():
             x["src"] = A.freezeflow + x["local"] if x.get("local") else None
             x["guest"] = S["voices"].get(guest, guest); x["question"] = q
         S["answers"], S["index"] = ans, 0
+        S["heard"], S["heard_partial"] = [], ""
         if ans:
             a = ans[0]; S["answer"] = a
             S["transcript"].append({"who": a["guest"], "text": a.get("text", "")})
@@ -288,7 +297,9 @@ class H(BaseHTTPRequestHandler):
         if u.path == "/state":
             with lock:
                 S["mirror"] = last_mirror() or S["mirror"]
-                if q.get("from") == "mirror": S["_mirror_seen"] = time.time()
+                if q.get("from") == "mirror":
+                    S["_mirror_seen"] = time.time()
+                    if q.get("playing") == "1": S["_playing_seen"] = time.time()
                 # Mirror.app is playing the answer → the stage page stays silent (no double audio).
                 S["glass"] = time.time() - S.get("_mirror_seen", 0) < 2.0
                 return self._send(200, S)

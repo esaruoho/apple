@@ -388,6 +388,8 @@ final class StageLayer {
     /// Ask box (type a question, Enter asks) and the live microphone line above it.
     let ask = NSTextField()
     let mic = NSTextField(wrappingLabelWithString: "")
+    /// What the microphone hears from the clip itself, shown with the video, never as your words.
+    let heard = NSTextField(wrappingLabelWithString: "")
     lazy var askDelegate = AskDelegate(stage: self)
     var addr = ""
     var timer: Timer?
@@ -404,7 +406,10 @@ final class StageLayer {
         caption.textColor = NSColor(calibratedRed: 0.95, green: 0.91, blue: 0.78, alpha: 1)
         caption.font = .systemFont(ofSize: 13)
         caption.maximumNumberOfLines = 4
-        view.addSubview(player); view.addSubview(caption)
+        view.addSubview(player); view.addSubview(caption); view.addSubview(heard)
+        heard.textColor = NSColor(calibratedWhite: 0.72, alpha: 1)
+        heard.font = .systemFont(ofSize: 11)
+        heard.maximumNumberOfLines = 2
         ask.placeholderString = "Type a question and press Enter, or just talk…"
         ask.font = .systemFont(ofSize: 14)
         ask.bezelStyle = .roundedBezel
@@ -427,10 +432,11 @@ final class StageLayer {
     }
     /// Bottom-right corner of the glass, ~45% wide, 16:9 video + caption.
     func layout(in b: NSRect) {
-        let w = max(260, b.width * 0.45), vh = w * 9 / 16, ch: CGFloat = 70
+        let w = max(260, b.width * 0.45), vh = w * 9 / 16, ch: CGFloat = 100
         view.frame = NSRect(x: b.maxX - w - 12, y: 12, width: w, height: vh + ch)
         player.frame = NSRect(x: 0, y: ch, width: w, height: vh)
-        caption.frame = NSRect(x: 8, y: 4, width: w - 16, height: ch - 8)
+        caption.frame = NSRect(x: 8, y: 32, width: w - 16, height: ch - 36)
+        heard.frame = NSRect(x: 8, y: 2, width: w - 16, height: 28)
         let aw = max(200, b.width - w - 36)
         ask.frame = NSRect(x: 12, y: 12, width: aw, height: 26)
         mic.frame = NSRect(x: 12, y: 44, width: aw, height: 54)
@@ -458,7 +464,8 @@ final class StageLayer {
     }
     func togglePlay() { guard let p = player.player else { return }; p.rate == 0 ? p.play() : p.pause() }
     func poll() {
-        guard let u = URL(string: base + "/state?from=mirror") else { return }
+        let playing = (player.player?.rate ?? 0) > 0 ? "1" : "0"
+        guard let u = URL(string: base + "/state?from=mirror&playing=" + playing) else { return }
         URLSession.shared.dataTask(with: u) { [weak self] d, _, _ in
             guard let self else { return }
             guard let d, let s = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else {
@@ -468,6 +475,10 @@ final class StageLayer {
             let partial = s["partial"] as? String ?? ""
             let pending = (s["pending"] as? [String] ?? []).joined(separator: " ")
             let status = s["status"] as? String ?? ""
+            let hp = s["heard_partial"] as? String ?? ""
+            let hl = (s["heard"] as? [String] ?? []).suffix(2).joined(separator: " ")
+            let heardLine = hp.isEmpty ? hl : hp
+            DispatchQueue.main.async { self.heard.stringValue = heardLine.isEmpty ? "" : "🔊 heard: " + heardLine }
             let line = !partial.isEmpty ? "🎙 \(partial)"
                      : status == "asking" ? "Finding the answer…"
                      : !pending.isEmpty ? "You: \(pending)"

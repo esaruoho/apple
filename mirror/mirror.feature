@@ -37,5 +37,7 @@ Feature: Mirror — a piece of glass showing the live screen behind it
   Scenario: Live microphone line on the glass (🎙 partial / You: … / Finding the answer…) from bin/host /state — "Listening — talk, or type a question" shown (screenshot 2026-12-19)
   @built
   Scenario: Mirror starts bin/host itself when it isn't running and stops it on quit (HostProcess); Info.plist carries mic + speech usage strings
+  @hw-verified
+  Scenario: While a clip plays on the glass, what the mic hears is the CLIP — shown as "🔊 heard:" under the video, never added to your question, never auto-asks (Mirror reports playing=1; host routes to heard) — test: pending [] · heard ["OK here we go again"]
   @untested
   Scenario: Per-window selection alignment and exact terminal copy, hand-tested by Esa
