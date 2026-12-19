@@ -103,6 +103,13 @@ final class Capture: NSObject, SCStreamOutput, SCStreamDelegate {
     var filterApp: [SCRunningApplication] = []
 
     func start() async {
+        // Ask macOS ONCE. If not allowed yet, never touch ScreenCaptureKit (each call re-prompts);
+        // just open the right Settings pane and wait for the next launch.
+        if !CGPreflightScreenCaptureAccess() {
+            _ = CGRequestScreenCaptureAccess()
+            await MainActor.run { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!) ; NSApp.terminate(nil) }
+            return
+        }
         do {
             let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
             displays = content.displays
