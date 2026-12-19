@@ -43,6 +43,16 @@
 #cardview video,#cardview img{max-width:88vw;max-height:74vh;display:block;border-radius:8px}
 #cardview pre{white-space:pre-wrap;max-width:880px;font:14px/1.5 -apple-system,sans-serif}
 @keyframes pop{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+  /* everything fits in the window: the video takes what's left, never pushes the bar or text field off */
+  body { overflow: hidden; }
+  #screen { height: 100vh; box-sizing: border-box; min-height: 0; overflow: hidden; }
+  #screen > * { flex: none; }
+  #screen > video { flex: 1 1 0; min-height: 120px; max-height: 100%; object-fit: contain; }
+  #caption { max-height: 5.8em; }
+  #cards { height: 178px; box-sizing: border-box; }
+  #cards .c { max-height: 168px; overflow: hidden; }
+  #cards .c img, #cards .c video { height: 96px; }
+  #side { height: 100vh; box-sizing: border-box; }
 </style></head>
 <body>
 <div id="screen">
