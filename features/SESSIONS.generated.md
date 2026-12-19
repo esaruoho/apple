@@ -8,7 +8,7 @@
 > Metadata only -- no conversation content is copied into the repo. The list
 > reflects the machine it was generated on (transcripts are local).
 
-**41 card conversations** plugged in:
+**42 card conversations** plugged in:
 
 ### `4156268f-1e1c-43c1-8da6-2662d80a7fb3`  (2026-11-19)
 - Resume: `claude --resume 4156268f-1e1c-43c1-8da6-2662d80a7fb3`
@@ -243,3 +243,9 @@
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/d3261e7b-fda9-4c49-a007-9ecbbeb15036.jsonl
 - Tooling touched: INDEX.md
 - Cards touched (4): filechat.feature, iphonemirror-rotated-live-mirror.feature, lens.feature, obsidian-process.feature
+
+### `dc5c63d8-e236-4e2f-b021-3efd9a8c7331`  (2026-12-19)
+- Resume: `claude --resume dc5c63d8-e236-4e2f-b021-3efd9a8c7331`
+- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/dc5c63d8-e236-4e2f-b021-3efd9a8c7331.jsonl
+- Tooling touched: INDEX.md
+- Cards touched (5): apple-harness.feature, filechat.feature, lens.feature, notes-process.feature, obsidian-process.feature
