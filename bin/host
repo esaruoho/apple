@@ -243,7 +243,12 @@ class H(BaseHTTPRequestHandler):
         u = urllib.parse.urlparse(self.path); q = dict(urllib.parse.parse_qsl(u.query))
         if u.path == "/": return self._send(200, (HERE / "stage.html").read_bytes(), "text/html; charset=utf-8")
         if u.path == "/state":
-            with lock: S["mirror"] = last_mirror() or S["mirror"]; return self._send(200, S)
+            with lock:
+                S["mirror"] = last_mirror() or S["mirror"]
+                if q.get("from") == "mirror": S["_mirror_seen"] = time.time()
+                # Mirror.app is playing the answer → the stage page stays silent (no double audio).
+                S["glass"] = time.time() - S.get("_mirror_seen", 0) < 2.0
+                return self._send(200, S)
         if u.path == "/answer": return self._send(200, answer())
         if u.path == "/find": return self._send(200, find(q.get("q", "")))
         if u.path == "/ask": return self._send(200, ask_typed(q.get("q", "")))

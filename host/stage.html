@@ -105,11 +105,17 @@ function render(s) {
       const hit = qw.has(w.toLowerCase().replace(/[^\w']/g, ""));
       return `<span class="w" data-i="${i}">${hit ? "<mark>" + esc(w) + "</mark>" : esc(w)}</span>`;
     }).join(" ");
-    if (a.src) { $("v").src = a.src + (a.cut ? "" : `#t=${a.t0},${a.t1}`); $("v").play().catch(() => {}); }
+    if (a.src) { $("v").src = a.src + (a.cut ? "" : `#t=${a.t0},${a.t1}`); if (!s.glass) $("v").play().catch(() => {}); }
     else $("who").textContent += "  (only on YouTube)";
   }
   paintCuts();
+  // Mirror.app is open and playing it: this page stays silent so you never hear it twice.
+  if (s.glass && !$("v").paused && !manual) $("v").pause();
+  $("status").textContent = s.status + (s.glass ? " · playing on the glass" : "");
 }
+let manual = false;   // you pressed play on this page yourself → let it play
+$("v").addEventListener("play", e => { if (e.isTrusted) manual = true; });
+$("v").addEventListener("emptied", () => { manual = false; });
 
 // ── karaoke + culling ──────────────────────────────────────────────────────────
 // No word timestamps exist in the packs, so each word's time is ESTIMATED by its share of

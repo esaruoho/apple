@@ -408,7 +408,7 @@ final class StageLayer {
     }
     func togglePlay() { guard let p = player.player else { return }; p.rate == 0 ? p.play() : p.pause() }
     func poll() {
-        guard let u = URL(string: base + "/state") else { return }
+        guard let u = URL(string: base + "/state?from=mirror") else { return }
         URLSession.shared.dataTask(with: u) { [weak self] d, _, _ in
             guard let self, let d, let s = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
                   let a = s["answer"] as? [String: Any], let ad = a["addr"] as? String, ad != self.addr,
