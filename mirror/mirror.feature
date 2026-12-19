@@ -43,5 +43,11 @@ Feature: Mirror — a piece of glass showing the live screen behind it
   Scenario: Karaoke on the glass — the spoken word is lit in the caption (estimated timing), a window of words keeps it visible; caption says on camera / voice-over and N/10 or before/after (screenshot 2026-12-19)
   @built
   Scenario: ⌥←/⌥→ = clip before/after in the same film; at a clip's end the glass continues into the next part
+  @built
+  Scenario: Nothing jumps — a playing clip is never replaced unless you ask (mic during playback = "heard" for 4 s after); carry-on into the next part is OFF unless ⌥C or whole-film mode
+  @hw-verified
+  Scenario: Sentence by sentence — starts at a whole sentence, caption shows only the sentence being spoken with the word lit (screenshot 2026-12-19)
+  @built
+  Scenario: HOLD Space while it plays = extract (held words red, release saves a Reel); TAP Space = ask; ⌥S keep sentence; ⌥I/⌥O from–to; two-finger swipe scratches; ⌥W whole film in order
   @untested
   Scenario: Per-window selection alignment and exact terminal copy, hand-tested by Esa

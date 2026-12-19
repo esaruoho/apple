@@ -365,12 +365,22 @@ final class GlassView: NSView {
             case "k": stage.togglePlay()
             case "v": stage.view.isHidden.toggle()
             case "x": stage.call("/cull?film=1")
+            case "s": stage.reelSentence()          // keep this sentence as a Reel
+            case "i": stage.markIn()                // reel from here…
+            case "o": stage.markOut()               // …to here
+            case "w": stage.call("/film")             // whole film: every part in order, plays straight through
+            case "c": stage.continuous.toggle(); stage.mic.stringValue = stage.continuous ? "Carry on into the next part: ON" : "Carry on: OFF — stays on this clip"
             default: break
             }
             return
         }
         if e.keyCode == 53 { window?.close(); return }
-        if e.charactersIgnoringModifiers == " " { stage.call("/answer"); return }   // ask what you said + highlighted
+        // Space: TAP = ask (what you said + highlighted). HOLD while it plays = extract: the words
+        // spoken while Space is down become a Reel when you let go.
+        if e.charactersIgnoringModifiers == " " {
+            if !e.isARepeat { spaceDown = Date(); stage.holdStart() }
+            return
+        }
         // Any other typed character starts a question in the ask box.
         if let c = e.characters, !c.isEmpty, !e.modifierFlags.contains(.command),
            c.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0) }) {
@@ -378,6 +388,19 @@ final class GlassView: NSView {
             return
         }
         super.keyDown(with: e)
+    }
+    var spaceDown: Date?
+    override func keyUp(with e: NSEvent) {
+        guard e.charactersIgnoringModifiers == " ", let d = spaceDown else { super.keyUp(with: e); return }
+        spaceDown = nil
+        if Date().timeIntervalSince(d) < 0.35 { stage.holdCancel(); stage.call("/answer") }   // a tap asks
+        else { stage.holdEnd() }                                                              // a hold extracts
+    }
+    /// Scratch: two-finger sideways swipe / scroll wheel scrubs the video.
+    override func scrollWheel(with e: NSEvent) {
+        let dx = abs(e.scrollingDeltaX) > abs(e.scrollingDeltaY) ? e.scrollingDeltaX : -e.scrollingDeltaY
+        if stage.view.isHidden || dx == 0 { super.scrollWheel(with: e); return }
+        stage.scratch(Double(dx) * (e.hasPreciseScrollingDeltas ? 0.05 : 0.5))
     }
     override var acceptsFirstResponder: Bool { true }
 }
@@ -507,20 +530,33 @@ final class StageLayer {
         }
         let who = a["guest"] as? String ?? ""
         let head = (a["head"] as? Bool ?? false) ? "on camera" : "voice-over"
-        let where_ = (a["context"] as? Bool ?? false) ? "before/after" : "\(i + 1)/\(n)"
+        let isFilm = a["film"] as? Bool ?? false
+        continuous = isFilm || continuous
+        let where_ = isFilm ? "film part \(i + 1)/\(n)" : (a["context"] as? Bool ?? false) ? "before/after" : "\(i + 1)/\(n)"
         prefix = "\(who) · \(where_) · \(head):  "
         words = (a["text"] as? String ?? "").split(separator: " ").map(String.init)
         clipCut = cut; clipT0 = a["t0"] as? Double ?? 0; clipT1 = a["t1"] as? Double ?? 0
         paint(-1)
         view.isHidden = false
-        p.play()
+        // Start at the first whole sentence (skip a leading half-sentence fragment).
+        if let k = (1..<max(1, words.count / 3)).first(where: { Self.ends(words[$0 - 1]) }) {
+            let total = Double(words.reduce(0) { $0 + $1.count + 1 })
+            let frac = Double(words[..<k].reduce(0) { $0 + $1.count + 1 }) / total
+            let cutNow = cut, t0 = clipT0, t1 = clipT1
+            Task { @MainActor in
+                var a = t0, b = t1
+                if cutNow, let d = try? await p.currentItem?.asset.load(.duration) { a = 0; b = d.seconds }
+                if b > a { await p.seek(to: CMTime(seconds: a + (b - a) * frac, preferredTimescale: 600)) }
+                p.play()
+            }
+        } else { p.play() }
     }
 
     // ── karaoke: light the word being spoken (time ESTIMATED by character share — no word stamps) ──
     var prefix = "", words: [String] = [], clipCut = true, clipT0 = 0.0, clipT1 = 0.0
     var tick: Any?
     var lastLit = -2
-    var continuous = true          // at the end of a clip, carry on into the next part of the film
+    var continuous = false         // at the end of a clip, carry on into the next part of the film
     func startKaraoke() {
         guard tick == nil, let p = player.player else { return }
         tick = p.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.12, preferredTimescale: 600), queue: .main) { [weak self] t in
@@ -528,7 +564,7 @@ final class StageLayer {
         }
         NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: nil, queue: .main) { [weak self] n in
             guard let self, (n.object as? AVPlayerItem) === self.player.player?.currentItem, self.continuous else { return }
-            self.call("/context?d=1")
+            self.call(self.inFilm ? "/step?d=1" : "/context?d=1")
         }
     }
     func follow(_ t: Double) {
@@ -546,17 +582,65 @@ final class StageLayer {
         if f < 0 { lit = -1 }
         if lit != lastLit { paint(lit) }
     }
+    // ── sentences + reels ──
+    var markedIn: Int?
+    var inFilm: Bool { prefix.contains("film part") }
+    /// Word range of the sentence containing word k (sentence ends at . ? !).
+    func sentence(at k: Int) -> (Int, Int) {
+        guard !words.isEmpty else { return (0, 0) }
+        let k = max(0, min(k, words.count - 1))
+        var a = k; while a > 0, !Self.ends(words[a - 1]) { a -= 1 }
+        var b = k; while b < words.count - 1, !Self.ends(words[b]) { b += 1 }
+        return (a, b)
+    }
+    static func ends(_ w: String) -> Bool { w.hasSuffix(".") || w.hasSuffix("?") || w.hasSuffix("!") }
+    func reel(_ w0: Int, _ w1: Int) {
+        let (a, b) = (min(w0, w1), max(w0, w1))
+        mic.stringValue = "Saving reel: “\(words[a...b].joined(separator: " "))”…"
+        guard let u = URL(string: base + "/reel?w0=\(a)&w1=\(b)") else { return }
+        URLSession.shared.dataTask(with: u) { [weak self] d, _, _ in
+            let r = d.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+            DispatchQueue.main.async {
+                if let t = r?["text"] as? String { self?.mic.stringValue = "★ Reel saved: “\(t)”" }
+                else { self?.mic.stringValue = "Reel not saved: \(r?["error"] as? String ?? "host unreachable")" }
+            }
+        }.resume()
+    }
+    // Hold-Space extraction
+    var holdFrom: Int?
+    func holdStart() { holdFrom = max(0, lastLit) }
+    func holdCancel() { holdFrom = nil }
+    func holdEnd() {
+        guard let a = holdFrom else { return }
+        holdFrom = nil
+        reel(a, max(a, lastLit))
+    }
+    func scratch(_ sec: Double) {
+        guard let p = player.player else { return }
+        p.pause()
+        p.seek(to: CMTime(seconds: max(0, p.currentTime().seconds + sec), preferredTimescale: 600),
+               toleranceBefore: .zero, toleranceAfter: .zero)
+        scratchTimer?.invalidate()
+        scratchTimer = Timer.scheduledTimer(withTimeInterval: 0.35, repeats: false) { _ in p.play() }  // resume when you let go
+    }
+    var scratchTimer: Timer?
+    func reelSentence() { guard lastLit >= 0 else { return }; let (a, b) = sentence(at: lastLit); reel(a, b) }
+    func markIn() { markedIn = max(0, lastLit); mic.stringValue = "Reel starts at “\(words.isEmpty ? "" : words[markedIn!])” — ⌥O to end it" }
+    func markOut() { guard let i = markedIn else { mic.stringValue = "Press ⌥I first to mark where the reel starts"; return }
+                     reel(i, max(0, lastLit)); markedIn = nil }
+
     func paint(_ lit: Int) {
         lastLit = lit
         let base = NSColor(calibratedRed: 0.95, green: 0.91, blue: 0.78, alpha: 1)
         let s = NSMutableAttributedString(string: prefix, attributes: [.foregroundColor: NSColor(calibratedWhite: 0.6, alpha: 1),
                                                                         .font: NSFont.systemFont(ofSize: 12)])
-        // Show a window around the lit word so it is always visible in the 4-line caption.
-        let lo = max(0, lit - 14), hi = min(words.count, max(lo + 40, lit + 26))
-        if lo > 0 { s.append(NSAttributedString(string: "… ", attributes: [.foregroundColor: base])) }
+        // Sentence by sentence: only the sentence being spoken is shown.
+        let (lo, hiIncl) = sentence(at: max(lit, 0))
+        let hi = hiIncl + 1
         for (k, w) in words.enumerated() where k >= lo && k < hi {
             var at: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 13),
                                                      .foregroundColor: k < lit ? base.withAlphaComponent(0.55) : base]
+            if let h = holdFrom, k >= h, k <= lit { at[.backgroundColor] = NSColor.systemRed.withAlphaComponent(0.55) }
             if k == lit { at[.backgroundColor] = base; at[.foregroundColor] = NSColor.black }
             s.append(NSAttributedString(string: w, attributes: at))
             s.append(NSAttributedString(string: " ", attributes: [.font: NSFont.systemFont(ofSize: 13)]))
@@ -747,7 +831,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     ("sparkles", "G toggles the glass sheen"),
                     ("contextualmenu.and.cursorarrow", "Right-click for the menu"),
                     ("pause.circle", "Pointer on the glass = it holds still; every selection stays highlighted in yellow; R takes a fresh snapshot"),
-                    ("play.rectangle", "Talk, or type a question + Enter; Space asks what you said + highlighted. The answer plays ON the glass · ⇧←/⇧→ prev/next answer · ⌥←/⌥→ before/after in the same film (it also carries on by itself) · ←/→ ±5 s · ⌥K play/pause · ⌥V hide video · ⌥X not this film · ⌥R fresh snapshot · ⌥F flip · ⌥G sheen"),
+                    ("play.rectangle", "Talk, or type a question + Enter; Space asks what you said + highlighted. The answer plays ON the glass · ⇧←/⇧→ prev/next answer · ⌥←/⌥→ before/after in the same film (it also carries on by itself) · ←/→ ±5 s · ⌥K play/pause · ⌥V hide video · ⌥X not this film · ⌥S keep this sentence as a Reel · ⌥I/⌥O mark a Reel from…to · ⌥C carry on into the next part · ⌥W whole film · HOLD Space while it plays = extract a Reel · two-finger swipe = scratch · ⌥R fresh snapshot · ⌥F flip · ⌥G sheen"),
                     ("text.cursor", "Drag over text to select: it is copied AND saved automatically (green flash); real text from Terminal/iTerm2"),
                     ("list.bullet.clipboard", "Right-click ▸ Show Saved Clips"),
                     ("escape", "Esc closes")],

@@ -30,6 +30,10 @@ Feature: You host, the videosynthesizer answers with clips from the vault
   Scenario: Spitting heads — clips with the guest ON CAMERA rank first (host-face: Vision faces on 4 frames per clip, cached in faces.json, warmed in the background) — "what is a scalar wave": 10/10 answers on camera (2026-12-19)
   @hw-verified
   Scenario: Before/after — /context?d=±1 steps to the neighbouring clip of the same film (pos 100/157 shown); the glass carries on into the next part by itself
+  @hw-verified
+  Scenario: Reels — /reel renders words w0..w1 of the clip to ~/Movies/Host/Reels/*.mp4 + reels.jsonl; a question sharing its words gets the Reel FIRST, played from disk on the glass — "volts coming into the grid" → Reel 1/10 (2026-12-19)
+  @hw-verified
+  Scenario: Whole film — /film lists every part of the current film in order (157 parts) starting where you are
   @untested
   Scenario: Karaoke timing and cull-skip, judged by Esa while watching
   @todo

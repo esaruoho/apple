@@ -136,7 +136,7 @@ def listen():
         with lock:
             # While the glass is playing a clip, the mic hears the CLIP, not you: route it to "heard"
             # (shown under the video), never into your question, never auto-answer.
-            video = time.time() - S.get("_playing_seen", 0) < 1.5
+            video = time.time() - S.get("_playing_seen", 0) < 4.0   # a clip is on: never jump away from it
             if "partial" in ev and video: S["heard_partial"] = ev["partial"]; S["partial"] = ""
             elif "final" in ev and video:
                 S["heard_partial"] = ""
@@ -180,9 +180,9 @@ def answer():
     if S.get("heads", True) and any(x["head"] for x in cand):
         cand = [x for x in cand if x["head"]] + [x for x in cand if not x["head"]]
     with lock:
-        ans = cand[:10]
+        ans = (matching_reels(guest, q) + cand)[:10]
         for x in ans:
-            x["src"] = A.freezeflow + x["local"] if x.get("local") else None
+            if not x.get("reel"): x["src"] = A.freezeflow + x["local"] if x.get("local") else None
             x["guest"] = S["voices"].get(guest, guest); x["question"] = q
         S["answers"], S["index"] = ans, 0
         S["heard"], S["heard_partial"] = [], ""
@@ -262,6 +262,85 @@ def export(q):
 def ask_typed(q):
     with lock: S["pending"] = [q]
     return answer()
+
+# ── Reels: the teachable moments you marked. A-quality, rendered to ~/Movies/Host/Reels,
+#    logged in reels.jsonl, and offered FIRST when a question matches them. ───────────────
+REELS = LOG / "reels.jsonl"
+REEL_DIR = Path.home() / "Movies/Host/Reels"
+STOP = set("the a an and or of to in is it that this what how why who i you he we they be are was on for with as at by from".split())
+
+def load_reels():
+    out = []
+    if REELS.exists():
+        for line in REELS.read_text().splitlines():
+            try: out.append(json.loads(line))
+            except ValueError: pass
+    return out
+
+def matching_reels(guest, q):
+    want = {w for w in re.findall(r"[a-z']+", q.lower()) if w not in STOP}
+    hits = []
+    for r in load_reels():
+        if r["guest"] != guest or not Path(r["file"]).is_file(): continue
+        have = {w for w in re.findall(r"[a-z']+", (r["text"] + " " + r.get("label", "")).lower()) if w not in STOP}
+        n = len(want & have)
+        if n >= max(1, min(2, len(want))):
+            hits.append((n, {"addr": "reel:" + r["id"], "kind": "reel", "voice": guest, "work": r["work"],
+                             "title": "Reel · " + r["work"], "t0": 0.0, "t1": 0.0, "text": r["text"], "cut": True,
+                             "local": None, "src": Path(r["file"]).as_uri(), "head": True, "reel": True,
+                             "guest": S["voices"].get(guest, guest), "question": q, "score": 1.0}))
+    return [h for _, h in sorted(hits, key=lambda t: -t[0])]
+
+def make_reel(q):
+    """Save words w0..w1 of the current clip as a Reel (its own .mp4)."""
+    with lock: a = S["answer"]
+    if not a or a.get("reel"): return {"error": "nothing to reel"}
+    w0, w1 = sorted((int(q["w0"]), int(q["w1"])))
+    words = a["text"].split()
+    if not words: return {"error": "no words"}
+    w1 = min(w1, len(words) - 1)
+    tot = sum(len(w) + 1 for w in words); starts, acc = [], 0
+    for w in words: starts.append(acc / tot); acc += len(w) + 1
+    starts.append(1.0)
+    f = clip_file(a)
+    if not f: return {"error": "clip not on disk"}
+    text = " ".join(words[w0:w1 + 1])
+    rid = time.strftime("%Y%m%d-%H%M%S")
+    REEL_DIR.mkdir(parents=True, exist_ok=True)
+    slug = re.sub(r"[^a-z0-9]+", "-", text.lower())[:40].strip("-")
+    out = REEL_DIR / f"{a['voice']}-{rid}-{slug}.mp4"
+    spec = [{"file": f, "t0": 0 if a["cut"] else a["t0"], "t1": 0 if a["cut"] else a["t1"],
+             "keep": [[starts[w0], starts[w1 + 1]]]}]
+    sp = LOG / "reel-spec.json"; sp.write_text(json.dumps(spec))
+    r = subprocess.run([str(HERE / "host-export"), str(sp), str(out)], capture_output=True, text=True)
+    if r.returncode: return {"error": r.stderr.strip() or "export failed"}
+    rec = {"id": rid, "guest": a["voice"], "work": a["work"], "addr": a["addr"], "w0": w0, "w1": w1,
+           "text": text, "label": q.get("label", ""), "file": str(out), "t": time.time()}
+    with REELS.open("a") as fh: fh.write(json.dumps(rec) + "\n")
+    record("reel", **rec)
+    with lock: S["transcript"].append({"who": "stage", "text": f"reel saved: “{text}”"}); bump()
+    return {"ok": True, "file": str(out), "text": text}
+
+def film():
+    """Whole-film mode: every clip of the current answer's film, in order, starting where you are."""
+    with lock: a = S["answer"]
+    if not (a and FF) or a.get("reel"): return {"error": "no film"}
+    guest = a["voice"]
+    idx, (index, _) = FF._voice_index(guest)
+    same = sorted((w for w in index["clips"] if Path(str(w.get("media", ""))).stem == a["work"]),
+                  key=lambda w: float(w["start"]))
+    seq = []
+    for w in same:
+        c = FF._voice_clip(guest, idx, w)
+        c["src"] = A.freezeflow + c["local"] if c.get("local") else None
+        c["guest"] = a["guest"]; c["question"] = "film"; c["film"] = True
+        c["head"] = faces.get(clip_file(c) or "", 0) >= 0.5
+        seq.append(c)
+    pos = min(range(len(seq)), key=lambda i: abs(seq[i]["t0"] - a["t0"]), default=0)
+    with lock:
+        S["answers"], S["index"] = seq, pos; S["answer"] = seq[pos] if seq else None; bump()
+    record("film", guest=guest, work=a["work"], parts=len(seq))
+    return {"parts": len(seq), "at": pos}
 
 def context(d):
     """The clip just before / after the current one in the same film (before & after the answer)."""
@@ -369,6 +448,11 @@ class H(BaseHTTPRequestHandler):
         if u.path == "/auto":
             with lock: S["auto"] = q.get("on", "1") == "1"; bump()
             return self._send(200, {"auto": S["auto"]})
+        if u.path == "/reel": return self._send(200, make_reel(q))
+        if u.path == "/reels":
+            with lock: g = S["guest"]
+            return self._send(200, [r for r in load_reels() if r["guest"] == g])
+        if u.path == "/film": return self._send(200, film())
         if u.path == "/context": return self._send(200, context(int(q.get("d", "1"))))
         if u.path == "/step": return self._send(200, step(int(q.get("d", "1"))))
         if u.path == "/cull": return self._send(200, cull(q))
