@@ -1,0 +1,169 @@
+#!/usr/bin/env python3
+"""bookshoot — photos of a book on the iPhone → named, ordered pages → PDF → OCR. One command.
+
+  bookshoot <project>              pull new photos, name them by page number, report gaps, build PDF
+  bookshoot <project> --no-pull    skip the iPhone (re-sort / rebuild only)
+  bookshoot <project> --ocr        also send the PDF to OCR even if pages are still missing
+
+You shoot with the normal iPhone Camera app. Plug in, unlock, run this. Project folder:
+~/Documents/BookScan/<project>/ — pages are pageNNN.jpg (+ cover.jpg, title.jpg first).
+PAGES.md line "Blank pages ...: 2, 8" lists pages that need no photo.
+Retakes: a newer photo of the same page replaces the old one (old → replaced/).
+Unreadable page numbers stay as IMG_xxxx.jpg and are listed for you to name.
+Not-a-page photos (no page number, little text) go to not-pages/, never into the book.
+Lessons that shaped this: analysis/jvmoloney-book-capture-lessons-2026-12-19.md
+FEATURE-CARD >> bookshoot/bookshoot.feature
+"""
+import json, os, re, subprocess, sys, threading, time, shutil
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+CORE_SRC = REPO / "bookshoot" / "bookshoot-core.swift"
+CORE = Path.home() / ".cache/apple/bookshoot-core"
+IMPORT = REPO / "bin" / "iphone-import"
+
+
+def core(*args):
+    if not CORE.exists() or CORE_SRC.stat().st_mtime > CORE.stat().st_mtime:
+        CORE.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["xcrun", "swiftc", "-O", str(CORE_SRC), "-o", str(CORE)], check=True)
+    return subprocess.run([str(CORE), *args], capture_output=True, text=True).stdout.strip()
+
+
+def say(s):
+    print(s, flush=True)
+
+
+def pull(proj: Path, state: dict) -> list:
+    """Copy every photo taken since the last pull. Stops once the phone has nothing new."""
+    since = state.get("since", time.time() - 6 * 3600)
+    tmp = proj / ".incoming"
+    tmp.mkdir(exist_ok=True)
+    subprocess.run(["pkill", "-f", "iphone-import --watch"], capture_output=True)
+    subprocess.run(["pkill", "-x", "GlassMirror"], capture_output=True)  # one client per phone
+    p = subprocess.Popen([str(IMPORT), "--watch", "--since", str(since), str(tmp)],
+                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    got, last = [], [time.time()]
+
+    def out():
+        for line in p.stdout:
+            line = line.strip()
+            if line:
+                got.append(line); last[0] = time.time()
+                say(f"  📥 {Path(line).name}")
+    threading.Thread(target=out, daemon=True).start()
+    say("Copying new photos off the iPhone (keep it unlocked)…")
+    quiet_cycles, locked_said, start = 0, False, time.time()
+    for line in p.stderr:
+        if "locked" in line and not locked_said:
+            say("  🔒 The iPhone is locked — unlock it (tap Trust if asked).")
+            locked_said = True
+        if "device removed" in line or "exit " in line:
+            break
+        if "] cycle " in line:
+            quiet_cycles = quiet_cycles + 1 if time.time() - last[0] > 4 else 0
+            if quiet_cycles >= 2:
+                break
+        if time.time() - start > 1800:
+            break
+    p.terminate()
+    time.sleep(0.5)
+    if not got and locked_said:
+        say("  Nothing copied: the phone stayed locked.")
+    state["since"] = time.time()
+    return [Path(g) for g in got if Path(g).exists()]
+
+
+def place(proj: Path, photos: list):
+    pages = proj / "originals"
+    for d in ("not-pages", "replaced"):
+        (proj / d).mkdir(exist_ok=True)
+    for src in sorted(photos):
+        jpg = pages / (src.stem + ".jpg")
+        subprocess.run(["sips", "-s", "format", "jpeg", "-Z", "3000", str(src), "--out", str(jpg)],
+                       capture_output=True)
+        src.unlink(missing_ok=True)
+        if not jpg.exists():
+            continue
+        num, lines = (core("pagenum", str(jpg)).split() + ["-", "0"])[:2]
+        if num == "-" and int(lines) < 5:
+            shutil.move(jpg, proj / "not-pages" / jpg.name)
+            say(f"  ⏭ {jpg.name}: not a book page → not-pages/")
+            continue
+        if num == "-":
+            say(f"  ❓ {jpg.name}: couldn't read a page number — please name it")
+            continue
+        dest = pages / f"page{int(num):03d}.jpg"
+        if dest.exists():
+            shutil.move(dest, proj / "replaced" / f"{dest.stem}-{int(time.time())}.jpg")
+        jpg.rename(dest)
+        say(f"  ✅ {src.stem} → {dest.name}")
+
+
+def report_and_build(proj: Path, force_ocr: bool, state: dict):
+    pages = proj / "originals"
+    blanks = set()
+    pm = proj / "PAGES.md"
+    if pm.exists():
+        m = re.search(r"Blank pages[^:\n]*:\s*([0-9 ,]+)", pm.read_text())
+        if m:
+            blanks = {int(x) for x in re.findall(r"\d+", m.group(1))}
+    have = {}
+    for f in pages.glob("page*.jpg"):
+        m = re.fullmatch(r"page(\d+)", f.stem)
+        if m:
+            have[int(m.group(1))] = f
+    top = max(have) if have else 0
+    missing = [n for n in range(1, top + 1) if n not in have and n not in blanks]
+    unnamed = sorted(f.name for f in pages.glob("IMG_*.jpg"))
+    front = [pages / n for n in ("cover.jpg", "title.jpg") if (pages / n).exists()]
+    say(f"\n📖 {proj.name}: {len(have)} pages (up to page {top}), blanks {sorted(blanks) or 'none'}")
+    say(f"   Missing: {ranges(missing) if missing else 'none ✅'}")
+    if unnamed:
+        say(f"   Needs a name from you: {', '.join(unnamed)}")
+    order = front + [have[n] for n in sorted(have)]
+    pdf = proj / f"{proj.name}.pdf"
+    core("pdf", str(pdf), *map(str, order))
+    say(f"   PDF: {pdf} ({len(order)} pages)")
+    if (not missing and not unnamed) or force_ocr:
+        sig = f"{len(order)}:{pdf.stat().st_size}"
+        if state.get("ocr_sent") == sig:
+            say("   OCR: this exact PDF was already sent.")
+        else:
+            r = subprocess.run(["convey", "ocr-submit", str(pdf)], capture_output=True, text=True)
+            ok = r.returncode == 0
+            say("   OCR: sent to Cloudcity ✅" if ok else f"   OCR: failed — {(r.stderr or r.stdout).strip()[-300:]}")
+            if ok:
+                state["ocr_sent"] = sig
+    else:
+        say("   OCR: waits until no pages are missing (or run with --ocr).")
+
+
+def ranges(nums):
+    out, i = [], 0
+    while i < len(nums):
+        j = i
+        while j + 1 < len(nums) and nums[j + 1] == nums[j] + 1:
+            j += 1
+        out.append(str(nums[i]) if i == j else f"{nums[i]}–{nums[j]}")
+        i = j + 1
+    return ", ".join(out)
+
+
+def main():
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    if not args:
+        print(__doc__); sys.exit(1)
+    proj = Path.home() / "Documents/BookScan" / args[0]
+    (proj / "originals").mkdir(parents=True, exist_ok=True)
+    sf = proj / ".bookshoot.json"
+    state = json.loads(sf.read_text()) if sf.exists() else {}
+    if "--no-pull" not in sys.argv:
+        place(proj, pull(proj, state))
+    sf.write_text(json.dumps(state))
+    report_and_build(proj, "--ocr" in sys.argv, state)
+    sf.write_text(json.dumps(state))
+
+
+if __name__ == "__main__":
+    main()
