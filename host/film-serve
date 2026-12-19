@@ -48,6 +48,12 @@ def scan():
         for k in (st, norm(st)) + ((st.rsplit("__", 1)[1],) if "__" in st else ()):
             out.setdefault(k, p)
     wd = {}
+    for p in set(out.values()):                     # the transcript beside each film (works inside Boot panes)
+        w = p.with_name(p.stem + ".words.json")
+        if w.exists():
+            st = p.stem
+            for k in (st, norm(st)) + ((st.rsplit("__", 1)[1],) if "__" in st else ()):
+                wd.setdefault(k, w)
     for root in WORD_ROOTS:
         for d, _, fs in os.walk(root, followlinks=True, onerror=lambda e: _errs.append(str(e)[:160])):     # corpus folders are often symlinks
             for fn in fs:
