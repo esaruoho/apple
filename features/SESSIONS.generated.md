@@ -196,7 +196,7 @@
 - Tooling touched: INDEX.md, STATUS.md
 - Cards touched (13): aimeat-roundtable.feature, apple-harness.feature, filechat.feature, notes-process.feature, obsidian-process.feature, recburn-whisper-deps.feature, recburnclick.feature, rest-brain.feature, roulette.feature, safari-hogs.feature, screen-audio-record.feature, secret-scan.feature, transcript-vault-email-analysis.feature
 
-### `25e978f9-7274-443d-a55f-25d225f7779a`  (2026-12-15 → 2026-12-17)
+### `25e978f9-7274-443d-a55f-25d225f7779a`  (2026-12-15 → 2026-12-19)
 - Resume: `claude --resume 25e978f9-7274-443d-a55f-25d225f7779a`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/25e978f9-7274-443d-a55f-25d225f7779a.jsonl
 - Tooling touched: INDEX.md, STATUS.md
@@ -230,7 +230,7 @@
 - Resume: `claude --resume 6d65abe4-964b-48c1-8fb2-83d7a5cf4baf`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/6d65abe4-964b-48c1-8fb2-83d7a5cf4baf.jsonl
 - Tooling touched: INDEX.md, STATUS.md, cards.conf, gen-sessions.py, gen-status.py, print-card.py
-- Cards touched (5): filechat.feature, hue.feature, notes-process.feature, obsidian-process.feature, sesh.feature
+- Cards touched (7): filechat.feature, hue.feature, iphonemirror-rotated-live-mirror.feature, lens.feature, notes-process.feature, obsidian-process.feature, sesh.feature
 
 ### `c6773c9d-a58d-4d31-aa1d-209b377666d2`  (2026-12-19)
 - Resume: `claude --resume c6773c9d-a58d-4d31-aa1d-209b377666d2`

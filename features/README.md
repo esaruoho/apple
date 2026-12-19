@@ -1010,7 +1010,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 
 `features/lens.feature`
 
-**Behaviour (14 scenarios):**
+**Behaviour (17 scenarios):**
 
 - full-screen capture becomes a record (image + OCR text + app + time) — `@built @hw-verified`
 - text comes from the app itself, not OCR (Terminal, Notes) — `@built @hw-verified`
@@ -1019,6 +1019,9 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - frontmost app via lsappinfo (System Events 'frontmost process' hung for minutes) — `@built @hw-verified`
 - vault search, read-only (lens vault <phrase>, fixed string, no embeddings) — `@built @hw-verified`
 - a capture is written into the Obsidian vault as a note (default LENS_VAULT=~/work/merlib-dump) — `@built @hw-verified`
+- `lens record --stdin` stores a selection, appends the Mirror clips.md entry, and writes a vault note (--no-note to skip) — `@built @hw-verified`
+- `lens terminal-lines --owner Terminal --window-id N` returns the window's real text as JSON (Mirror's reader, moved here) — `@built @hw-verified`
+- Mirror.app calls lens for its exact text and for each recorded selection (mirror/Mirror.swift, Lens.run) — `@built @untested`
 - find returns the capture that contains every word — `@built @hw-verified`
 - region capture — `@built @untested`
 - refuses to capture without the grant (no silent wallpaper) — `@built @hw-verified`
@@ -1027,7 +1030,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - ask an agent about a record (opt-in only, local or remote) — `@todo`
 - the record links into the videosynthesizer lens (transcript ↔ screen) — `@untested`
 
-**Grade:** @built ×10 · @hw-verified ×8 · @todo ×3 · @untested ×3
+**Grade:** @built ×13 · @hw-verified ×10 · @todo ×3 · @untested ×4
 
 
 <a id="mail-material-editor-contract"></a>

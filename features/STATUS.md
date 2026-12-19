@@ -50,7 +50,7 @@
 | iphone-compass | 5 | ✓ | ✓ | ✓ | @built @code-verified @hw-verified @runtime-verified @stock @wontfix |
 | iphone-latest | 13 | ✗ | — | ✓ | @apple @built @hw-verified @iphone @menubar @untested |
 | iphonemirror-rotated-live-mirror | 33 | ✗ | — | ✓ | @built @hw-verified @todo @untested |
-| lens | 14 | ✗ | — | ✓ | @built @hw-verified @todo @untested |
+| lens | 17 | ✗ | — | ✓ | @built @hw-verified @todo @untested |
 | mail-material-editor-contract | 4 | ✗ | ✓ | — | @built @runtime-verified @sim-verified |
 | mail-reply-attachment-fallback | 3 | ✗ | ✓ | — | @built @runtime-verified @sim-verified |
 | mailfe-convey-belt | 14 | ✗ | — | — | @built @proved @todo |
