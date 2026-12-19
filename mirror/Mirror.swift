@@ -374,6 +374,10 @@ final class GlassView: NSView, ImageAnalysisOverlayViewDelegate {
             let first = t.split(separator: "\n").first.map(String.init) ?? t
             DispatchQueue.main.async {
                 st.mic.stringValue = "Hued."; st.setPlaceholder(st.mic.stringValue)
+                let log = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+                    .appendingPathComponent("Mirror/hue.log")
+                try? ("\(Date())\nSELECTION:\n\(t)\nHUE:\n\(md)\n\n").write(to: log, atomically: true, encoding: .utf8)
+                st.replyPanel.superview?.addSubview(st.replyPanel)   // above the frozen-glass overlays, like ⌥R
                 st.showReply(["t": Date().timeIntervalSince1970, "hist": [
                     ["who": "you", "text": "Hue: " + first],
                     ["who": "hue", "text": md]]])
