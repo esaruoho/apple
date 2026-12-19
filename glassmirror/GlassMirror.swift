@@ -165,6 +165,8 @@ final class Camera: ObservableObject {
         let screen = d.hasMediaType(.muxed)
         DispatchQueue.main.async {
             self.isScreenDevice = screen
+            // The iPhone screen is showing → the shutter scans. No hidden menu to remember.
+            if screen && !self.scanning { self.startScan() }
             self.engine?.cropRect = (screen && self.cropChrome) ? Camera.cameraAppViewfinder : nil
             self.currentID = d.uniqueID
             let ud = UserDefaults.standard
