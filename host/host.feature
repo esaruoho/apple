@@ -12,5 +12,15 @@ Feature: You host, the videosynthesizer answers with clips from the vault
   Scenario: Every utterance, guest change and answer is appended to ~/Library/Application Support/Host/show-*.jsonl
   @untested
   Scenario: Mirror selection riding along as context, live with Esa
+  @hw-verified
+  Scenario: "Not this film" (X) culls a whole film per guest; the David "Physics of Tom Bearden" interview is culled for Bearden — next ask returned 10 answers, none from it (2026-12-19)
+  @hw-verified
+  Scenario: Prev/Next through up to 10 answers (⇧← ⇧→), ← → seek ±5 s, K play/pause — stage shows 1 / 10
+  @built
+  Scenario: Karaoke — caption split into words, the current word lit as the clip plays; word times ESTIMATED from character share (packs have no word timestamps)
+  @built
+  Scenario: Select words in the caption + "-" culls them (struck through); playback jumps over culled spans so you watch only what's left; U undoes; fully culled clips drop out of future answers (culls.json)
+  @untested
+  Scenario: Karaoke timing and cull-skip, judged by Esa while watching
   @todo
   Scenario: Answers that are ABOUT the guest rather than BY the guest (corpus issue, freezeflow side)

@@ -7,6 +7,9 @@ videosynthesizer (freezeflow's filmed voices) answers with a clip from the vault
 Opens the STAGE page. Space (or the Answer button) = "cut to the guest": everything you said since
 the last answer, plus the newest Mirror selection, goes to /api/ask; the top clip plays.
 Say a guest's name first ("Dollard, ...") to bring them on stage. Zero tokens, all local.
+Culling: in the stage, select words in the caption and press "-" → that span is gone (playback
+skips it, future answers drop it). "X" culls the whole film for this guest. Culls live in
+~/Library/Application Support/Host/culls.json.
 Report card: host/host.feature · design: analysis/talkshow-videosynth-loop-2026-12-19.md
 """
 import argparse, json, re, subprocess, sys, threading, time, urllib.parse, urllib.request, webbrowser
@@ -26,11 +29,26 @@ ap.add_argument("--no-open", action="store_true")
 A = ap.parse_args()
 
 S = {"guest": A.guest, "voices": {}, "partial": "", "pending": [], "mirror": None,
-     "transcript": [], "answer": None, "status": "starting", "seq": 0}
+     "transcript": [], "answer": None, "answers": [], "index": 0, "status": "starting", "seq": 0}
 lock = threading.Lock()
 mirror_seen = CLIPS.stat().st_mtime if CLIPS.exists() else 0
 LOG.mkdir(parents=True, exist_ok=True)
 SHOW = LOG / time.strftime("show-%Y-%m-%d-%H%M%S.jsonl")
+
+CULLS = LOG / "culls.json"
+def load_culls():
+    try: return json.loads(CULLS.read_text())
+    except Exception: return {"films": {}, "spans": {}}
+def save_culls(c): CULLS.write_text(json.dumps(c, indent=1))
+S["culls"] = load_culls()
+
+# freezeflow, imported read-only so we can ask for more than its HTTP default of 5 answers
+# (culled films/spans are filtered here, so we need headroom). HTTP stays the fallback.
+FF = None
+try:
+    sys.path.insert(0, str(Path.home() / "work/freezeflow")); import freezeflow as FF
+except Exception as e:
+    print("host: freezeflow import failed, using HTTP:", e)
 
 def bump(): S["seq"] += 1
 def record(kind, **kw):
@@ -91,21 +109,60 @@ def answer():
         if not q: return {"error": "say something first"}
         guest = S["guest"]; S["status"] = "asking"; bump()
     name = S["voices"].get(guest, guest).split()[-1]
-    try: r = ff("/api/ask?q=" + urllib.parse.quote(f"{name}, {q}"))
+    try:
+        if FF: r = FF.ask_voice(guest, q, top=40)
+        else: r = ff("/api/ask?q=" + urllib.parse.quote(f"{name}, {q}"))
     except Exception as e: r = {"error": str(e)}
     with lock:
         S["pending"] = []; S["mirror"] = None
         mirror_seen = CLIPS.stat().st_mtime if CLIPS.exists() else 0
-        a = (r.get("answers") or [None])[0]
-        if a:
-            S["answer"] = {**a, "src": A.freezeflow + a["local"] if a.get("local") else None,
-                           "guest": S["voices"].get(guest, guest), "question": q}
-            S["transcript"].append({"who": S["voices"].get(guest, guest), "text": a.get("text", "")})
-            record("answer", guest=guest, question=q, addr=a.get("addr"), score=a.get("score"))
+        dead = set(S["culls"]["films"].get(guest, []))
+        ans = [x for x in r.get("answers") or [] if x.get("work") not in dead and not fully_culled(x)][:10]
+        for x in ans:
+            x["src"] = A.freezeflow + x["local"] if x.get("local") else None
+            x["guest"] = S["voices"].get(guest, guest); x["question"] = q
+        S["answers"], S["index"] = ans, 0
+        if ans:
+            a = ans[0]; S["answer"] = a
+            S["transcript"].append({"who": a["guest"], "text": a.get("text", "")})
+            record("answer", guest=guest, question=q, addr=a.get("addr"), score=a.get("score"), n=len(ans))
         else:
-            S["transcript"].append({"who": "stage", "text": r.get("error", "no clip found")})
+            S["transcript"].append({"who": "stage", "text": r.get("error", "no clip left after culling")})
         S["status"] = "listening"; bump()
-    return r
+    return {"n": len(S["answers"])}
+
+def fully_culled(x):
+    n = len(x.get("text", "").split())
+    got = set()
+    for w0, w1 in S["culls"]["spans"].get(x.get("addr"), []): got.update(range(w0, w1 + 1))
+    return n > 0 and len(got) >= n
+
+def step(d):
+    with lock:
+        if not S["answers"]: return {}
+        S["index"] = (S["index"] + d) % len(S["answers"]); S["answer"] = S["answers"][S["index"]]; bump()
+        return {"index": S["index"]}
+
+def cull(q):
+    with lock:
+        c = S["culls"]
+        if q.get("film"):
+            a = S["answer"]
+            if not a: return {}
+            c["films"].setdefault(a["voice"], [])
+            if a["work"] not in c["films"][a["voice"]]: c["films"][a["voice"]].append(a["work"])
+            record("cull-film", guest=a["voice"], work=a["work"])
+            S["answers"] = [x for x in S["answers"] if x["work"] != a["work"]]
+            S["index"] = 0; S["answer"] = S["answers"][0] if S["answers"] else None
+        elif q.get("undo"):
+            addr = q.get("addr")
+            if addr and c["spans"].get(addr): c["spans"][addr].pop(); record("uncull", addr=addr)
+        else:
+            addr, w0, w1 = q["addr"], int(q["w0"]), int(q["w1"])
+            c["spans"].setdefault(addr, []).append([min(w0, w1), max(w0, w1)])
+            record("cull", addr=addr, w0=w0, w1=w1)
+        save_culls(c); bump()
+        return {"ok": True}
 
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -119,6 +176,8 @@ class H(BaseHTTPRequestHandler):
         if u.path == "/state":
             with lock: S["mirror"] = last_mirror() or S["mirror"]; return self._send(200, S)
         if u.path == "/answer": return self._send(200, answer())
+        if u.path == "/step": return self._send(200, step(int(q.get("d", "1"))))
+        if u.path == "/cull": return self._send(200, cull(q))
         if u.path == "/guest":
             with lock: S["guest"] = q.get("g", S["guest"]); bump(); record("guest", guest=S["guest"])
             return self._send(200, {"guest": S["guest"]})

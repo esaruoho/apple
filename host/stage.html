@@ -22,6 +22,13 @@
   .line { margin: 0 0 10px; } .who { font-size: 12px; color: #8a9099; text-transform: uppercase; letter-spacing: .06em; }
   .host .txt { color: #9fd3ff; } .guest .txt { color: #f3e9c6; }
   kbd { background: #222; border: 1px solid #444; border-radius: 4px; padding: 0 5px; font-size: 13px; }
+  #caption { -webkit-line-clamp: unset; display: block; max-height: 9em; overflow: auto; line-height: 1.45; user-select: text; }
+  #caption .w { border-radius: 3px; }
+  #caption .w.now { background: #f3e9c6; color: #0b0d10; }
+  #caption .w.past { color: #b9ae8a; }
+  #caption .w.cut { text-decoration: line-through; color: #5b5f66; }
+  #nav { display: flex; gap: 8px; align-items: center; font-size: 13px; color: #8a9099; flex-wrap: wrap; }
+  #who { color: #8a9099; font-size: 13px; }
 </style></head>
 <body>
 <div id="screen">
@@ -33,6 +40,13 @@
     <span id="status"></span>
   </div>
   <video id="v" controls playsinline></video>
+  <div id="nav">
+    <button id="prevBtn">◀︎ Prev <kbd>⇧←</kbd></button><span id="count"></span><button id="nextBtn">Next ▶︎ <kbd>⇧→</kbd></button>
+    <button id="cutBtn">Cull selection <kbd>-</kbd></button><button id="undoBtn">Undo cull <kbd>U</kbd></button>
+    <button id="filmBtn">Not this film <kbd>X</kbd></button>
+    <span>← → ±5 s · K play/pause</span>
+  </div>
+  <div id="who"></div>
   <div id="caption"></div>
   <div id="mic"></div>
   <div id="queue"></div>
@@ -65,14 +79,73 @@ function render(s) {
   $("log").innerHTML = s.transcript.slice(-60).map(l =>
     `<div class="line ${l.who === "host" ? "host" : "guest"}"><div class="who">${esc(l.who === "host" ? "You" : l.who)}</div><div class="txt">${esc(l.text)}</div></div>`).join("");
   $("side").scrollTop = 1e9;
+  $("count").textContent = s.answers.length ? `${s.index + 1} / ${s.answers.length}` : "";
+  culls = s.culls || {spans: {}};
   const a = s.answer;
-  if (a && a.addr !== playing) {
-    playing = a.addr;
-    $("caption").textContent = `${a.guest}: “${a.text}”`;
-    if (a.src) { $("v").src = a.src; $("v").play().catch(() => {}); }
-    else if (a.youtube) { $("caption").textContent += "  (only on YouTube: " + a.youtube + ")"; }
+  if (!a) { cur = null; $("caption").textContent = ""; $("who").textContent = ""; return; }
+  if (a.addr !== playing) {
+    playing = a.addr; cur = a;
+    $("who").textContent = `${a.guest} · ${a.work}  (${a.t0.toFixed(0)}–${a.t1.toFixed(0)} s · score ${(a.score ?? 0).toFixed(2)})`;
+    words = a.text.split(/\s+/).filter(Boolean);
+    $("caption").innerHTML = words.map((w, i) => `<span class="w" data-i="${i}">${esc(w)}</span>`).join(" ");
+    if (a.src) { $("v").src = a.src + (a.cut ? "" : `#t=${a.t0},${a.t1}`); $("v").play().catch(() => {}); }
+    else $("who").textContent += "  (only on YouTube)";
   }
+  paintCuts();
 }
+
+// ── karaoke + culling ──────────────────────────────────────────────────────────
+// No word timestamps exist in the packs, so each word's time is ESTIMATED by its share of
+// the clip's characters. Close enough to follow along; not frame-exact.
+let cur = null, words = [], culls = {spans: {}};
+function cutSet() {
+  const set = new Set();
+  for (const [w0, w1] of (culls.spans[cur?.addr] || [])) for (let i = w0; i <= w1; i++) set.add(i);
+  return set;
+}
+function span() {   // clip time range in video seconds
+  const v = $("v");
+  return cur.cut ? [0, isFinite(v.duration) ? v.duration : cur.t1 - cur.t0] : [cur.t0, cur.t1];
+}
+function wordTimes() {
+  const [a, b] = span(); const tot = words.reduce((n, w) => n + w.length + 1, 0) || 1;
+  let acc = 0; return words.map(w => { const t = a + (b - a) * acc / tot; acc += w.length + 1; return t; });
+}
+function paintCuts() {
+  const cs = cutSet();
+  document.querySelectorAll("#caption .w").forEach(el => el.classList.toggle("cut", cs.has(+el.dataset.i)));
+}
+$("v").addEventListener("timeupdate", () => {
+  if (!cur || !words.length) return;
+  const v = $("v"), T = wordTimes(), t = v.currentTime, cs = cutSet();
+  let i = T.findIndex((x, k) => t >= x && (k + 1 >= T.length || t < T[k + 1]));
+  if (i >= 0 && cs.has(i)) {   // inside a culled span → jump to the next kept word ("what's left")
+    let j = i; while (j < words.length && cs.has(j)) j++;
+    if (j >= words.length) { v.pause(); return; }
+    v.currentTime = T[j]; i = j;
+  }
+  if (!cur.cut && t >= cur.t1) v.pause();
+  document.querySelectorAll("#caption .w").forEach(el => {
+    const k = +el.dataset.i; el.classList.toggle("now", k === i); el.classList.toggle("past", k < i);
+  });
+  const now = document.querySelector("#caption .w.now"); if (now) now.scrollIntoView({block: "nearest"});
+});
+function selectedWords() {
+  const sel = getSelection(); if (!sel.rangeCount || sel.isCollapsed) return null;
+  const idx = [...document.querySelectorAll("#caption .w")].filter(el => sel.containsNode(el, true)).map(el => +el.dataset.i);
+  return idx.length ? [Math.min(...idx), Math.max(...idx)] : null;
+}
+function cullSelection() {
+  const r = selectedWords(); if (!r || !cur) return;
+  getSelection().removeAllRanges();
+  fetch(`/cull?addr=${encodeURIComponent(cur.addr)}&w0=${r[0]}&w1=${r[1]}`);
+}
+$("prevBtn").onclick = () => fetch("/step?d=-1");
+$("nextBtn").onclick = () => fetch("/step?d=1");
+$("cutBtn").onmousedown = e => e.preventDefault();   // keep the selection when clicking the button
+$("cutBtn").onclick = cullSelection;
+$("undoBtn").onclick = () => cur && fetch(`/cull?undo=1&addr=${encodeURIComponent(cur.addr)}`);
+$("filmBtn").onclick = () => fetch("/cull?film=1");
 $("answerBtn").onclick = () => fetch("/answer");
 $("clearBtn").onclick = () => fetch("/clear");
 $("guest").onchange = e => fetch("/guest?g=" + encodeURIComponent(e.target.value));
@@ -80,6 +153,13 @@ document.addEventListener("keydown", e => {
   if (e.target.tagName === "SELECT") return;
   if (e.code === "Space") { e.preventDefault(); fetch("/answer"); }
   if (e.code === "Escape") fetch("/clear");
+  const v = $("v");
+  if (e.key === "-") cullSelection();
+  if (e.key === "u" || e.key === "U") $("undoBtn").onclick();
+  if (e.key === "x" || e.key === "X") fetch("/cull?film=1");
+  if (e.key === "k" || e.key === "K") v.paused ? v.play() : v.pause();
+  if (e.key === "ArrowLeft")  { e.preventDefault(); e.shiftKey ? fetch("/step?d=-1") : v.currentTime -= 5; }
+  if (e.key === "ArrowRight") { e.preventDefault(); e.shiftKey ? fetch("/step?d=1")  : v.currentTime += 5; }
 });
 poll();
 </script>
