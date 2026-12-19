@@ -538,12 +538,18 @@ final class StageLayer {
         p.pause(); p.removeAllItems()
         var first = a; first["src"] = url.absoluteString
         parts = [first] + (a["follow"] as? [[String: Any]] ?? [])
-        items = parts.compactMap { ($0["src"] as? String).flatMap(URL.init(string:)).map { AVPlayerItem(url: $0) } }
+        // The FULL film from the Mini when it has it (context, seek anywhere); else the clips, queued.
+        filmMode = false
+        if let fs = a["film_src"] as? String, let fu = URL(string: fs) {
+            filmMode = true; items = [AVPlayerItem(url: fu)]
+        } else {
+            items = parts.compactMap { ($0["src"] as? String).flatMap(URL.init(string:)).map { AVPlayerItem(url: $0) } }
+        }
         for it in items { p.insert(it, after: nil) }
         p.actionAtItemEnd = continuous ? .advance : .pause
         let who = a["guest"] as? String ?? ""
         let head = (a["head"] as? Bool ?? false) ? "on camera" : "voice-over"
-        prefix = "\(who) · answer \(i + 1)/\(n) · \(head)\n"
+        prefix = "\(who) · answer \(i + 1)/\(n) · \(head)\((a["film_src"] as? String) != nil ? " · full film" : "")\n"
         setPart(0)
         view.isHidden = false
         if let sv = view.superview { layout(in: sv.bounds) }
@@ -553,7 +559,7 @@ final class StageLayer {
             if let at = a["at"] as? Int, at < words.count { t = wordTimes[sentence(at: at).0].0 }
             else if let k = (1..<max(1, words.count / 3)).first(where: { Self.ends(words[$0 - 1]) }) { t = wordTimes[k].0 }
         }
-        let start = max(0, t - 0.15)
+        let start = max(0, t - 0.15) + (filmMode ? clipT0 : 0)
         Task { @MainActor in
             if start > 0 { await p.seek(to: CMTime(seconds: start, preferredTimescale: 600)) }
             p.play()
@@ -576,6 +582,7 @@ final class StageLayer {
         paint(-1)
     }
     var currentPart = 0
+    var filmMode = false
 
     // ── karaoke: light the word being spoken (time ESTIMATED by character share — no word stamps) ──
     var prefix = "", words: [String] = [], clipCut = true, clipT0 = 0.0, clipT1 = 0.0
@@ -596,9 +603,24 @@ final class StageLayer {
     }
     func follow(_ t: Double) {
         guard let item = player.player?.currentItem else { return }
-        if let k = items.firstIndex(where: { $0 === item }), k != currentPart { setPart(k) }   // queue moved on
+        var t = t
+        if filmMode {
+            // One long film: the words on screen are those of the clip-span the playhead is in.
+            let k = parts.lastIndex(where: { ($0["t0"] as? Double ?? 0) <= t + 0.05 }) ?? 0
+            if k != currentPart || (words.isEmpty && t >= clipT0 && t <= clipT1) { setPart(k) }
+            if t > clipT1 + 1.5 { if lastLit != -1 || !words.isEmpty { words = []; wordTimes = []; caption.stringValue = "" ; lastLit = -1 }; return }
+            t -= clipT0
+            if wordTimes.count != words.count {      // estimate across the clip's own span
+                let f = t / max(0.1, clipT1 - clipT0), total = Double(words.reduce(0) { $0 + $1.count + 1 })
+                var acc = 0.0, lit = words.count - 1
+                for (k, w) in words.enumerated() { let nx = acc + Double(w.count + 1); if f * total < nx { lit = k; break }; acc = nx }
+                if f < 0 { lit = -1 }
+                if lit != lastLit { paint(lit) }
+                return
+            }
+        } else if let k = items.firstIndex(where: { $0 === item }), k != currentPart { setPart(k) }   // queue moved on
         guard !words.isEmpty else { return }
-        if clipCut && wordTimes.count == words.count {          // exact
+        if (clipCut || filmMode) && wordTimes.count == words.count {          // exact
             var lit = -1
             for (k, w) in wordTimes.enumerated() where t >= w.0 - 0.05 { lit = k }
             if lit != lastLit { paint(lit) }

@@ -25,6 +25,8 @@ ap.add_argument("--guest", default="tom-bearden")
 ap.add_argument("--port", type=int, default=8790)
 ap.add_argument("--freezeflow", default="http://127.0.0.1:8765")
 ap.add_argument("--locale", default="en-US")
+ap.add_argument("--films", default="http://cloudcitymacmini:8796",
+                help="film-serve on the Mini: the FULL films behind the clips (host/film-serve)")
 ap.add_argument("--no-open", action="store_true")
 A = ap.parse_args()
 
@@ -263,7 +265,7 @@ def _answer():
         if x.get("words"): x["at"] = locate(x, q)
     with lock:
         ans = (matching_reels(guest, q) + cand)[:10]
-    if ans: ans[0]["follow"] = follow_of(ans[0])
+    if ans: with_film(ans[0])
     with lock:
         for x in ans:
             if not x.get("reel"): x["src"] = A.freezeflow + x["local"] if x.get("local") else None
@@ -433,6 +435,62 @@ def film():
     record("film", guest=guest, work=a["work"], parts=len(seq))
     return {"parts": len(seq), "at": pos}
 
+_films = {"t": 0.0, "have": {}}
+def film_src(stem):
+    """URL of the FULL film on the Mini (host/film-serve), or None if the Mini can't serve it."""
+    if time.time() - _films["t"] > 300:
+        try:
+            with urllib.request.urlopen(A.films + "/films", timeout=3) as r: have = json.load(r)
+        except Exception: have = {}
+        keys = {}
+        for st in have:
+            keys[st] = st; keys[re.sub(r"[^a-z0-9]+", "", st.lower())] = st
+            if "__" in st: keys[st.rsplit("__", 1)[1]] = st
+        _films.update(t=time.time(), have=keys)
+    k = _films["have"]
+    for c in (stem, re.sub(r"[^a-z0-9]+", "", stem.lower()), stem.rsplit("__", 1)[-1]):
+        if c in k: return A.films + "/film/" + urllib.parse.quote(k[c])
+    return None
+
+def transcript(guest, work):
+    """The whole film's transcript, from its word-timed <work>.words.json in the pack, as lines
+    (a sentence, or a pause > 2 s, or ~28 words)."""
+    pack = FF.PACKS / guest if FF else Path.home() / "work/convey-packs" / guest
+    f = next(iter(sorted(pack.glob(f"corpus/*/{work}.words.json"))), None)
+    if not f: return {"work": work, "lines": [], "error": "no word-timed transcript for this film"}
+    W = json.loads(f.read_text()).get("words", [])
+    lines, cur = [], []
+    for k, w in enumerate(W):
+        cur.append(w)
+        nxt = W[k + 1] if k + 1 < len(W) else None
+        end = str(w.get("word", "")).rstrip().endswith((".", "?", "!"))
+        if nxt is None or (end and len(cur) >= 6) or len(cur) >= 28 or float(nxt["start"]) - float(w["end"]) > 2:
+            lines.append({"t0": float(cur[0]["start"]), "t1": float(cur[-1]["end"]),
+                          "text": " ".join(str(x.get("word", "")).strip() for x in cur)})
+            cur = []
+    return {"work": work, "lines": lines, "words": len(W)}
+
+def goto(t):
+    """Jump to second t of the current film: play the clip of it that holds t (or the nearest)."""
+    with lock: a = S["answer"]
+    if not (a and FF) or a.get("reel"): return {"error": "no film"}
+    guest = a["voice"]
+    idx, (index, _) = FF._voice_index(guest)
+    same = sorted((w for w in index["clips"] if Path(str(w.get("media", ""))).stem == a["work"]),
+                  key=lambda w: float(w["start"]))
+    if not same: return {"error": "no clips of this film"}
+    seq = []
+    for w in same:
+        c = FF._voice_clip(guest, idx, w)
+        c["src"] = A.freezeflow + c["local"] if c.get("local") else None
+        c["guest"] = a["guest"]; c["question"] = a.get("question", "film"); c["film"] = True
+        seq.append(c)
+    inside = [i for i, c in enumerate(seq) if c["t0"] - 0.5 <= t <= c["t1"] + 0.5]
+    pos = inside[0] if inside else min(range(len(seq)), key=lambda i: abs(seq[i]["t0"] - t))
+    with lock:
+        S["answers"], S["index"] = seq, pos; S["answer"] = seq[pos]; bump()
+    return {"at": pos, "t0": seq[pos]["t0"], "t1": seq[pos]["t1"], "exact": bool(inside)}
+
 def follow_of(a, n=60):
     """The parts of the same film that come AFTER this answer, so the glass can queue them and play
     on gaplessly like one video (no host round-trips, nothing swaps underneath you)."""
@@ -450,6 +508,12 @@ def follow_of(a, n=60):
         c["src"] = A.freezeflow + c["local"]; truthful(c)
         out.append({k: c.get(k) for k in ("src", "text", "words", "cut", "t0", "t1", "verified")})
     return out
+
+def with_film(a):
+    """Attach the rest of the film (for karaoke) and, when the Mini has it, the FULL film."""
+    if "follow" not in a: a["follow"] = follow_of(a, n=400)
+    if not a.get("reel") and "film_src" not in a: a["film_src"] = film_src(a.get("work", ""))
+    return a
 
 def context(d):
     """The clip just before / after the current one in the same film (before & after the answer)."""
@@ -479,7 +543,7 @@ def step(d):
     with lock:
         if not S["answers"]: return {}
         S["index"] = (S["index"] + d) % len(S["answers"]); a = S["answers"][S["index"]]
-    if "follow" not in a: a["follow"] = follow_of(a)
+    with_film(a)
     with lock:
         S["answer"] = a; bump()
         return {"index": S["index"]}
@@ -565,6 +629,8 @@ class H(BaseHTTPRequestHandler):
         if u.path == "/reels":
             with lock: g = S["guest"]
             return self._send(200, [r for r in load_reels() if r["guest"] == g])
+        if u.path == "/transcript": return self._send(200, transcript(q.get("guest", ""), q.get("work", "")))
+        if u.path == "/goto": return self._send(200, goto(float(q.get("t", "0"))))
         if u.path == "/film": return self._send(200, film())
         if u.path == "/context": return self._send(200, context(int(q.get("d", "1"))))
         if u.path == "/step": return self._send(200, step(int(q.get("d", "1"))))

@@ -52,3 +52,15 @@ Feature: You host, the videosynthesizer answers with clips from the vault
     # cite: bin/host summon_cards _media · host/stage.html summonFor cardEl openCard · ~/work/convey/convey/summon.py
   @untested
   Scenario: The card strip, judged by Esa during a live show
+  @built @verified
+  Scenario: The whole film's transcript on the right — from the pack's word-timed <film>.words.json (EFTV2: 15,729 words → 1,083 lines), timestamps per line, the line being spoken lit and kept in view, lines of the current clip brighter; click a line → seek there (inside the loaded clip) or /goto loads the film's clip that holds that second (or the nearest one, said in the status). Show log folded under it.
+    # cite: bin/host transcript goto · host/stage.html loadFilm markFilm
+  @untested
+  Scenario: Transcript follow + click-to-go, judged by Esa
+
+  @built
+  Scenario: Full films stream from the Mini — host/film-serve (Cloudcity-Boot pane "Film Serve", :8796, systems.yaml film-serve) serves ONLY video files under convey-packs/*/downloads by stem or YouTube id, with byte ranges; host attaches film_src; Mirror plays the WHOLE film from the second the asked words are said, karaoke follows the clip-spans through the film; falls back to the queued clips when the Mini can't serve it
+  @hw-verified
+  Scenario: film-serve locally — /films lists, Range bytes=1000-1999 gives 206 with 1000 bytes, a path-traversal request gives 404 (2026-12-19)
+  @untested
+  Scenario: film-serve live on the Mini, reached from the laptop over Tailscale (cloudcitymacmini:8796)

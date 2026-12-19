@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""film-serve — stream the FULL films behind the convey-pack clips, from the Mini.
+
+The packs on a laptop hold only short clips (4–9 s, with gaps), which can't show
+context. The full films live on the Mini in ~/work/convey-packs/<guest>/downloads/.
+This serves them over HTTP with byte ranges, so Mirror (host/) can play a whole film
+starting at the exact second where the asked words are said, and seek anywhere.
+
+Read-only. Serves ONLY video files found under the packs' downloads folders, looked up
+by the film's stem (the name the clip index uses) or by its YouTube id (after "__").
+Nothing else on the disk is reachable.
+
+  GET /films                 → JSON {stem: size} of every film it can serve
+  GET /film/<stem>           → the film (Range supported), or 404
+  GET /health                → "ok"
+
+Run on the Mini by Cloudcity-Boot (pane "Film Serve"); never nohup.
+Card: host/host.feature (Scenario: Full films stream from the Mini).
+"""
+import json, os, re, sys, threading, time
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+from pathlib import Path
+from urllib.parse import unquote
+
+PACKS = Path(os.environ.get("FILM_PACKS", str(Path.home() / "work" / "convey-packs")))
+PORT = int(os.environ.get("FILM_PORT", "8796"))
+EXTS = {".mp4", ".m4v", ".mov", ".mkv", ".webm"}
+TYPES = {".mp4": "video/mp4", ".m4v": "video/mp4", ".mov": "video/quicktime",
+         ".mkv": "video/x-matroska", ".webm": "video/webm"}
+
+_films, _lock, _scanned = {}, threading.Lock(), 0.0
+
+def norm(s):
+    return re.sub(r"[^a-z0-9]+", "", s.lower())
+
+def scan():
+    """stem / norm(stem) / youtube-id → path, for every film in every pack's downloads."""
+    global _films, _scanned
+    out = {}
+    for p in PACKS.glob("*/downloads/*"):
+        if p.suffix.lower() not in EXTS or not p.is_file(): continue
+        st = p.stem
+        for k in (st, norm(st)) + ((st.rsplit("__", 1)[1],) if "__" in st else ()):
+            out.setdefault(k, p)
+    with _lock:
+        _films, _scanned = out, time.time()
+
+def find(stem):
+    if time.time() - _scanned > 300: scan()
+    with _lock:
+        for k in (stem, norm(stem)) + ((stem.rsplit("__", 1)[1],) if "__" in stem else ()):
+            if k in _films: return _films[k]
+    return None
+
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+
+    def do_HEAD(self): self.do_GET(body=False)
+
+    def do_GET(self, body=True):
+        path = unquote(self.path.split("?", 1)[0])
+        if path == "/health":
+            return self._small(200, b"ok", "text/plain")
+        if path == "/films":
+            if time.time() - _scanned > 300: scan()
+            with _lock:
+                seen = {str(p): p for p in _films.values()}
+            data = {p.stem: p.stat().st_size for p in seen.values()}
+            return self._small(200, json.dumps(data).encode(), "application/json")
+        if not path.startswith("/film/"):
+            return self._small(404, b"not found", "text/plain")
+        f = find(path[len("/film/"):])
+        if not f:
+            return self._small(404, b"no such film", "text/plain")
+        size = f.stat().st_size
+        a, b = 0, size - 1
+        m = re.match(r"bytes=(\d*)-(\d*)$", self.headers.get("Range", ""))
+        if m:
+            if m.group(1): a = int(m.group(1))
+            if m.group(2): b = min(int(m.group(2)), size - 1)
+            if not m.group(1) and m.group(2): a, b = max(0, size - int(m.group(2))), size - 1
+            if a > b or a >= size:
+                self.send_response(416); self.send_header("Content-Range", f"bytes */{size}"); self.end_headers(); return
+            self.send_response(206); self.send_header("Content-Range", f"bytes {a}-{b}/{size}")
+        else:
+            self.send_response(200)
+        self.send_header("Content-Type", TYPES.get(f.suffix.lower(), "application/octet-stream"))
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(b - a + 1))
+        self.end_headers()
+        if not body: return
+        try:
+            with open(f, "rb") as fh:
+                fh.seek(a); left = b - a + 1
+                while left > 0:
+                    chunk = fh.read(min(1 << 20, left))
+                    if not chunk: break
+                    self.wfile.write(chunk); left -= len(chunk)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+    def _small(self, code, data, ctype):
+        self.send_response(code); self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data)
+
+if __name__ == "__main__":
+    scan()
+    print(f"film-serve: {len(set(map(str, _films.values())))} films under {PACKS} on :{PORT}", flush=True)
+    ThreadingHTTPServer(("0.0.0.0", PORT), H).serve_forever()

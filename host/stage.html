@@ -53,6 +53,16 @@
   #cards .c { max-height: 168px; overflow: hidden; }
   #cards .c img, #cards .c video { height: 96px; }
   #side { height: 100vh; box-sizing: border-box; }
+  #side { display: flex; flex-direction: column; gap: 8px; }
+  #filmhead { font-size: 12px; color: #8a9099; text-transform: uppercase; letter-spacing: .06em; flex: none; }
+  #film { flex: 1; overflow: auto; min-height: 0; line-height: 1.45; font-size: 15px; }
+  #film .ln { padding: 3px 6px; border-radius: 6px; cursor: pointer; color: #c9c3b0; }
+  #film .ln:hover { background: #1b1f25; }
+  #film .ln .ts { color: #5b6370; font-size: 11px; margin-right: 6px; font-variant-numeric: tabular-nums; }
+  #film .ln.in { color: #f3e9c6; }
+  #film .ln.now { background: #f3e9c6; color: #0b0d10; }
+  #film .ln.now .ts { color: #3a3a3a; }
+  #logbox { flex: none; max-height: 30%; overflow: auto; color: #8a9099; font-size: 13px; }
 </style></head>
 <body>
 <div id="screen">
@@ -85,7 +95,7 @@
   <div id="queue"></div>
   <div id="mirror" hidden></div>
 </div>
-<div id="side"><div id="log"></div></div>
+<div id="side"><div id="filmhead"></div><div id="film"></div><details id="logbox"><summary>show log</summary><div id="log"></div></details></div>
 <script>
 const $ = id => document.getElementById(id);
 let seq = -1, playing = null;
@@ -111,7 +121,6 @@ function render(s) {
   $("mirror").hidden = !s.mirror; $("mirror").textContent = s.mirror ? "From the mirror:\n" + s.mirror : "";
   $("log").innerHTML = s.transcript.slice(-60).map(l =>
     `<div class="line ${l.who === "host" ? "host" : "guest"}"><div class="who">${esc(l.who === "host" ? "You" : l.who)}</div><div class="txt">${esc(l.text)}</div></div>`).join("");
-  $("side").scrollTop = 1e9;
   $("auto").checked = s.auto; query = s.query || "";
   $("count").textContent = s.answers.length ? `${s.index + 1} / ${s.answers.length}` : "";
   culls = s.culls || {spans: {}};
@@ -284,5 +293,53 @@ setInterval(async () => {   // follow what's on stage: the guest + the question/
     else if (g) summonFor(g);
   } catch (_) {}
 }, 1000);
+</script>
+<script>
+// ── the WHOLE film's transcript on the right: lit where you are, click any line to go there ──
+let filmKey = "", filmLines = [], pendingT = null;
+function fmt(t){ t = Math.max(0, Math.floor(t)); const h = Math.floor(t/3600), m = Math.floor(t%3600/60), s2 = t%60;
+  return (h ? h + ":" + String(m).padStart(2,"0") : m) + ":" + String(s2).padStart(2,"0"); }
+function filmTime(){ const v = $("v"); if (!cur) return 0; return cur.cut ? cur.t0 + v.currentTime : v.currentTime; }
+async function loadFilm(){
+  if (!cur || !cur.voice || !cur.work) return;
+  const key = cur.voice + "/" + cur.work; if (key === filmKey) return; filmKey = key;
+  $("filmhead").textContent = "transcript · " + cur.guest + " · " + cur.work;
+  $("film").innerHTML = "<div class='ln'>loading…</div>";
+  const j = await (await fetch(`/transcript?guest=${encodeURIComponent(cur.voice)}&work=${encodeURIComponent(cur.work)}`)).json();
+  if (key !== filmKey) return;
+  filmLines = j.lines || [];
+  $("film").innerHTML = filmLines.length ? filmLines.map((l, i) =>
+    `<div class="ln" data-i="${i}"><span class="ts">${fmt(l.t0)}</span>${esc(l.text)}</div>`).join("")
+    : `<div class="ln">${esc(j.error || "no transcript")}</div>`;
+  markFilm(true);
+}
+let lastNow = -1;
+function markFilm(scroll){
+  if (!cur || !filmLines.length) return;
+  const t = filmTime();
+  const now = filmLines.findIndex(l => t >= l.t0 - 0.3 && t <= l.t1 + 0.3);
+  document.querySelectorAll("#film .ln").forEach(el => { const i = +el.dataset.i, l = filmLines[i]; if (!l) return;
+    el.classList.toggle("in", l.t1 >= cur.t0 && l.t0 <= cur.t1); el.classList.toggle("now", i === now); });
+  if (now >= 0 && (now !== lastNow || scroll)) { lastNow = now;
+    document.querySelector(`#film .ln[data-i="${now}"]`)?.scrollIntoView({block: "center", behavior: scroll ? "auto" : "smooth"}); }
+}
+$("film").addEventListener("click", async e => {
+  const el = e.target.closest(".ln"); if (!el || !cur) return;
+  const l = filmLines[+el.dataset.i]; if (!l) return;
+  const v = $("v");
+  if (l.t0 >= cur.t0 - 0.5 && l.t0 <= cur.t1) {   // inside what's loaded → just seek
+    v.currentTime = cur.cut ? l.t0 - cur.t0 : l.t0; v.play(); return; }
+  pendingT = l.t0;
+  const r = await (await fetch("/goto?t=" + l.t0)).json();
+  if (r.error) { pendingT = null; $("status").textContent = r.error; }
+  else if (!r.exact) $("status").textContent = "he isn't speaking right there — nearest clip of him at " + fmt(r.t0);
+});
+$("v").addEventListener("loadedmetadata", () => {
+  if (pendingT == null || !cur) return;
+  const t = Math.min(Math.max(pendingT, cur.t0), cur.t1); pendingT = null;
+  $("v").currentTime = cur.cut ? t - cur.t0 : t; $("v").play().catch(() => {});
+});
+$("v").addEventListener("timeupdate", () => markFilm(false));
+setInterval(loadFilm, 500);
 </script>
 </body></html>
