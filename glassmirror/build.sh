@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 APP="GlassMirror.app"; NAME="GlassMirror"
 rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 xcrun swiftc -O -parse-as-library GlassMirror.swift ../shared/SupportHelp.swift -o "$APP/Contents/MacOS/$NAME" \
-  -framework AppKit -framework SwiftUI -framework AVFoundation
+  -framework AppKit -framework SwiftUI -framework AVFoundation -framework CoreMediaIO
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

@@ -4,25 +4,74 @@
 import SwiftUI
 import AVFoundation
 
-final class Camera {
+import CoreMediaIO
+
+/// Every video source the Mac can see: webcam, USB camera, Continuity Camera iPhone, and a
+/// USB-wired iPhone/iPad screen (hidden until kCMIOHardwarePropertyAllowScreenCaptureDevices is set).
+final class Camera: ObservableObject {
     let session = AVCaptureSession()
+    @Published var devices: [AVCaptureDevice] = []
+    @Published var currentID: String?
+    @Published var flipped = true
+    private let q = DispatchQueue(label: "glassmirror.camera")
+    private var obs: [NSObjectProtocol] = []
+
     init() {
         AVCaptureDevice.requestAccess(for: .video) { ok in
             guard ok else { return }
-            DispatchQueue.global(qos: .userInitiated).async { self.start() }
+            self.q.async { Camera.allowScreenDevices(); self.refresh(pick: nil) }
         }
+        let nc = NotificationCenter.default
+        obs.append(nc.addObserver(forName: AVCaptureDevice.wasConnectedNotification, object: nil, queue: nil) { n in
+            let d = n.object as? AVCaptureDevice   // a newly plugged device becomes the mirror
+            self.q.async { self.refresh(pick: d?.uniqueID) }
+        })
+        obs.append(nc.addObserver(forName: AVCaptureDevice.wasDisconnectedNotification, object: nil, queue: nil) { _ in
+            self.q.async { self.refresh(pick: nil) }
+        })
+        // iOSScreenCaptureAssistant exits when idle; re-assert so a phone shows up when plugged in.
+        Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { _ in self.q.async { Camera.allowScreenDevices() } }
     }
-    private func start() {
-        let dev = AVCaptureDevice.DiscoverySession(
-            deviceTypes: [.builtInWideAngleCamera, .external, .continuityCamera],
-            mediaType: .video, position: .unspecified).devices
-        guard let cam = dev.first(where: { $0.deviceType == .builtInWideAngleCamera }) ?? dev.first,
-              let input = try? AVCaptureDeviceInput(device: cam) else { return }
+
+    static func allowScreenDevices() {
+        var addr = CMIOObjectPropertyAddress(
+            mSelector: CMIOObjectPropertySelector(kCMIOHardwarePropertyAllowScreenCaptureDevices),
+            mScope: CMIOObjectPropertyScope(kCMIOObjectPropertyScopeGlobal),
+            mElement: CMIOObjectPropertyElement(kCMIOObjectPropertyElementMain))
+        var allow: UInt32 = 1
+        CMIOObjectSetPropertyData(CMIOObjectID(kCMIOObjectSystemObject), &addr, 0, nil, UInt32(MemoryLayout<UInt32>.size), &allow)
+    }
+
+    private func discover() -> [AVCaptureDevice] {
+        var types: [AVCaptureDevice.DeviceType] = [.builtInWideAngleCamera, .external, .continuityCamera]
+        if #available(macOS 14.0, *) { types.append(.deskViewCamera) }
+        let video = AVCaptureDevice.DiscoverySession(deviceTypes: types, mediaType: .video, position: .unspecified).devices
+        let muxed = AVCaptureDevice.DiscoverySession(deviceTypes: [.external], mediaType: .muxed, position: .unspecified).devices
+        var seen = Set<String>()
+        return (video + muxed).filter { seen.insert($0.uniqueID).inserted }
+    }
+
+    private func refresh(pick: String?) {
+        let list = discover()
+        let stillThere = list.contains { $0.uniqueID == currentID }
+        let target = pick.flatMap { id in list.first { $0.uniqueID == id } }
+            ?? (stillThere ? nil : (list.first { $0.deviceType == .builtInWideAngleCamera } ?? list.first))
+        DispatchQueue.main.async { self.devices = list }
+        if let t = target { use(t) }
+    }
+
+    func select(_ id: String) { q.async { if let d = self.discover().first(where: { $0.uniqueID == id }) { self.use(d) } } }
+
+    /// Runs on q.
+    private func use(_ d: AVCaptureDevice) {
+        guard let input = try? AVCaptureDeviceInput(device: d) else { return }
         session.beginConfiguration()
-        session.sessionPreset = .high
+        session.inputs.forEach { session.removeInput($0) }
+        session.sessionPreset = session.canSetSessionPreset(.high) ? .high : session.sessionPreset
         if session.canAddInput(input) { session.addInput(input) }
         session.commitConfiguration()
-        session.startRunning()
+        if !session.isRunning { session.startRunning() }
+        DispatchQueue.main.async { self.currentID = d.uniqueID }
     }
 }
 
@@ -47,8 +96,15 @@ final class MirrorNSView: NSView {
 
 struct MirrorView: NSViewRepresentable {
     let session: AVCaptureSession
+    let flipped: Bool
+    let deviceID: String?
     func makeNSView(context: Context) -> MirrorNSView { MirrorNSView(session: session) }
-    func updateNSView(_ v: MirrorNSView, context: Context) {}
+    func updateNSView(_ v: MirrorNSView, context: Context) {
+        if let c = v.layerPreview.connection, c.isVideoMirroringSupported {
+            c.automaticallyAdjustsVideoMirroring = false
+            c.isVideoMirrored = flipped
+        }
+    }
 }
 
 /// Liquid Glass frame on macOS 26, material frame before that.
@@ -63,10 +119,21 @@ struct GlassFrame: ViewModifier {
 }
 
 struct ContentView: View {
-    let session: AVCaptureSession
+    @ObservedObject var camera: Camera
     @State private var showHelp = false
     var body: some View {
-        MirrorView(session: session)
+        MirrorView(session: camera.session, flipped: camera.flipped, deviceID: camera.currentID)
+            .contextMenu {
+                Toggle("Flip (mirror)", isOn: $camera.flipped)
+                Divider()
+                Section("Camera") {
+                    ForEach(camera.devices, id: \.uniqueID) { d in
+                        Toggle(d.localizedName, isOn: Binding(
+                            get: { camera.currentID == d.uniqueID },
+                            set: { if $0 { camera.select(d.uniqueID) } }))
+                    }
+                }
+            }
             .clipShape(RoundedRectangle(cornerRadius: 22))
             .modifier(GlassFrame())
             .padding(6)
@@ -76,7 +143,7 @@ struct ContentView: View {
                 AppHelpView(appName: "GlassMirror",
                             tagline: "A mirror in a pane of Liquid Glass. Nothing else.",
                             usage: [("hand.draw", "Drag anywhere to move it; drag an edge to resize"),
-                                    ("camera", "Uses the Mac's camera, flipped like a real mirror")],
+                                    ("camera", "Right-click: Flip on/off, and pick the camera — webcam, USB camera, Continuity Camera iPhone, or a USB-wired iPhone screen. A newly plugged device takes over by itself.")],
                             note: "Liquid Glass needs macOS 26; older macOS shows a frosted frame.")
             }
             .onReceive(NotificationCenter.default.publisher(for: .showAppHelp)) { _ in showHelp = true }
@@ -106,9 +173,9 @@ struct WindowStyler: NSViewRepresentable {
 
 @main
 struct GlassMirrorApp: App {
-    private let camera = Camera()
+    @StateObject private var camera = Camera()
     var body: some Scene {
-        WindowGroup("GlassMirror") { ContentView(session: camera.session) }
+        WindowGroup("GlassMirror") { ContentView(camera: camera) }
             .defaultSize(width: 420, height: 560)
             .windowStyle(.hiddenTitleBar)
             .commands { AppHelpCommand(appName: "GlassMirror") }

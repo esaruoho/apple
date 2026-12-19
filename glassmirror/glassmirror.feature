@@ -24,5 +24,16 @@ Feature: GlassMirror — a mirror in a pane of Liquid Glass, nothing else
     And dragging anywhere moves the window
     And Help ▸ GlassMirror Help (⌘?) opens the shared Help + donate panel
 
+  @built
+  Scenario: Right-click flips the mirror
+    When I right-click the mirror and choose "Flip (mirror)"
+    Then isVideoMirrored toggles (Camera.flipped → MirrorView.updateNSView)
+
+  @built
+  Scenario: Any camera, including a plugged-in iPhone
+    Given kCMIOHardwarePropertyAllowScreenCaptureDevices is set (re-asserted every 5 s)
+    Then the right-click Camera list shows webcam, USB, Continuity Camera and muxed iPhone-screen devices
+    And a newly connected device takes over the mirror (wasConnectedNotification)
+
   @untested
   Scenario: Run on the Mini (macOS 26) to see real Liquid Glass
