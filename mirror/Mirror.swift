@@ -556,7 +556,9 @@ final class StageLayer {
         view.isHidden = false
         if let sv = view.superview { layout(in: sv.bounds) }
         // Start at the first whole sentence (skip a leading half-sentence fragment).
-        if clipCut && wordTimes.count == words.count, let at = a["at"] as? Int, at < words.count {
+        if (a["context"] as? Bool ?? false) || (a["film"] as? Bool ?? false) {
+            p.play()   // carrying on through the film: play the next part from its start, seamlessly
+        } else if clipCut && wordTimes.count == words.count, let at = a["at"] as? Int, at < words.count {
             // Precise: start at the sentence in which the asked word is spoken.
             let (s0, _) = sentence(at: at)
             let t = max(0, wordTimes[s0].0 - 0.15)
@@ -583,7 +585,7 @@ final class StageLayer {
     var verified = false
     var tick: Any?
     var lastLit = -2
-    var continuous = false         // at the end of a clip, carry on into the next part of the film
+    var continuous = true    // an answer keeps playing on through the same film until you ask again         // at the end of a clip, carry on into the next part of the film
     func startKaraoke() {
         guard tick == nil, let p = player.player else { return }
         tick = p.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.12, preferredTimescale: 600), queue: .main) { [weak self] t in

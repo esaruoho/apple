@@ -41,8 +41,8 @@ Feature: Mirror — a piece of glass showing the live screen behind it
   Scenario: While a clip plays on the glass, what the mic hears is the CLIP — shown as "🔊 heard:" under the video, never added to your question, never auto-asks (Mirror reports playing=1; host routes to heard) — test: pending [] · heard ["OK here we go again"]
   @hw-verified
   Scenario: Karaoke on the glass — the spoken word is lit in the caption (estimated timing), a window of words keeps it visible; caption says on camera / voice-over and N/10 or before/after (screenshot 2026-12-19)
-  @built
-  Scenario: ⌥←/⌥→ = clip before/after in the same film; at a clip's end the glass continues into the next part
+  @hw-verified
+  Scenario: An answer keeps playing on through the SAME film (next part starts seamlessly from its start) until you ask again; ⌥C turns it off; ⌥←/⌥→ step back/forward — "bedini, a radiant spike" carried on to "This is your typical monopole motor…" (2026-12-19)
   @built
   Scenario: Nothing jumps — a playing clip is never replaced unless you ask (mic during playback = "heard" for 4 s after); carry-on into the next part is OFF unless ⌥C or whole-film mode
   @hw-verified
