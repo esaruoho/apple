@@ -94,5 +94,11 @@ Feature: Mirror — a piece of glass showing the live screen behind it
   Scenario: Editor parity — always-visible blue selection; trim with [ ] (start ±1 word) and { } (end ±1 word); ⌥P plays only the selection; ⌘F find bar inside the transcript
   @built
   Scenario: Header always names the film, its time, answer N/M, your question, and "film corrected" when the wrong-film guard moved it — never cleared during full-film play
+  @hw-verified
+  Scenario: ASK mode is the default — "mirror mirror on the wall": the video fills the glass, one centred line of the sentence being said (word lit) under it, transport, ask capsule; no transcript panel (screenshot 2026-12-19 18:37)
+  @built
+  Scenario: In ask mode an answer plays its passage and STOPS at its end (t1 + 0.6 s), then says ⇧→ next answer · ask again · ⌥E open in the editor
+  @built
+  Scenario: ⌥E switches to EDITOR mode (full transcript right or bottom, select/trim/preview/keep/find) and back; remembered
   @untested
   Scenario: Per-window selection alignment and exact terminal copy, hand-tested by Esa

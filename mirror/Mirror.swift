@@ -371,6 +371,7 @@ final class GlassView: NSView {
             case "v": stage.view.isHidden.toggle()
             case "x": stage.call("/cull?film=1")
             case "b": stage.toggleDock()
+            case "e": stage.toggleEditor()
             case "p": stage.previewSelection()
             case "s": if !stage.keepSelectionAsAnswer() { stage.reelSentence() }          // keep this sentence as a Reel
             case "i": stage.markIn()                // reel from here…
@@ -437,6 +438,20 @@ final class StageLayer {
     let caption = NSTextField(wrappingLabelWithString: "")   // sidebar header: who · answer n/N · status
     /// Right sidebar, full height of the glass: the whole transcript of the playing part, spoken word lit.
     let side = NSVisualEffectView()
+    /// ASK mode's single line: the sentence being spoken, the word lit.
+    let subtitle = NSTextField(wrappingLabelWithString: "")
+    /// Ask mode (the mirror) by default; ⌥E switches to the editor (full transcript, select, trim, keep).
+    var editorMode = UserDefaults.standard.bool(forKey: "editorMode")
+    @objc func toggleEditor() {
+        editorMode.toggle(); UserDefaults.standard.set(editorMode, forKey: "editorMode")
+        continuous = editorMode            // the mirror answers with the passage and stops; the editor plays on
+        player.player?.actionAtItemEnd = continuous ? .advance : .pause
+        if let sv = view.superview { layout(in: sv.bounds) }
+        litLine = -2; paintLines(lastFT)
+        mic.stringValue = editorMode ? "Editor — select, trim ([ ] { }), ⌥P preview, ⌥S keep · ⌥E back to the mirror"
+                                     : "Mirror — ask anything · ⇧→ next answer · ⌥E editor"
+        setPlaceholder(mic.stringValue)
+    }
     let sideScroll = NSScrollView()
     let sideText = WordTextView()
     /// The ask field: a frosted capsule you can click, type into, or just talk to.
@@ -488,6 +503,9 @@ final class StageLayer {
         sideText.onSelect = { [weak self] r in self?.selectionMade(r) }
         side.addSubview(caption); side.addSubview(sideScroll)
         view.addSubview(side)
+        subtitle.textColor = .white; subtitle.font = .systemFont(ofSize: 17, weight: .medium)
+        subtitle.maximumNumberOfLines = 2; subtitle.alignment = .center; subtitle.lineBreakMode = .byWordWrapping
+        view.addSubview(subtitle)
         player.addGestureRecognizer(NSClickGestureRecognizer(target: self, action: #selector(clickVideo)))
 
         Self.glass(bar, radius: 20)
@@ -632,7 +650,12 @@ final class StageLayer {
             view.frame = NSRect(x: m, y: m, width: b.width - 2 * m, height: max(160, top - m))
             let w = view.frame.width, h = view.frame.height
             let colW: CGFloat, base: CGFloat     // video column width; where the ask bar sits (view coords)
-            if dockBottom {      // transcript along the bottom, ~800 px (400 pt) tall, full width; video above
+            side.isHidden = !editorMode
+            subtitle.isHidden = editorMode
+            if !editorMode {     // ASK mode: the mirror — the video, one line of what is said, the ask capsule
+                side.frame = .zero
+                colW = w - 12; base = 6 + 46      // transport sits just above the ask capsule
+            } else if dockBottom {      // transcript along the bottom, ~800 px (400 pt) tall, full width; video above
                 let th = min(400, max(160, h * 0.55))
                 side.frame = NSRect(x: 6, y: 6, width: w - 12, height: th)
                 colW = w - 12; base = th + 12
@@ -644,8 +667,8 @@ final class StageLayer {
             caption.frame = NSRect(x: 10, y: side.frame.height - 48, width: side.frame.width - 20, height: 42)
             sideScroll.frame = NSRect(x: 0, y: 0, width: side.frame.width, height: side.frame.height - 48)
             sideText.frame.size.width = sideScroll.contentSize.width
-            bar.frame = NSRect(x: m + 6, y: m + base, width: colW, height: barH)
-            let ry = base + barH + 6
+            bar.frame = NSRect(x: m + 6, y: m + (editorMode ? base : 6), width: colW, height: barH)
+            let ry = base + (editorMode ? barH + 6 : 0)
             // Transport packed tight on the left, clock after it (never over a button),
             // copy and close hard against the right edge.
             prevB.frame = NSRect(x: 4, y: ry, width: 26, height: rowH)
@@ -657,7 +680,9 @@ final class StageLayer {
             dockB.frame = NSRect(x: colW - 74, y: ry, width: 24, height: rowH)
             title.frame = NSRect(x: 196, y: ry + 6, width: max(40, colW - 196 - 80), height: 16)
             title.isHidden = colW - 196 - 80 < 60
-            player.frame = NSRect(x: 8, y: ry + rowH + 4, width: colW - 4, height: max(60, h - (ry + rowH + 4) - 8))
+            let sub: CGFloat = editorMode ? 0 : 50   // ask mode: the spoken sentence between transport and video
+            subtitle.frame = NSRect(x: 14, y: ry + rowH + 2, width: colW - 16, height: 46)
+            player.frame = NSRect(x: 8, y: ry + rowH + 4 + sub, width: colW - 4, height: max(60, h - (ry + rowH + 4 + sub) - 8))
         }
         ask.frame = NSRect(x: 34, y: 10, width: bar.frame.width - 80, height: 20)
         tvB.frame = NSRect(x: bar.frame.width - 40, y: 6, width: 28, height: 28)
@@ -796,6 +821,14 @@ final class StageLayer {
             else if let k = (1..<max(1, words.count / 3)).first(where: { Self.ends(words[$0 - 1]) }) { t = wordTimes[k].0 }
         }
         let start = max(0, t - 0.15) + (filmMode ? clipT0 : 0)
+        if !editorMode, filmMode, let t1 = a["t1"] as? Double, t1 > clipT0 {   // the mirror shows THE passage, then stops
+            if let b = boundary { p.removeTimeObserver(b) }
+            boundary = p.addBoundaryTimeObserver(forTimes: [NSValue(time: CMTime(seconds: t1 + 0.6, preferredTimescale: 600))], queue: .main) { [weak self] in
+                guard let self, !self.editorMode else { return }
+                p.pause(); self.mic.stringValue = "⇧→ next answer · Space/type to ask again · ⌥E open this in the editor"
+                self.setPlaceholder(self.mic.stringValue)
+            }
+        }
         Task { @MainActor in
             if start > 0 { await p.seek(to: CMTime(seconds: start, preferredTimescale: 600)) }
             p.play()
@@ -879,6 +912,18 @@ final class StageLayer {
             if l.3.count == ws.count { wk = max(0, (l.3.lastIndex(where: { $0 <= ft + 0.05 }) ?? 0)) }   // real word times
         }
         if k == litLine && wk == litWord { return }
+        if !editorMode, k >= 0 {        // the mirror: just the sentence being said, word lit
+            let ws = filmLines[k].2.split(separator: " ").map(String.init)
+            let t = NSMutableAttributedString()
+            let ps = NSMutableParagraphStyle(); ps.alignment = .center
+            for (j, w) in ws.enumerated() {
+                var at: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 17, weight: .medium), .paragraphStyle: ps,
+                    .foregroundColor: NSColor.white.withAlphaComponent(j <= wk ? 1 : 0.7)]
+                if j == wk { at[.foregroundColor] = NSColor.systemYellow }
+                t.append(NSAttributedString(string: w + " ", attributes: at))
+            }
+            subtitle.attributedStringValue = t
+        }
         let lineChanged = k != litLine
         ts.beginEditing()
         if lineChanged && litLine >= 0 && litLine < lineRanges.count { ts.setAttributes(lineAttrs(litLine, k: k), range: lineRanges[litLine]) }
@@ -1073,7 +1118,7 @@ final class StageLayer {
     var verified = false
     var tick: Any?
     var lastLit = -2
-    var continuous = true    // an answer keeps playing on through the same film until you ask again         // at the end of a clip, carry on into the next part of the film
+    lazy var continuous = UserDefaults.standard.bool(forKey: "editorMode")    // an answer keeps playing on through the same film until you ask again         // at the end of a clip, carry on into the next part of the film
     func startKaraoke() {
         guard tick == nil, let p = player.player else { return }
         tick = p.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.12, preferredTimescale: 600), queue: .main) { [weak self] t in
