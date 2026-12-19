@@ -358,6 +358,11 @@ def export(q):
     with lock: S["transcript"].append({"who": "stage", "text": f"saved {out.name} ({len(spec)} clip(s))"}); bump()
     return {"file": str(out), "log": r.stdout.strip()}
 
+import shutil as _sh
+# Mirror.app starts this host without your shell's PATH: find claude by full path.
+CLAUDE = next((p for p in [_sh.which("claude"), str(Path.home() / ".local/bin/claude"), "/opt/homebrew/bin/claude",
+               "/usr/local/bin/claude"] if p and Path(p).exists()), "claude")
+
 def agent_reply(sel, q):
     """The selection you made on the glass + your question → Claude (claude -p, no tools) → the reply,
     shown on the glass. Only runs when you ask; one at a time."""
@@ -365,7 +370,7 @@ def agent_reply(sel, q):
               "Answer directly and briefly, in plain language.")
     with lock: S["status"] = "thinking"; S["reply"] = {"q": q, "sel": sel[:400], "text": "", "t": time.time(), "busy": True}; bump()
     try:
-        r = subprocess.run(["claude", "-p", "--tools", "", "--output-format", "text"], input=prompt,
+        r = subprocess.run([CLAUDE, "-p", "--tools", "", "--output-format", "text"], input=prompt,
                            capture_output=True, text=True, timeout=240)
         text = (r.stdout or r.stderr).strip() or "(no reply)"
     except Exception as e:

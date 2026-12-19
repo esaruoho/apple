@@ -104,5 +104,9 @@ Feature: Mirror — a piece of glass showing the live screen behind it
   Scenario: Launch is the MIRROR — glass over the screen, nothing playing; video only when you ask (⌥L resume where you were, ⌥W films in order)
   @built
   Scenario: Select text on the glass, ask (typed or spoken) WITHOUT naming a person → host agent_reply sends selection + question to Claude (claude -p, no tools) and the reply shows on the glass in a frosted panel; Esc closes it. Naming a person ("bedini, …") still gets a filmed answer
+  @built
+  Scenario: With no video up, a tap of Space on the glass unfreezes, clears highlights and takes a fresh live picture (it no longer asks); Enter asks
+  @built
+  Scenario: Host finds claude by full path (Mirror starts it without your shell PATH) — the "[Errno 2] No such file 'claude'" reply is gone
   @untested
   Scenario: Per-window selection alignment and exact terminal copy, hand-tested by Esa

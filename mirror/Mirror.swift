@@ -420,7 +420,10 @@ final class GlassView: NSView {
     override func keyUp(with e: NSEvent) {
         guard e.charactersIgnoringModifiers == " ", let d = spaceDown else { super.keyUp(with: e); return }
         spaceDown = nil
-        if Date().timeIntervalSince(d) < 0.35 { stage.holdCancel(); stage.call("/answer") }   // a tap asks
+        if stage.view.isHidden {        // the MIRROR: a tap of Space = unfreeze, clear highlights, fresh live picture
+            stage.holdCancel(); frozen = false; clearPins(); clearOverlays(); freezeAndRead(); return
+        }
+        if Date().timeIntervalSince(d) < 0.35 { stage.holdCancel(); stage.call("/answer") }   // a tap asks (video up)
         else { stage.holdEnd() }                                                              // a hold extracts
     }
     /// Scratch: two-finger sideways swipe / scroll wheel scrubs the video.
