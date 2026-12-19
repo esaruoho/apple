@@ -40,7 +40,7 @@ def norm(s):
 
 def scan():
     """stem / norm(stem) / youtube-id → path, for every film in every pack's downloads."""
-    global _films, _scanned
+    global _films, _words, _scanned
     out = {}
     for p in PACKS.glob("*/downloads/*"):
         if p.suffix.lower() not in EXTS or not p.is_file(): continue
