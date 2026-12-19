@@ -32,7 +32,7 @@ A = ap.parse_args()
 SELF = f"http://127.0.0.1:{A.port}"     # clip files are streamed by THIS host (GET /media/<pack>/<kind>/<file>)
 
 S = {"guest": A.guest, "voices": {}, "partial": "", "pending": [], "mirror": None,
-     "transcript": [], "answer": None, "answers": [], "index": 0, "auto": False, "query": "", "status": "starting", "seq": 0}
+     "transcript": [], "answer": None, "answers": [], "index": 0, "auto": True, "query": "", "status": "starting", "seq": 0}
 lock = threading.Lock()
 mirror_seen = CLIPS.stat().st_mtime if CLIPS.exists() else 0
 LOG.mkdir(parents=True, exist_ok=True)
@@ -214,6 +214,8 @@ def listen():
             # While the glass is playing a clip, the mic hears the CLIP, not you: route it to "heard"
             # (shown under the video), never into your question, never auto-answer.
             video = time.time() - S.get("_playing_seen", 0) < 6.0   # a clip is on: never jump away from it
+            # No glass reporting playback (the stage page in a browser): stay deaf for the answer's own length.
+            if time.time() - S.get("_mirror_seen", 0) > 2.0 and time.time() < S.get("_quiet_until", 0): video = True
             if video and ("partial" in ev or "final" in ev):
                 S["partial"] = ""          # the clip's own speech: never dictation, simply dropped
                 continue
@@ -297,8 +299,10 @@ def _answer():
     with lock:
         for x in ans:
             if not x.get("reel") and not x.get("pick"): x["src"] = SELF + x["local"] if x.get("local") else x.get("film_src")
-            x["guest"] = S["voices"].get(guest, guest); x["question"] = q
+            if not x.get("spine"): x["guest"] = S["voices"].get(guest, guest)   # another film keeps its own title
+            x["question"] = q
         S["answers"], S["index"] = ans, 0
+        if ans: S["_quiet_until"] = time.time() + min(120.0, max(4.0, ans[0].get("t1", 0) - ans[0].get("t0", 0))) + 2.0
         S["heard"], S["heard_partial"] = [], ""
         if ans:
             a = ans[0]; S["answer"] = a

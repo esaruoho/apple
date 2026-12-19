@@ -88,3 +88,10 @@ Feature: You host, the videosynthesizer answers with clips from the vault
     # it was sure of nonsense.
   @untested
   Scenario: The three above, seen on the glass itself (Mirror.app was not launched for this change)
+  @built @hw-verified
+  Scenario: Say something → a video answers, with no key pressed (auto is ON by default again)
+    # It was switched off at 15:48 (92be3773: "speech fills the field, Enter sends"), so talking alone did nothing.
+    # Test 2026-12-19 19:5x, test host :8791, the Mac's own `say` through the speakers into the mic:
+    # "What is a monopole motor" → heard "What is the monopole motor" → Energy From The Vacuum: Part 2-John Bedini.
+    # A second sentence spoken during the answer was ignored (_quiet_until, used when no glass reports playback).
+    # Seen in the host's state, not on the glass or the stage page.
