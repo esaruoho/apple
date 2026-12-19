@@ -814,7 +814,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 
 `features/hue.feature`
 
-**Behaviour (9 scenarios):**
+**Behaviour (10 scenarios):**
 
 - original lines are never altered — `@built @hw-verified`
 - quote match gives year, author, topic, video — `@built @hw-verified`
@@ -825,8 +825,9 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - select-on-screen trigger (Services menu / hotkey) instead of pbpaste — `@todo`
 - corpora beyond groups.io thread.json (transcripts, PDFs, ledgers) — `@todo`
 - Mirror.app right-click ▸ Hue this renders --md output in the reply panel (mirror/Mirror.swift hueSelection) — `@built @untested`
+- any line, any archive source (2026-12-19 — was EVGRAY-only) — `@built @hw-verified`
 
-**Grade:** @built ×5 · @hw-verified ×2 · @todo ×4 · @untested ×1
+**Grade:** @built ×6 · @hw-verified ×3 · @todo ×4 · @untested ×1
 
 
 <a id="icdcopy"></a>

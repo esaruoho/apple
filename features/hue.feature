@@ -32,3 +32,10 @@ Feature: hue — lossless facet enrichment of a reply passage
 
   @built @untested
   Scenario: Mirror.app right-click ▸ Hue this renders --md output in the reply panel (mirror/Mirror.swift hueSelection)
+
+  @built @hw-verified
+  Scenario: any line, any archive source (2026-12-19 — was EVGRAY-only)
+    Given a line not found among forum posts
+    Then its quotes (or its longest 6-word run) are searched exactly across ~/work/merlib-dump and ~/work/convey-packs in one rg pass
+    And primary sources (sources/, convey-packs/) are listed before our own write-ups, e.g. a Russell quote → secret-of-light text:374
+    And Mirror's own lens/ selection log and *.hued.md outputs are excluded

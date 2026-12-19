@@ -12,13 +12,15 @@ facets go on an indented "↳" line under the line they belong to.
   hue --offers < passage.txt             # just list which facet kinds are available ("offers")
   hue --facets year,video < passage.txt  # only those facets
 
-Corpus: groups.io forum mirrors (thread.json per topic). Default: the EVGRAY mirror.
+Sources: forum posts (thread.json: date/author/video) first; any other line is phrase-searched across
+~/work/merlib-dump + ~/work/convey-packs (rg -F, one pass), primary sources ranked first.
 Report card: features/hue.feature
 """
 import argparse, glob, html, json, os, re, sys
 from pathlib import Path
 
-DEFAULT_CORPUS = os.path.expanduser("~/work/convey-packs/evgray/forum/groups.io")
+DEFAULT_CORPUS = os.path.expanduser("~/work/convey-packs/evgray/forum/groups.io")   # structured forum posts (date/author/video)
+ARCHIVE_ROOTS = [os.path.expanduser(p) for p in ("~/work/merlib-dump", "~/work/convey-packs")]   # everything else: exact-phrase search
 ALL_FACETS = ["year", "who", "topic", "video", "attach", "image", "link"]
 
 
@@ -130,6 +132,60 @@ def facet_line(posts, how, want, md=False):
     return "; ".join(bits) + tag
 
 
+def probes_for(line):
+    """Phrases worth an exact search: quotes first, else the line's longest plain run of 6 words."""
+    qs = [q.strip() for q in QUOTE.findall(line) if len(q.strip()) >= 12]
+    if qs:
+        return qs
+    plain = re.sub(r"[*_`#>\[\]()]", " ", line)
+    runs = [r.strip() for r in re.split(r"[,.;:!?\"\u201c\u201d\u2014\u2192]", plain) if len(r.split()) >= 6]
+    return [" ".join(max(runs, key=len).split()[:8])] if runs else []
+
+
+def archive_search(probes):
+    """One rg pass over the whole archive for every probe. Returns {probe: [(path, lineno)]}."""
+    import subprocess
+    if not probes:
+        return {}
+    cmd = ["rg", "-F", "-i", "-n", "--no-heading", "-o", "-g", "*.{md,txt}", "-g", "!*.hued.md", "-g", "!*.feature", "-g", "!**/lens/**"]
+    for q in probes:
+        cmd += ["-e", q]
+    try:
+        out = subprocess.run(cmd + ARCHIVE_ROOTS, capture_output=True, text=True, timeout=60).stdout
+    except Exception:
+        return {}
+    hits = {}
+    low = {q.lower(): q for q in probes}
+    for ln in out.splitlines():
+        path, _, rest = ln.partition(":")
+        num, _, m = rest.partition(":")
+        q = low.get(m.lower())
+        if q and len(hits.setdefault(q, [])) < 50:
+            hits[q].append((path, num))
+    return hits
+
+
+def source_rank(path):
+    """Primary sources before our own write-ups."""
+    if "/convey-packs/" in path or "/sources/" in path:
+        return 0
+    if "/correspondence/" in path or "/analysis" in path or "/articles/" in path:
+        return 2
+    return 1
+
+
+def archive_facet(hits, md):
+    import datetime
+    bits = []
+    for path, num in sorted(set(hits), key=lambda h: (source_rank(h[0]), h[0]))[:3]:
+        rel = path.replace(os.path.expanduser("~/work/"), "")
+        when = datetime.date.fromtimestamp(os.path.getmtime(path)).isoformat() if os.path.exists(path) else ""
+        label = f"{rel}:{num}"
+        bits.append((f"[{label}](file://{path})" if md else label) + (f" (file {when})" if when else ""))
+    more = len(set(h[0] for h in hits)) - 3
+    return "; ".join(bits) + (f"; +{more} more files" if more > 0 else "")
+
+
 def last_reply():
     """Latest assistant text from the newest Claude transcript of the current directory."""
     slug = re.sub(r"[^A-Za-z0-9]", "-", os.getcwd())
@@ -178,6 +234,7 @@ def main():
     ap.add_argument("--facets", default=",".join(ALL_FACETS[:-1]), help="comma list of " + ",".join(ALL_FACETS))
     ap.add_argument("--offers", action="store_true", help="list which facets this passage can be hued with, then stop")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--no-archive", dest="archive", action="store_false", help="forum posts only; skip the whole-archive phrase search")
     ap.add_argument("--md", action="store_true", help="markdown for Mirror.app's glass: facets as quoted lines with clickable thread/video links")
     a = ap.parse_args()
 
@@ -194,12 +251,20 @@ def main():
     authors = sorted({p["author"] for p in posts if p["author"]})
 
     out, records, offer = [], [], {f: 0 for f in ALL_FACETS}
-    for line in text.splitlines():
+    unmatched = {i: probes_for(l) for i, l in enumerate(text.splitlines())
+                 if l.strip() and not match_line(l, posts, by_topic, authors)[0]}
+    found = archive_search([q for ps in unmatched.values() for q in ps]) if a.archive else {}
+    for i, line in enumerate(text.splitlines()):
         out.append(line)
         if not line.strip():
             continue
         hits, how = match_line(line, posts, by_topic, authors)
         if not hits:
+            ah = [h for q in unmatched.get(i, []) for h in found.get(q, [])]
+            if ah:
+                offer["archive"] = offer.get("archive", 0) + 1
+                out.append(("> \u21b3 found in " if a.md else re.match(r"\s*", line).group(0) + "  \u21b3 found in ") + archive_facet(ah, a.md) + ("\n" if a.md else ""))
+                records.append({"line": line, "how": "archive-phrase", "files": [f"{p}:{n}" for p, n in ah]})
             continue
         for f, k in (("year", "created"), ("who", "author"), ("topic", "topic"), ("video", "youtube"),
                      ("attach", "attachments"), ("image", "images"), ("link", "url")):

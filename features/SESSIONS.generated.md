@@ -8,24 +8,13 @@
 > Metadata only -- no conversation content is copied into the repo. The list
 > reflects the machine it was generated on (transcripts are local).
 
-**42 card conversations** plugged in:
-
-### `4156268f-1e1c-43c1-8da6-2662d80a7fb3`  (2026-11-19)
-- Resume: `claude --resume 4156268f-1e1c-43c1-8da6-2662d80a7fb3`
-- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/4156268f-1e1c-43c1-8da6-2662d80a7fb3.jsonl
-- Tooling touched: INDEX.md
-- Cards touched (3): aimeat-roundtable.feature, apple-harness.feature, transcript-vault-email-analysis.feature
+**40 card conversations** plugged in:
 
 ### `428ead0d-fc27-4ee1-b110-6a74840ad3b6`  (2026-11-19 → 2026-11-20)
 - Resume: `claude --resume 428ead0d-fc27-4ee1-b110-6a74840ad3b6`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/428ead0d-fc27-4ee1-b110-6a74840ad3b6.jsonl
 - Tooling touched: INDEX.md, STATUS.md, cards.conf, gen-sessions.py, gen-status.py, print-card.py
 - Cards touched (15): aimeat-email-pdf.feature, aimeat-roundtable.feature, aimeat-whiteboard.feature, app-audio-record.feature, apple-energy.feature, apple-harness.feature, applebar-karaoke.feature, converse-to-obsidian.feature, fm-converse.feature, image-playground.feature, iphone-clip.feature, iphone-compass.feature, iphone-latest.feature, iphonemirror-rotated-live-mirror.feature … (+1)
-
-### `45b992e6-f5b4-46e4-a522-00b0b9941a37`  (2026-11-19)
-- Resume: `claude --resume 45b992e6-f5b4-46e4-a522-00b0b9941a37`
-- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/45b992e6-f5b4-46e4-a522-00b0b9941a37.jsonl
-- Tooling touched: INDEX.md
 
 ### `79025a2d-3ff8-469f-ba5c-691de239f845`  (2026-11-20)
 - Resume: `claude --resume 79025a2d-3ff8-469f-ba5c-691de239f845`
@@ -247,5 +236,5 @@
 ### `dc5c63d8-e236-4e2f-b021-3efd9a8c7331`  (2026-12-19)
 - Resume: `claude --resume dc5c63d8-e236-4e2f-b021-3efd9a8c7331`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/dc5c63d8-e236-4e2f-b021-3efd9a8c7331.jsonl
-- Tooling touched: INDEX.md, STATUS.md
-- Cards touched (8): apple-harness.feature, filechat.feature, hue.feature, iphonemirror-rotated-live-mirror.feature, lens.feature, notes-process.feature, obsidian-process.feature, transcript-vault-email-analysis.feature
+- Tooling touched: INDEX.md, STATUS.md, cards.conf, gen-sessions.py, gen-status.py, print-card.py
+- Cards touched (19): aimeat-email-pdf.feature, aimeat-roundtable.feature, aimeat-whiteboard.feature, app-audio-record.feature, apple-energy.feature, apple-harness.feature, applebar-karaoke.feature, converse-to-obsidian.feature, filechat.feature, fm-converse.feature, guidance-mouse.feature, hey-sal-fold.feature, homepod-live-climate.feature, hue.feature … (+5)

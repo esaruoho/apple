@@ -1494,7 +1494,8 @@ final class ReplyNav: NSObject, WKNavigationDelegate {
             if parts.count == 2, let t = Double(parts[1]) { stage?.playFilm(parts[0], at: t) }
             decisionHandler(.cancel); return
         }
-        if u.isFileURL { decisionHandler(.allow); return }
+        if u.isFileURL, u.lastPathComponent == "reply.html" { decisionHandler(.allow); return }   // the panel itself
+        if u.isFileURL { NSWorkspace.shared.open(u); decisionHandler(.cancel); return }        // a Hue source file opens in its app
         NSWorkspace.shared.open(u); decisionHandler(.cancel)          // other links open in the browser
     }
 }
