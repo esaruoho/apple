@@ -374,7 +374,7 @@ final class GlassView: NSView {
             }
             return
         }
-        if e.keyCode == 53 { window?.close(); return }
+        if e.keyCode == 53 { if !stage.view.isHidden || !stage.bar.isHidden { stage.closeVideo() } else { window?.close() }; return }
         // Space: TAP = ask (what you said + highlighted). HOLD while it plays = extract: the words
         // spoken while Space is down become a Reel when you let go.
         if e.charactersIgnoringModifiers == " " {
@@ -468,7 +468,7 @@ final class StageLayer {
     }
     /// Professional layout: the video uses the whole mirror width (aspect-fit), then the
     /// transport row (prev · play/pause · next · title · time), then the sentence, then the ask field.
-    let prevB = NSButton(), playB = NSButton(), nextB = NSButton()
+    let prevB = NSButton(), playB = NSButton(), nextB = NSButton(), closeB = NSButton(), tvB = NSButton()
     let title = NSTextField(labelWithString: ""), clock = NSTextField(labelWithString: "")
     func setupTransport() {
         for (bt, sym, act) in [(prevB, "backward.end.fill", #selector(prevAnswer)), (playB, "pause.fill", #selector(clickVideo)),
@@ -477,15 +477,31 @@ final class StageLayer {
             bt.isBordered = false; bt.contentTintColor = .white; bt.target = self; bt.action = act
             view.addSubview(bt)
         }
+        closeB.image = NSImage(systemSymbolName: "xmark.circle.fill", accessibilityDescription: "Close video")
+        closeB.isBordered = false; closeB.contentTintColor = .white; closeB.target = self; closeB.action = #selector(closeVideo)
+        closeB.toolTip = "Back to the mirror (Esc)"; view.addSubview(closeB)
+        tvB.image = NSImage(systemSymbolName: "play.rectangle.fill", accessibilityDescription: "Show video")
+        tvB.isBordered = false; tvB.contentTintColor = .white; tvB.target = self; tvB.action = #selector(showVideo)
+        tvB.toolTip = "Show the video again"; bar.addSubview(tvB)
         prevB.toolTip = "Previous answer (⇧←)"; nextB.toolTip = "Next answer (⇧→)"; playB.toolTip = "Play / pause (click the video)"
         for l in [title, clock] { l.textColor = .white.withAlphaComponent(0.75); l.font = .systemFont(ofSize: 12, weight: .medium); l.lineBreakMode = .byTruncatingTail; view.addSubview(l) }
         clock.alignment = .right; clock.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
     }
-    @objc func prevAnswer() { if playlistMode { episode(epIndex - 1) } else { call("/step?d=-1") } }
-    @objc func nextAnswer() { if playlistMode { episode(epIndex + 1) } else { call("/step?d=1") } }
+    @objc func closeVideo() {
+        player.player?.pause(); view.isHidden = true; expectAnswer = false
+        bar.isHidden = true; ask.stringValue = ""; ask.window?.makeFirstResponder(ask.window?.contentView)
+        if let sv = view.superview { layout(in: sv.bounds) }
+    }
+    @objc func showVideo() {
+        if player.player?.currentItem == nil { startPlaylist(); return }
+        view.isHidden = false; bar.isHidden = false; player.player?.play()
+        if let sv = view.superview { layout(in: sv.bounds) }
+    }
+    @objc func prevAnswer() { if playlistMode { episode(epIndex - 1) } else { expectAnswer = true; call("/step?d=-1") } }
+    @objc func nextAnswer() { if playlistMode { episode(epIndex + 1) } else { expectAnswer = true; call("/step?d=1") } }
 
     // ── The playlist: Mirror opens playing Energy from the Vacuum, episode by episode ──
-    var playlist: [[String: Any]] = [], epIndex = 0, playlistMode = false
+    var playlist: [[String: Any]] = [], epIndex = 0, playlistMode = false, expectAnswer = false
     let films = "http://cloudcitymacmini:8796"
     func startPlaylist(_ prefix: String = "eftv-") {
         guard let u = URL(string: "\(films)/list/\(prefix)") else { return }
@@ -517,7 +533,9 @@ final class StageLayer {
         let m: CGFloat = 14, barH: CGFloat = 40, capH: CGFloat = 58, rowH: CGFloat = 28
         bar.frame = NSRect(x: m, y: m, width: b.width - 2 * m, height: barH)
         dot.frame = NSRect(x: 16, y: 16, width: 8, height: 8)
-        ask.frame = NSRect(x: 34, y: 10, width: bar.frame.width - 48, height: 20)
+        ask.frame = NSRect(x: 34, y: 10, width: bar.frame.width - 80, height: 20)
+        tvB.frame = NSRect(x: bar.frame.width - 40, y: 6, width: 28, height: 28)
+        tvB.isHidden = !view.isHidden
         let top = b.height - 20
         view.frame = NSRect(x: m, y: m + barH + 8, width: b.width - 2 * m, height: max(120, top - (m + barH + 8)))
         let w = view.frame.width, h = view.frame.height
@@ -526,17 +544,20 @@ final class StageLayer {
         prevB.frame = NSRect(x: 10, y: ry, width: 28, height: rowH)
         playB.frame = NSRect(x: 40, y: ry, width: 28, height: rowH)
         nextB.frame = NSRect(x: 70, y: ry, width: 28, height: rowH)
-        clock.frame = NSRect(x: w - 130, y: ry + 6, width: 116, height: 16)
-        title.frame = NSRect(x: 106, y: ry + 6, width: w - 106 - 136, height: 16)
+        closeB.frame = NSRect(x: w - 38, y: ry, width: 28, height: rowH)
+        clock.frame = NSRect(x: w - 160, y: ry + 6, width: 116, height: 16)
+        title.frame = NSRect(x: 106, y: ry + 6, width: w - 106 - 166, height: 16)
         player.frame = NSRect(x: 8, y: ry + rowH + 4, width: w - 16, height: max(60, h - (ry + rowH + 4) - 8))
     }
     func startTyping(_ c: String, in w: NSWindow?) {
+        bar.isHidden = false
         w?.makeFirstResponder(ask)
         ask.stringValue += c
         ask.currentEditor()?.selectedRange = NSRange(location: ask.stringValue.count, length: 0)
     }
     func submit() {
         let q = ask.stringValue.trimmingCharacters(in: .whitespaces)
+        expectAnswer = true
         ask.stringValue = ""
         ask.window?.makeFirstResponder(ask.window?.contentView)
         guard !q.isEmpty, let e = q.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) else { return }
@@ -581,6 +602,7 @@ final class StageLayer {
             }
             guard let a = s["answer"] as? [String: Any], let ad = a["addr"] as? String, ad != self.addr,
                   let src = a["src"] as? String, let url = URL(string: src) else { return }
+            if !self.expectAnswer { return }   // only answers to what YOU asked here; otherwise the playlist stays
             DispatchQueue.main.async { self.play(a, url: url, addr: ad, n: (s["answers"] as? [Any])?.count ?? 0,
                                                  i: s["index"] as? Int ?? 0) }
         }.resume()
@@ -611,7 +633,7 @@ final class StageLayer {
         title.stringValue = "\(who) — \(a["work"] as? String ?? "")  ·  answer \(i + 1) of \(n)"
         prefix = "\(who) · answer \(i + 1)/\(n) · \(head)\((a["film_src"] as? String) != nil ? " · full film" : "")\n"
         setPart(0)
-        view.isHidden = false
+        view.isHidden = false; bar.isHidden = false
         if let sv = view.superview { layout(in: sv.bounds) }
         // Start where the asked words are spoken (the start of that sentence), else at a whole sentence.
         var t = 0.0
@@ -777,12 +799,12 @@ final class AskDelegate: NSObject, NSTextFieldDelegate {
         if sel == #selector(NSResponder.insertNewline(_:)) {
             // Enter with an empty field sends what you SAID (shown in the field); otherwise what you typed.
             if stage?.ask.stringValue.trimmingCharacters(in: .whitespaces).isEmpty ?? true {
-                stage?.call("/answer"); c.window?.makeFirstResponder(c.window?.contentView)
+                stage?.expectAnswer = true; stage?.call("/answer"); c.window?.makeFirstResponder(c.window?.contentView)
             } else { stage?.submit() }
             return true
         }
         if sel == #selector(NSResponder.cancelOperation(_:)) {
-            stage?.ask.stringValue = ""; c.window?.makeFirstResponder(c.window?.contentView); return true
+            stage?.closeVideo(); return true
         }
         return false
     }
