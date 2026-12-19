@@ -114,7 +114,9 @@ final class Capture: NSObject, SCStreamOutput, SCStreamDelegate {
     }
 
     @MainActor func showError(_ s: String) {
-        let a = NSAlert(); a.messageText = "Mirror can't see the screen"; a.informativeText = s; a.runModal()
+        // No second dialog on top of macOS's own prompt: just open the right Settings pane.
+        print(s)
+        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
     }
 
     /// Display under the window's centre, and the window's rect in that display's top-left points.
