@@ -27,34 +27,35 @@ final class GripView: NSView {
 }
 
 /// Real text behind a terminal window, used to replace the OCR guess on copy.
-enum TerminalText {
-    static func run(_ src: String) -> String? {
-        var err: NSDictionary?
-        return NSAppleScript(source: src)?.executeAndReturnError(&err).stringValue
-    }
-    /// Every visible line of the terminal window (Terminal: by window id; iTerm2: all sessions, best match wins).
-    static func lines(owner: String, windowID: CGWindowID) -> [[String]] {
-        if owner == "Terminal" {
-            if let t = run("tell application \"Terminal\" to get contents of selected tab of window id \(windowID)") {
-                return [t.components(separatedBy: "\n")] }
-        } else if owner == "iTerm2" {
-            let src = """
-            set out to ""
-            tell application "iTerm2"
-              repeat with w in windows
-                repeat with t in tabs of w
-                  repeat with s in sessions of t
-                    set out to out & (contents of s) & (ASCII character 30)
-                  end repeat
-                end repeat
-              end repeat
-            end tell
-            return out
-            """
-            if let t = run(src) {
-                return t.components(separatedBy: "\u{1e}").map { $0.components(separatedBy: "\n") } }
+/// The lens (bin/lens) is the ONE text reader and record store. Mirror asks it; it does not read apps itself.
+enum Lens {
+    static let script = (NSString(string: "~/work/apple/bin/lens").expandingTildeInPath)
+    /// Runs `bin/lens <args>`, optionally feeding stdin. Returns stdout, or nil on failure.
+    @discardableResult
+    static func run(_ args: [String], stdin: String? = nil) -> String? {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: script)
+        p.arguments = args
+        let out = Pipe(), inp = Pipe()
+        p.standardOutput = out
+        if stdin != nil { p.standardInput = inp }
+        do { try p.run() } catch { return nil }
+        if let s = stdin, let d = s.data(using: .utf8) {
+            inp.fileHandleForWriting.write(d); try? inp.fileHandleForWriting.close()
         }
-        return []
+        p.waitUntilExit()
+        guard p.terminationStatus == 0 else { return nil }
+        return String(data: out.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8)
+    }
+}
+
+enum TerminalText {
+    /// Every visible line of the terminal window, from lens (Terminal: by window id; iTerm2: all sessions).
+    static func lines(owner: String, windowID: CGWindowID) -> [[String]] {
+        guard let json = Lens.run(["terminal-lines", "--owner", owner, "--window-id", "\(windowID)"]),
+              let data = json.data(using: .utf8),
+              let arr = try? JSONSerialization.jsonObject(with: data) as? [[String]] else { return [] }
+        return arr
     }
     static func score(_ a: String, _ b: String) -> Double {   // share of equal chars, position-aligned
         let x = Array(a), y = Array(b)
@@ -318,10 +319,9 @@ final class GlassView: NSView {
         guard let t = copySelection(), t != lastSaved else { return }
         lastSaved = t
         let owners = overlays.filter { $0.0.hasActiveTextSelection }.map { $0.1.owner }.joined(separator: ", ")
-        let stamp = ISO8601DateFormatter.string(from: Date(), timeZone: .current, formatOptions: [.withInternetDateTime])
-        let entry = "\n## \(stamp) · \(owners)\n\n```\n\(t)\n```\n"
-        if let h = try? FileHandle(forWritingTo: Self.logURL) { h.seekToEndOfFile(); h.write(entry.data(using: .utf8)!); try? h.close() }
-        else { try? ("# Mirror clips\n" + entry).write(to: Self.logURL, atomically: true, encoding: .utf8) }
+        // lens stores the record AND appends the clips.md view entry AND writes the vault note.
+        Lens.run(["record", "--app", owners.components(separatedBy: ", ").first ?? "?",
+                  "--owners", owners, "--stdin"], stdin: t)
         flash()
     }
     /// Brief border pulse = "saved".
@@ -516,7 +516,7 @@ final class StageLayer {
         tvB.toolTip = "Show the video again"; bar.addSubview(tvB)
         prevB.toolTip = "Previous answer (⇧←)"; nextB.toolTip = "Next answer (⇧→)"; playB.toolTip = "Play / pause (click the video)"
         for l in [title, clock] { l.textColor = .white.withAlphaComponent(0.75); l.font = .systemFont(ofSize: 12, weight: .medium); l.lineBreakMode = .byTruncatingTail; view.addSubview(l) }
-        clock.alignment = .right; clock.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
+        clock.alignment = .left; clock.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
     }
     @objc func closeVideo() {
         player.player?.pause(); view.isHidden = true; expectAnswer = false; if let sv = view.superview { layout(in: sv.bounds) }
@@ -616,14 +616,16 @@ final class StageLayer {
             let colW = w - sideW - 18
             bar.frame = NSRect(x: m + 6, y: m + 6, width: colW, height: barH)
             let ry = barH + 12
-            prevB.frame = NSRect(x: 10, y: ry, width: 28, height: rowH)
-            playB.frame = NSRect(x: 40, y: ry, width: 28, height: rowH)
-            nextB.frame = NSRect(x: 70, y: ry, width: 28, height: rowH)
-            closeB.frame = NSRect(x: colW - 30, y: ry, width: 28, height: rowH)
-            copyB.frame = NSRect(x: colW - 60, y: ry, width: 28, height: rowH)
-            clock.frame = NSRect(x: colW - 182, y: ry + 6, width: 116, height: 16)
-            title.frame = NSRect(x: 106, y: ry + 6, width: max(40, colW - 106 - 188), height: 16)
-            title.isHidden = colW - 106 - 188 < 60
+            // Transport packed tight on the left, clock after it (never over a button),
+            // copy and close hard against the right edge.
+            prevB.frame = NSRect(x: 4, y: ry, width: 26, height: rowH)
+            playB.frame = NSRect(x: 30, y: ry, width: 26, height: rowH)
+            nextB.frame = NSRect(x: 56, y: ry, width: 26, height: rowH)
+            clock.frame = NSRect(x: 88, y: ry + 6, width: 104, height: 16)
+            closeB.frame = NSRect(x: colW - 22, y: ry, width: 24, height: rowH)
+            copyB.frame = NSRect(x: colW - 48, y: ry, width: 24, height: rowH)
+            title.frame = NSRect(x: 196, y: ry + 6, width: max(40, colW - 196 - 54), height: 16)
+            title.isHidden = colW - 196 - 54 < 60
             player.frame = NSRect(x: 8, y: ry + rowH + 4, width: colW - 4, height: max(60, h - (ry + rowH + 4) - 8))
         }
         ask.frame = NSRect(x: 34, y: 10, width: bar.frame.width - 80, height: 20)
