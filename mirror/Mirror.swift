@@ -369,7 +369,7 @@ final class GlassView: NSView {
             case "i": stage.markIn()                // reel from here…
             case "o": stage.markOut()               // …to here
             case "w": stage.call("/film")             // whole film: every part in order, plays straight through
-            case "c": stage.continuous.toggle(); stage.mic.stringValue = stage.continuous ? "Carry on into the next part: ON" : "Carry on: OFF — stays on this clip"
+            case "c": stage.continuous.toggle(); stage.player.player?.actionAtItemEnd = stage.continuous ? .advance : .pause; stage.mic.stringValue = stage.continuous ? "Carry on into the next part: ON" : "Carry on: OFF — stays on this clip"
             default: break
             }
             return
@@ -433,14 +433,16 @@ final class StageLayer {
     init() {
         Self.glass(view, radius: 16)
         view.isHidden = true
-        player.controlsStyle = .none
-        player.player = AVPlayer()
+        player.controlsStyle = .floating      // visible play/pause + scrub: you can always stop it
+        player.showsFullScreenToggleButton = false
+        player.player = AVQueuePlayer()
         player.wantsLayer = true; player.layer?.cornerRadius = 11; player.layer?.masksToBounds = true
         caption.textColor = .white
         caption.font = .systemFont(ofSize: 15, weight: .medium)
         caption.maximumNumberOfLines = 3
         caption.lineBreakMode = .byWordWrapping
         view.addSubview(player); view.addSubview(caption)
+        player.addGestureRecognizer(NSClickGestureRecognizer(target: self, action: #selector(clickVideo)))
 
         Self.glass(bar, radius: 20)
         dot.wantsLayer = true; dot.layer?.cornerRadius = 4
@@ -453,6 +455,7 @@ final class StageLayer {
         timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in self?.poll() }
         startKaraoke()
     }
+    @objc func clickVideo() { togglePlay() }
     func setPlaceholder(_ t: String) {
         ask.placeholderAttributedString = NSAttributedString(string: t,
             attributes: [.foregroundColor: NSColor.white.withAlphaComponent(0.55), .font: NSFont.systemFont(ofSize: 15)])
@@ -509,7 +512,7 @@ final class StageLayer {
             DispatchQueue.main.async { self.heard.stringValue = heardLine }
             let line = !partial.isEmpty ? partial
                      : status == "asking" ? "Finding the moment…"
-                     : !pending.isEmpty ? pending
+                     : !pending.isEmpty ? pending + "   ⏎"
                      : status == "listening" ? "Ask anything — type, or just talk" : status
             DispatchQueue.main.async {
                 if !self.mic.stringValue.hasPrefix("Asking:") || status == "asking" || !partial.isEmpty { self.mic.stringValue = line }
@@ -524,26 +527,44 @@ final class StageLayer {
                                                  i: s["index"] as? Int ?? 0) }
         }.resume()
     }
+    /// One answer = the moment you asked for + the rest of that film queued behind it, played
+    /// gaplessly as one video. Nothing is swapped in until you ask again.
+    var parts: [[String: Any]] = []
+    var items: [AVPlayerItem] = []
     func play(_ a: [String: Any], url: URL, addr: String, n: Int, i: Int) {
         self.addr = addr
-        let p = player.player!
+        guard let p = player.player as? AVQueuePlayer else { return }
         if let b = boundary { p.removeTimeObserver(b); boundary = nil }
-        p.replaceCurrentItem(with: AVPlayerItem(url: url))
-        let cut = a["cut"] as? Bool ?? true
-        if !cut, let t0 = a["t0"] as? Double, let t1 = a["t1"] as? Double {   // whole film: play only the clip's range
-            p.seek(to: CMTime(seconds: t0, preferredTimescale: 600))
-            boundary = p.addBoundaryTimeObserver(forTimes: [NSValue(time: CMTime(seconds: t1, preferredTimescale: 600))],
-                                                 queue: .main) { [weak p] in p?.pause() }
-        }
+        p.pause(); p.removeAllItems()
+        var first = a; first["src"] = url.absoluteString
+        parts = [first] + (a["follow"] as? [[String: Any]] ?? [])
+        items = parts.compactMap { ($0["src"] as? String).flatMap(URL.init(string:)).map { AVPlayerItem(url: $0) } }
+        for it in items { p.insert(it, after: nil) }
+        p.actionAtItemEnd = continuous ? .advance : .pause
         let who = a["guest"] as? String ?? ""
-        let head = ((a["head"] as? Bool ?? false) ? "on camera" : "voice-over")
-                 + ((a["verified"] as? Bool ?? false) ? " · real words" : " · text unverified")
-        let isFilm = a["film"] as? Bool ?? false
-        continuous = isFilm || continuous
-        let where_ = isFilm ? "film part \(i + 1)/\(n)" : (a["context"] as? Bool ?? false) ? "before/after" : "\(i + 1)/\(n)"
-        prefix = "\(who) · \(where_) · \(head)\n"
+        let head = (a["head"] as? Bool ?? false) ? "on camera" : "voice-over"
+        prefix = "\(who) · answer \(i + 1)/\(n) · \(head)\n"
+        setPart(0)
+        view.isHidden = false
+        if let sv = view.superview { layout(in: sv.bounds) }
+        // Start where the asked words are spoken (the start of that sentence), else at a whole sentence.
+        var t = 0.0
+        if wordTimes.count == words.count, !words.isEmpty {
+            if let at = a["at"] as? Int, at < words.count { t = wordTimes[sentence(at: at).0].0 }
+            else if let k = (1..<max(1, words.count / 3)).first(where: { Self.ends(words[$0 - 1]) }) { t = wordTimes[k].0 }
+        }
+        let start = max(0, t - 0.15)
+        Task { @MainActor in
+            if start > 0 { await p.seek(to: CMTime(seconds: start, preferredTimescale: 600)) }
+            p.play()
+        }
+    }
+    /// Load words + timing for part k of the queue (called when the queue moves on).
+    func setPart(_ k: Int) {
+        guard k < parts.count else { return }
+        currentPart = k
+        let a = parts[k]
         words = (a["text"] as? String ?? "").split(separator: " ").map(String.init)
-        // Real word times (from the clip's own audio) when the host has them: exact karaoke.
         let wt = (a["words"] as? [[Any]] ?? []).compactMap { r -> (String, Double, Double)? in
             guard r.count == 3, let w = r[0] as? String, let t0 = r[1] as? Double, let t1 = r[2] as? Double else { return nil }
             return (w, t0, t1)
@@ -551,33 +572,10 @@ final class StageLayer {
         if !wt.isEmpty && wt.count != words.count { words = wt.map { $0.0 } }
         wordTimes = wt.map { ($0.1, $0.2) }
         verified = a["verified"] as? Bool ?? false
-        clipCut = cut; clipT0 = a["t0"] as? Double ?? 0; clipT1 = a["t1"] as? Double ?? 0
+        clipCut = a["cut"] as? Bool ?? true; clipT0 = a["t0"] as? Double ?? 0; clipT1 = a["t1"] as? Double ?? 0
         paint(-1)
-        view.isHidden = false
-        if let sv = view.superview { layout(in: sv.bounds) }
-        // Start at the first whole sentence (skip a leading half-sentence fragment).
-        if (a["context"] as? Bool ?? false) || (a["film"] as? Bool ?? false) {
-            p.play()   // carrying on through the film: play the next part from its start, seamlessly
-        } else if clipCut && wordTimes.count == words.count, let at = a["at"] as? Int, at < words.count {
-            // Precise: start at the sentence in which the asked word is spoken.
-            let (s0, _) = sentence(at: at)
-            let t = max(0, wordTimes[s0].0 - 0.15)
-            Task { @MainActor in await p.seek(to: CMTime(seconds: t, preferredTimescale: 600)); p.play() }
-        } else if clipCut && wordTimes.count == words.count, let k = (1..<max(1, words.count / 3)).first(where: { Self.ends(words[$0 - 1]) }) {
-            let at = max(0, wordTimes[k].0 - 0.1)
-            Task { @MainActor in await p.seek(to: CMTime(seconds: at, preferredTimescale: 600)); p.play() }
-        } else if let k = (1..<max(1, words.count / 3)).first(where: { Self.ends(words[$0 - 1]) }) {
-            let total = Double(words.reduce(0) { $0 + $1.count + 1 })
-            let frac = Double(words[..<k].reduce(0) { $0 + $1.count + 1 }) / total
-            let cutNow = cut, t0 = clipT0, t1 = clipT1
-            Task { @MainActor in
-                var a = t0, b = t1
-                if cutNow, let d = try? await p.currentItem?.asset.load(.duration) { a = 0; b = d.seconds }
-                if b > a { await p.seek(to: CMTime(seconds: a + (b - a) * frac, preferredTimescale: 600)) }
-                p.play()
-            }
-        } else { p.play() }
     }
+    var currentPart = 0
 
     // ── karaoke: light the word being spoken (time ESTIMATED by character share — no word stamps) ──
     var prefix = "", words: [String] = [], clipCut = true, clipT0 = 0.0, clipT1 = 0.0
@@ -593,11 +591,13 @@ final class StageLayer {
         }
         NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: nil, queue: .main) { [weak self] n in
             guard let self, (n.object as? AVPlayerItem) === self.player.player?.currentItem, self.continuous else { return }
-            self.call(self.inFilm ? "/step?d=1" : "/context?d=1")
+            _ = n   // the queue carries on by itself; nothing to ask the host
         }
     }
     func follow(_ t: Double) {
-        guard !words.isEmpty, let item = player.player?.currentItem else { return }
+        guard let item = player.player?.currentItem else { return }
+        if let k = items.firstIndex(where: { $0 === item }), k != currentPart { setPart(k) }   // queue moved on
+        guard !words.isEmpty else { return }
         if clipCut && wordTimes.count == words.count {          // exact
             var lit = -1
             for (k, w) in wordTimes.enumerated() where t >= w.0 - 0.05 { lit = k }
@@ -689,7 +689,13 @@ final class AskDelegate: NSObject, NSTextFieldDelegate {
     weak var stage: StageLayer?
     init(stage: StageLayer) { self.stage = stage }
     func control(_ c: NSControl, textView: NSTextView, doCommandBy sel: Selector) -> Bool {
-        if sel == #selector(NSResponder.insertNewline(_:)) { stage?.submit(); return true }
+        if sel == #selector(NSResponder.insertNewline(_:)) {
+            // Enter with an empty field sends what you SAID (shown in the field); otherwise what you typed.
+            if stage?.ask.stringValue.trimmingCharacters(in: .whitespaces).isEmpty ?? true {
+                stage?.call("/answer"); c.window?.makeFirstResponder(c.window?.contentView)
+            } else { stage?.submit() }
+            return true
+        }
         if sel == #selector(NSResponder.cancelOperation(_:)) {
             stage?.ask.stringValue = ""; c.window?.makeFirstResponder(c.window?.contentView); return true
         }

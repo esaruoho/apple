@@ -29,7 +29,7 @@ ap.add_argument("--no-open", action="store_true")
 A = ap.parse_args()
 
 S = {"guest": A.guest, "voices": {}, "partial": "", "pending": [], "mirror": None,
-     "transcript": [], "answer": None, "answers": [], "index": 0, "auto": True, "query": "", "status": "starting", "seq": 0}
+     "transcript": [], "answer": None, "answers": [], "index": 0, "auto": False, "query": "", "status": "starting", "seq": 0}
 lock = threading.Lock()
 mirror_seen = CLIPS.stat().st_mtime if CLIPS.exists() else 0
 LOG.mkdir(parents=True, exist_ok=True)
@@ -205,12 +205,10 @@ def listen():
         with lock:
             # While the glass is playing a clip, the mic hears the CLIP, not you: route it to "heard"
             # (shown under the video), never into your question, never auto-answer.
-            video = time.time() - S.get("_playing_seen", 0) < 4.0   # a clip is on: never jump away from it
-            if "partial" in ev and video: S["heard_partial"] = ev["partial"]; S["partial"] = ""
-            elif "final" in ev and video:
-                S["heard_partial"] = ""
-                S["heard"] = (S.get("heard", []) + [ev["final"]])[-6:]
-                record("heard", text=ev["final"])
+            video = time.time() - S.get("_playing_seen", 0) < 6.0   # a clip is on: never jump away from it
+            if video and ("partial" in ev or "final" in ev):
+                S["partial"] = ""          # the clip's own speech: never dictation, simply dropped
+                continue
             elif "partial" in ev: S["partial"] = ev["partial"]
             elif "final" in ev:
                 t = ev["final"]; S["partial"] = ""
@@ -225,7 +223,13 @@ def listen():
             bump()
     S["status"] = "listener stopped"; bump()
 
+_asking = threading.Lock()
 def answer():
+    if not _asking.acquire(blocking=False): return {"busy": True}   # one question at a time
+    try: return _answer()
+    finally: _asking.release()
+
+def _answer():
     global mirror_seen
     with lock:
         q = " ".join(S["pending"]).strip()
@@ -259,6 +263,8 @@ def answer():
         if x.get("words"): x["at"] = locate(x, q)
     with lock:
         ans = (matching_reels(guest, q) + cand)[:10]
+    if ans: ans[0]["follow"] = follow_of(ans[0])
+    with lock:
         for x in ans:
             if not x.get("reel"): x["src"] = A.freezeflow + x["local"] if x.get("local") else None
             x["guest"] = S["voices"].get(guest, guest); x["question"] = q
@@ -427,6 +433,24 @@ def film():
     record("film", guest=guest, work=a["work"], parts=len(seq))
     return {"parts": len(seq), "at": pos}
 
+def follow_of(a, n=60):
+    """The parts of the same film that come AFTER this answer, so the glass can queue them and play
+    on gaplessly like one video (no host round-trips, nothing swaps underneath you)."""
+    if not (a and FF) or a.get("reel"): return []
+    guest = a["voice"]
+    idx, (index, _) = FF._voice_index(guest)
+    same = sorted((w for w in index["clips"] if Path(str(w.get("media", ""))).stem == a["work"]),
+                  key=lambda w: float(w["start"]))
+    pos = min(range(len(same)), key=lambda i: abs(float(same[i]["start"]) - a["t0"]), default=None)
+    if pos is None: return []
+    out = []
+    for w in same[pos + 1: pos + 1 + n]:
+        c = FF._voice_clip(guest, idx, w)
+        if not c.get("local"): continue
+        c["src"] = A.freezeflow + c["local"]; truthful(c)
+        out.append({k: c.get(k) for k in ("src", "text", "words", "cut", "t0", "t1", "verified")})
+    return out
+
 def context(d):
     """The clip just before / after the current one in the same film (before & after the answer)."""
     with lock: a = S["answer"]
@@ -454,7 +478,10 @@ def fully_culled(x):
 def step(d):
     with lock:
         if not S["answers"]: return {}
-        S["index"] = (S["index"] + d) % len(S["answers"]); S["answer"] = S["answers"][S["index"]]; bump()
+        S["index"] = (S["index"] + d) % len(S["answers"]); a = S["answers"][S["index"]]
+    if "follow" not in a: a["follow"] = follow_of(a)
+    with lock:
+        S["answer"] = a; bump()
         return {"index": S["index"]}
 
 def cull(q):
