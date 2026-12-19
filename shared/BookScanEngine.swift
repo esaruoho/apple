@@ -217,6 +217,40 @@ final class BookScanEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDelega
         capture(cg, quickWords: quick)
     }
 
+    /// A deliberate photo (e.g. the iPhone's own shutter): no steadiness or duplicate check —
+    /// find the page, flatten it, turn it upright, add it. Runs off the caller's thread.
+    func addStill(_ photo: CGImage) {
+        ocrQueue.async {   // serialise with OCR/PDF work
+            let input = CIImage(cgImage: photo)
+            let seg = VNDetectDocumentSegmentationRequest()
+            try? VNImageRequestHandler(ciImage: input).perform([seg])
+            var img = input
+            if let q = seg.results?.first, q.confidence > 0.5 {
+                let qd = [q.topLeft, q.topRight, q.bottomRight, q.bottomLeft]
+                if BookScanText.polygonArea(qd) >= 0.12 {
+                    let ext = input.extent
+                    func px(_ p: CGPoint) -> CIVector { CIVector(x: p.x * ext.width, y: p.y * ext.height) }
+                    img = input.applyingFilter("CIPerspectiveCorrection", parameters: [
+                        "inputTopLeft": px(qd[0]), "inputTopRight": px(qd[1]),
+                        "inputBottomRight": px(qd[2]), "inputBottomLeft": px(qd[3])])
+                }
+            }
+            guard let raw = self.ci.createCGImage(img, from: img.extent) else { return }
+            let (cg, quick) = BookScanText.upright(raw)
+            self.log("still: \(photo.width)×\(photo.height) → page \(cg.width)×\(cg.height), \(quick.count) lines")
+            DispatchQueue.global().async { self.capture(cg, quickWords: []) }
+        }
+    }
+
+    /// Load a photo file (HEIC/JPEG/…) applying its EXIF orientation; longest side capped at maxPixels.
+    static func loadPhoto(_ url: URL, maxPixels: Int = 6000) -> CGImage? {
+        guard let src = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        let opts: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
+                                     kCGImageSourceCreateThumbnailWithTransform: true,
+                                     kCGImageSourceThumbnailMaxPixelSize: maxPixels]
+        return CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary)
+    }
+
     // ---- pages out ----
     private func capture(_ cg: CGImage, quickWords: Set<String>) {
         let n = pagesCount + 1

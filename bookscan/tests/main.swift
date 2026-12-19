@@ -49,5 +49,13 @@ check(txt.contains("permalloy") && txt.lowercased().contains("hysteresis"), "TXT
 check(FileManager.default.fileExists(atPath: e.pdfURL.path), "PDF written")
 let jpgs = (try? FileManager.default.contentsOfDirectory(atPath: e.pagesDir.path)) ?? []
 check(jpgs.filter { $0.hasSuffix(".jpg") }.count == 2, "2 page JPEGs on disk")
+// addStill: a deliberate photo is always added (no steadiness / duplicate check)
+let s2 = BookScanEngine(bookName: "still", outRoot: out)
+let ctxImg = CIContext().createCGImage(p1, from: p1.extent)!
+s2.addStill(ctxImg); s2.addStill(ctxImg)
+s2.ocrQueue.sync {}; Thread.sleep(forTimeInterval: 0.5); s2.finish()
+check(s2.pagesCount == 2, "addStill adds every photo (got \(s2.pagesCount))")
+let t2 = (try? String(contentsOf: s2.txtURL, encoding: .utf8)) ?? ""
+check(t2.contains("permalloy"), "addStill page is OCR'd into the TXT")
 try? FileManager.default.removeItem(atPath: out)
 print(fails == 0 ? "ALL PASS" : "\(fails) FAILED"); exit(fails == 0 ? 0 : 1)

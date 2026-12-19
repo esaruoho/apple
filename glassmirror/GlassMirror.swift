@@ -31,6 +31,38 @@ final class Camera: ObservableObject {
     /// Fixed geometry, never brightness (a page can itself be dark). Normalised, origin bottom-left.
     static let cameraAppViewfinder = CGRect(x: 0, y: 0.25, width: 1, height: 0.63)
 
+    // Photo mode (iPhone screen is the source): the screen is only the VIEWFINDER. You press the
+    // iPhone's shutter; bin/iphone-import --watch pulls the full-quality original over USB
+    // (ImageCaptureCore) and it goes to engine.addStill. Screen pixels are never scanned —
+    // they carry the Camera app's grid/buttons and are ~1000 px (analysis/bookscan-screen-capture-junk-2026-12-19.md).
+    private var importer: Process?
+    private var photoMode = false
+    private let importDir = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("glassmirror-import")
+
+    private func runImporter() {
+        guard scanning, photoMode else { return }
+        try? FileManager.default.createDirectory(at: importDir, withIntermediateDirectories: true)
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: NSHomeDirectory() + "/work/apple/bin/iphone-import")
+        p.arguments = ["--watch", importDir.path]
+        let out = Pipe(); p.standardOutput = out; p.standardError = FileHandle.nullDevice
+        p.terminationHandler = { _ in
+            let data = out.fileHandleForReading.readDataToEndOfFile()
+            let paths = String(decoding: data, as: UTF8.self).split(separator: "\n").map(String.init)
+            for path in paths where FileManager.default.fileExists(atPath: path) {
+                if let cg = BookScanEngine.loadPhoto(URL(fileURLWithPath: path)) {
+                    DispatchQueue.main.async { self.scanStatus = "📥 Reading the photo…" }
+                    self.engine?.addStill(cg)
+                }
+                try? FileManager.default.removeItem(atPath: path)
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { self.runImporter() }   // wait for the next shot
+        }
+        do { try p.run(); importer = p } catch {
+            DispatchQueue.main.async { self.scanStatus = "⚠️ iphone-import could not start" }
+        }
+    }
+
     func startScan() {
         let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd-HHmmss"
         let e = BookScanEngine(bookName: "book-" + f.string(from: Date()),
@@ -39,7 +71,16 @@ final class Camera: ObservableObject {
         e.onStatus = { s, _ in DispatchQueue.main.async { self.scanStatus = s.trimmingCharacters(in: .whitespacesAndNewlines) } }
         e.onCapture = { _, n in DispatchQueue.main.async { self.scanPages = n } }
         engine = e
-        scanPages = 0; scanStatus = "📖 Show me a page"; scanning = true
+        scanPages = 0; scanning = true
+        photoMode = isScreenDevice
+        if photoMode {
+            scanStatus = "📷 Frame the page on the iPhone, press its shutter"
+            e.onStatus = { s, _ in DispatchQueue.main.async {
+                self.scanStatus = s.hasPrefix("📸") ? "✅ Page \(e.pagesCount) — next page, press the shutter" : s } }
+            runImporter()
+            return
+        }
+        scanStatus = "📖 Show me a page"
         videoOut.alwaysDiscardsLateVideoFrames = true
         videoOut.setSampleBufferDelegate(e, queue: frameQ)
         q.async {
@@ -53,6 +94,7 @@ final class Camera: ObservableObject {
     func togglePause() { engine?.togglePause() }
     func finishScan() {
         videoOut.setSampleBufferDelegate(nil, queue: nil)
+        photoMode = false; importer?.terminate(); importer = nil
         guard let e = engine else { return }
         engine = nil; scanning = false
         DispatchQueue.global(qos: .userInitiated).async {
@@ -215,9 +257,6 @@ struct ContentView: View {
                 } else {
                     Button("Scan Book") { camera.startScan() }
                 }
-                if camera.isScreenDevice {
-                    Toggle("Ignore iPhone Camera App Buttons", isOn: $camera.cropChrome)
-                }
                 Divider()
                 Section("Camera") {
                     ForEach(camera.devices, id: \.uniqueID) { d in
@@ -245,7 +284,7 @@ struct ContentView: View {
                 AppHelpView(appName: "GlassMirror",
                             tagline: "A mirror in a pane of Liquid Glass. Nothing else.",
                             usage: [("hand.draw", "Drag anywhere to move it; drag an edge to resize"),
-                                    ("book", "Right-click ▸ Scan Book: hold each page still in the mirror; it is captured, read and added to a searchable PDF (~/Documents/BookScan). Finish Scan opens the PDF. With an iPhone screen, frame and focus in the iPhone Camera app."),
+                                    ("book", "Right-click ▸ Scan Book. iPhone screen showing: frame + focus in the iPhone Camera app and press ITS shutter — the full-quality photo comes over USB and becomes the next page. Any other camera: hold each page still. Finish Scan opens the searchable PDF (~/Documents/BookScan)."),
                                     ("rotate.right", "Right-click: Rotate Left/Right turns a sideways phone upright and stays that way — remembered per camera. Show Whole Picture stops cropping (e.g. a full book page)."),
                                     ("camera", "Right-click: Flip on/off (webcam starts flipped, a phone does not — text reads right), and pick the camera — webcam, USB camera, Continuity Camera iPhone, or a USB-wired iPhone screen. A newly plugged device takes over by itself.")],
                             note: "Liquid Glass needs macOS 26; older macOS shows a frosted frame.")

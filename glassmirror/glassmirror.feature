@@ -54,11 +54,15 @@ Feature: GlassMirror — a mirror in a pane of Liquid Glass, nothing else
     And Finish Scan writes the PDF and opens it (an empty scan folder is removed)
     # one app owns the phone, so viewing and scanning no longer fight over it
 
-  @untested
-  Scenario: iPhone Camera app buttons are ignored on a phone-screen feed
-    Given the source is the iPhone screen and "Ignore iPhone Camera App Buttons" is on
-    Then only y 0.25–0.88 of the frame (the viewfinder) is analysed
-    # geometry guessed for an iPhone 16 Pro in portrait — tune after the first real scan
+  @built
+  Scenario: iPhone screen = viewfinder only; the iPhone's shutter takes the page
+    Given the source is the iPhone screen and I choose Scan Book
+    When I frame + focus in the iPhone Camera app and press its shutter
+    Then bin/iphone-import --watch pulls the full-quality original over USB (ImageCaptureCore)
+    And BookScanEngine.addStill flattens, uprights, OCRs and appends it as the next page
+    # bug 2026-12-19: scanning the screen pixels gave junk — Camera app grid, focus brackets,
+    # zoom buttons, finger, ~1000 px (analysis/bookscan-screen-capture-junk-2026-12-19.md).
+    # verified: iphone-import works while GlassMirror shows the phone screen; a full book run is still to do.
 
   @untested
   Scenario: Run on the Mini (macOS 26) to see real Liquid Glass

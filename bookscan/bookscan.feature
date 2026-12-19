@@ -64,3 +64,8 @@ Feature: Wave the iPhone at book pages and get a live, searchable PDF
   @built
   Scenario: Fixed-geometry crop for the iPhone Camera app (engine.cropRect)
     Then frames can be cropped to a normalised rect before analysis (never by brightness)
+
+  @sim-verified
+  Scenario: addStill — a deliberate photo always becomes a page
+    Then BookScanEngine.addStill skips steadiness/duplicate checks, flattens, uprights and OCRs it
+    And bookscan/tests/run.sh checks it (10/10 pass, 2026-12-19)
