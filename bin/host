@@ -1,0 +1,137 @@
+#!/usr/bin/env python3
+"""host — the talk show. You are the host: you talk, it is transcribed on-device, and the
+videosynthesizer (freezeflow's filmed voices) answers with a clip from the vault.
+
+    host [--guest tom-bearden] [--port 8790] [--freezeflow http://127.0.0.1:8765] [--locale en-US]
+
+Opens the STAGE page. Space (or the Answer button) = "cut to the guest": everything you said since
+the last answer, plus the newest Mirror selection, goes to /api/ask; the top clip plays.
+Say a guest's name first ("Dollard, ...") to bring them on stage. Zero tokens, all local.
+Report card: host/host.feature · design: analysis/talkshow-videosynth-loop-2026-12-19.md
+"""
+import argparse, json, re, subprocess, sys, threading, time, urllib.parse, urllib.request, webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent.parent / "host"
+CLIPS = Path.home() / "Library/Application Support/Mirror/clips.md"
+LOG = Path.home() / "Library/Application Support/Host"
+
+ap = argparse.ArgumentParser()
+ap.add_argument("--guest", default="tom-bearden")
+ap.add_argument("--port", type=int, default=8790)
+ap.add_argument("--freezeflow", default="http://127.0.0.1:8765")
+ap.add_argument("--locale", default="en-US")
+ap.add_argument("--no-open", action="store_true")
+A = ap.parse_args()
+
+S = {"guest": A.guest, "voices": {}, "partial": "", "pending": [], "mirror": None,
+     "transcript": [], "answer": None, "status": "starting", "seq": 0}
+lock = threading.Lock()
+mirror_seen = CLIPS.stat().st_mtime if CLIPS.exists() else 0
+LOG.mkdir(parents=True, exist_ok=True)
+SHOW = LOG / time.strftime("show-%Y-%m-%d-%H%M%S.jsonl")
+
+def bump(): S["seq"] += 1
+def record(kind, **kw):
+    with SHOW.open("a") as f: f.write(json.dumps({"t": time.time(), "op": kind, **kw}) + "\n")
+
+def ff(path):
+    with urllib.request.urlopen(A.freezeflow + path, timeout=20) as r: return json.load(r)
+
+def load_voices():
+    try: ff("/api/ask?q=" + urllib.parse.quote("__nobody__, hi"))
+    except urllib.error.HTTPError as e:
+        v = json.load(e).get("voices", [])
+        S["voices"] = {p: p.replace("-", " ").title() for p in v}
+    except Exception as e:
+        S["status"] = f"freezeflow not reachable at {A.freezeflow}: {e}"
+
+def last_mirror():
+    """Newest Mirror selection, only if made since the last answer."""
+    global mirror_seen
+    if not CLIPS.exists() or CLIPS.stat().st_mtime <= mirror_seen: return None
+    m = re.findall(r"```\n(.*?)\n```", CLIPS.read_text(), re.S)
+    return m[-1].strip() if m else None
+
+def guest_from(text):
+    """'Dollard, ...' or 'ask Dollard ...' brings that guest on stage."""
+    low = text.lower()
+    for pack in S["voices"]:
+        for name in {pack.replace("-", " "), pack.split("-")[-1]}:
+            if re.search(r"\b" + re.escape(name) + r"\b", low[:60]): return pack
+    return None
+
+def listen():
+    exe = HERE / "host-listen"
+    p = subprocess.Popen([str(exe), A.locale], stdout=subprocess.PIPE, text=True)
+    for line in p.stdout:
+        try: ev = json.loads(line)
+        except ValueError: continue
+        with lock:
+            if "partial" in ev: S["partial"] = ev["partial"]
+            elif "final" in ev:
+                t = ev["final"]; S["partial"] = ""
+                g = guest_from(t)
+                if g and g != S["guest"]: S["guest"] = g; record("guest", guest=g)
+                S["pending"].append(t); S["transcript"].append({"who": "host", "text": t})
+                record("said", text=t)
+            elif "ready" in ev: S["status"] = "listening"
+            elif "error" in ev: S["status"] = ev["error"]
+            S["mirror"] = last_mirror() or S["mirror"]
+            bump()
+    S["status"] = "listener stopped"; bump()
+
+def answer():
+    global mirror_seen
+    with lock:
+        q = " ".join(S["pending"]).strip()
+        sel = S["mirror"]
+        if sel: q = (q + " " if q else "") + sel
+        if not q: return {"error": "say something first"}
+        guest = S["guest"]; S["status"] = "asking"; bump()
+    name = S["voices"].get(guest, guest).split()[-1]
+    try: r = ff("/api/ask?q=" + urllib.parse.quote(f"{name}, {q}"))
+    except Exception as e: r = {"error": str(e)}
+    with lock:
+        S["pending"] = []; S["mirror"] = None
+        mirror_seen = CLIPS.stat().st_mtime if CLIPS.exists() else 0
+        a = (r.get("answers") or [None])[0]
+        if a:
+            S["answer"] = {**a, "src": A.freezeflow + a["local"] if a.get("local") else None,
+                           "guest": S["voices"].get(guest, guest), "question": q}
+            S["transcript"].append({"who": S["voices"].get(guest, guest), "text": a.get("text", "")})
+            record("answer", guest=guest, question=q, addr=a.get("addr"), score=a.get("score"))
+        else:
+            S["transcript"].append({"who": "stage", "text": r.get("error", "no clip found")})
+        S["status"] = "listening"; bump()
+    return r
+
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def _send(self, code, body, ctype="application/json"):
+        b = body if isinstance(body, bytes) else json.dumps(body).encode()
+        self.send_response(code); self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+    def do_GET(self):
+        u = urllib.parse.urlparse(self.path); q = dict(urllib.parse.parse_qsl(u.query))
+        if u.path == "/": return self._send(200, (HERE / "stage.html").read_bytes(), "text/html; charset=utf-8")
+        if u.path == "/state":
+            with lock: S["mirror"] = last_mirror() or S["mirror"]; return self._send(200, S)
+        if u.path == "/answer": return self._send(200, answer())
+        if u.path == "/guest":
+            with lock: S["guest"] = q.get("g", S["guest"]); bump(); record("guest", guest=S["guest"])
+            return self._send(200, {"guest": S["guest"]})
+        if u.path == "/clear":
+            with lock: S["pending"] = []; S["mirror"] = None; bump()
+            return self._send(200, {})
+        self._send(404, {"error": "no such route"})
+
+load_voices()
+threading.Thread(target=listen, daemon=True).start()
+srv = ThreadingHTTPServer(("127.0.0.1", A.port), H)
+url = f"http://127.0.0.1:{A.port}/"
+print(f"host: stage at {url}  (show log {SHOW})")
+if not A.no_open: webbrowser.open(url)
+try: srv.serve_forever()
+except KeyboardInterrupt: pass

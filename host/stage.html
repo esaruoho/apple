@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<!-- host stage — the talk show screen. Served by bin/host. Report card: host/host.feature -->
+<html><head><meta charset="utf-8"><title>Host · Stage</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #0b0d10; color: #e8e6e1; font: 16px -apple-system, system-ui, sans-serif;
+         display: grid; grid-template-columns: minmax(0,1fr) minmax(240px,30%); height: 100vh; }
+  #screen { display: flex; flex-direction: column; padding: 18px; gap: 12px; min-width: 0; }
+  #bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  #onair { background: #c62828; color: #fff; font-weight: 700; padding: 3px 10px; border-radius: 4px; letter-spacing: .08em; }
+  #onair.off { background: #333; color: #888; }
+  select, button { font: inherit; background: #1b1f25; color: inherit; border: 1px solid #333; border-radius: 6px; padding: 6px 10px; }
+  #answerBtn { background: #2e7d32; border-color: #2e7d32; font-weight: 600; }
+  #status { color: #8a9099; font-size: 13px; margin-left: auto; }
+  video { width: 100%; flex: 1; min-height: 200px; background: #000; border-radius: 8px; }
+  #caption { font-size: 16px; color: #f3e9c6; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  #mic { color: #9fd3ff; font-size: 20px; min-height: 1.4em; }
+  #queue { color: #ddd; font-size: 15px; }
+  #mirror { border-left: 3px solid #e0b400; padding-left: 8px; color: #e0d29a; font-family: ui-monospace, monospace;
+            font-size: 13px; white-space: pre-wrap; max-height: 7em; overflow: auto; }
+  #side { border-left: 1px solid #222; padding: 14px; overflow: auto; }
+  .line { margin: 0 0 10px; } .who { font-size: 12px; color: #8a9099; text-transform: uppercase; letter-spacing: .06em; }
+  .host .txt { color: #9fd3ff; } .guest .txt { color: #f3e9c6; }
+  kbd { background: #222; border: 1px solid #444; border-radius: 4px; padding: 0 5px; font-size: 13px; }
+</style></head>
+<body>
+<div id="screen">
+  <div id="bar">
+    <span id="onair" class="off">ON AIR</span>
+    <label>Guest <select id="guest"></select></label>
+    <button id="answerBtn" title="Space">Answer ▶︎ <kbd>Space</kbd></button>
+    <button id="clearBtn" title="Esc">Clear <kbd>Esc</kbd></button>
+    <span id="status"></span>
+  </div>
+  <video id="v" controls playsinline></video>
+  <div id="caption"></div>
+  <div id="mic"></div>
+  <div id="queue"></div>
+  <div id="mirror" hidden></div>
+</div>
+<div id="side"><div id="log"></div></div>
+<script>
+const $ = id => document.getElementById(id);
+let seq = -1, playing = null;
+function esc(s) { return String(s ?? "").replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c])); }
+async function poll() {
+  try {
+    const s = await (await fetch("/state")).json();
+    if (s.seq !== seq || $("guest").options.length === 0) render(s);
+  } catch (e) { $("status").textContent = "host not running"; }
+  setTimeout(poll, 300);
+}
+function render(s) {
+  seq = s.seq;
+  const g = $("guest");
+  if (g.options.length !== Object.keys(s.voices).length) {
+    g.innerHTML = Object.entries(s.voices).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join("");
+  }
+  g.value = s.guest;
+  $("status").textContent = s.status;
+  $("onair").className = s.status === "listening" || s.status === "asking" ? "" : "off";
+  $("mic").textContent = s.partial ? "🎙 " + s.partial : "";
+  $("queue").innerHTML = s.pending.length ? "<b>Your question:</b> " + esc(s.pending.join(" ")) : "";
+  $("mirror").hidden = !s.mirror; $("mirror").textContent = s.mirror ? "From the mirror:\n" + s.mirror : "";
+  $("log").innerHTML = s.transcript.slice(-60).map(l =>
+    `<div class="line ${l.who === "host" ? "host" : "guest"}"><div class="who">${esc(l.who === "host" ? "You" : l.who)}</div><div class="txt">${esc(l.text)}</div></div>`).join("");
+  $("side").scrollTop = 1e9;
+  const a = s.answer;
+  if (a && a.addr !== playing) {
+    playing = a.addr;
+    $("caption").textContent = `${a.guest}: “${a.text}”`;
+    if (a.src) { $("v").src = a.src; $("v").play().catch(() => {}); }
+    else if (a.youtube) { $("caption").textContent += "  (only on YouTube: " + a.youtube + ")"; }
+  }
+}
+$("answerBtn").onclick = () => fetch("/answer");
+$("clearBtn").onclick = () => fetch("/clear");
+$("guest").onchange = e => fetch("/guest?g=" + encodeURIComponent(e.target.value));
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "SELECT") return;
+  if (e.code === "Space") { e.preventDefault(); fetch("/answer"); }
+  if (e.code === "Escape") fetch("/clear");
+});
+poll();
+</script>
+</body></html>
