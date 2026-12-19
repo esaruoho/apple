@@ -71,7 +71,8 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self, body=True):
         path = unquote(self.path.split("?", 1)[0])
         if path == "/health":
-            return self._small(200, b"ok", "text/plain")
+            with _lock: n = (len(set(map(str, _films.values()))), len(set(map(str, _words.values()))))
+            return self._small(200, f"ok films={n[0]} transcripts={n[1]}".encode(), "text/plain")
         if path == "/films":
             with _lock:
                 seen = {str(p): p for p in _films.values()}
