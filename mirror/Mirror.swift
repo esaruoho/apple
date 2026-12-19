@@ -377,6 +377,7 @@ final class GlassView: NSView, ImageAnalysisOverlayViewDelegate {
                 let log = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
                     .appendingPathComponent("Mirror/hue.log")
                 try? ("\(Date())\nSELECTION:\n\(t)\nHUE:\n\(md)\n\n").write(to: log, atomically: true, encoding: .utf8)
+                if st.viewerMode { st.toggleViewer() }            // viewer mode hides the panel
                 st.replyPanel.superview?.addSubview(st.replyPanel)   // above the frozen-glass overlays, like ⌥R
                 st.showReply(["t": Date().timeIntervalSince1970, "hist": [
                     ["who": "you", "text": "Hue: " + first],
@@ -565,7 +566,7 @@ final class StageLayer {
     let subtitle = NSTextField(wrappingLabelWithString: "")
     /// Ask mode (the mirror) by default; ⌥E switches to the editor (full transcript, select, trim, keep).
     var editorMode = UserDefaults.standard.bool(forKey: "editorMode")
-    var viewerMode = UserDefaults.standard.bool(forKey: "viewerMode")
+    var viewerMode = false   // never restored at launch: Mirror boots as the glass, not an empty player
     @objc func toggleViewer() {
         viewerMode.toggle(); UserDefaults.standard.set(viewerMode, forKey: "viewerMode")
         if !viewerMode { bar.isHidden = false }
@@ -853,6 +854,7 @@ final class StageLayer {
         }
     }
     var agentSelection: String?
+    var firstPoll = true
     func askAgent(selection: String, question: String) {
         var c = URLComponents(string: base + "/agent")!
         c.queryItems = [URLQueryItem(name: "sel", value: selection), URLQueryItem(name: "q", value: question)]
@@ -921,6 +923,7 @@ final class StageLayer {
             }
             guard let a = s["answer"] as? [String: Any], let ad = a["addr"] as? String, ad != self.addr,
                   let src = a["src"] as? String, let url = URL(string: src) else { return }
+            if self.firstPoll { self.firstPoll = false; self.addr = ad; return }   // a ▶ left over from before launch never auto-plays
             if !self.expectAnswer && (a["kind"] as? String) != "play" { return }   // ▶ links always play; otherwise only answers to what YOU asked here; otherwise the playlist stays
             DispatchQueue.main.async { self.play(a, url: url, addr: ad, n: (s["answers"] as? [Any])?.count ?? 0,
                                                  i: s["index"] as? Int ?? 0) }

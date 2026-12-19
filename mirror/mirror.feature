@@ -131,3 +131,9 @@ Feature: Mirror — a piece of glass showing the live screen behind it
     Given text selected on the glass
     Then bin/hue --md runs on the selection (zero token)
     And the reply panel shows the lines word for word with a "↳ date · who · [thread](url) · [🎥 video](url)" line under each
+
+  @built @hw-verified
+  Scenario: launch never opens a broken/empty video (2026-12-19)
+    Given the host still holds a ▶ "play" answer from an earlier session, and viewerMode was saved as on
+    When Mirror launches
+    Then it shows the glass with only the ask capsule: viewer mode is not restored, and the first poll's leftover answer is ignored
