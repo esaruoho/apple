@@ -472,6 +472,8 @@ final class StageLayer {
         let busy = r["busy"] as? Bool ?? false
         let q = r["q"] as? String ?? "", text = r["text"] as? String ?? ""
         let t = NSMutableAttributedString()
+        t.append(NSAttributedString(string: "Claude (claude -p on this Mac, no archive access) · Esc closes\n",
+            attributes: [.font: NSFont.systemFont(ofSize: 11, weight: .medium), .foregroundColor: NSColor.white.withAlphaComponent(0.45)]))
         if !q.isEmpty { t.append(NSAttributedString(string: q + "\n\n", attributes: [.font: NSFont.systemFont(ofSize: 12, weight: .semibold),
                                                                                 .foregroundColor: NSColor.white.withAlphaComponent(0.6)])) }
         t.append(NSAttributedString(string: busy ? "Thinking…" : text, attributes: [.font: NSFont.systemFont(ofSize: 15),
