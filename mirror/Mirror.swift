@@ -365,7 +365,7 @@ final class GlassView: NSView {
             case "k": stage.togglePlay()
             case "v": stage.view.isHidden.toggle()
             case "x": stage.call("/cull?film=1")
-            case "s": stage.reelSentence()          // keep this sentence as a Reel
+            case "s": if !stage.keepSelectionAsAnswer() { stage.reelSentence() }          // keep this sentence as a Reel
             case "i": stage.markIn()                // reel from here…
             case "o": stage.markOut()               // …to here
             case "w": stage.call("/film")             // whole film: every part in order, plays straight through
@@ -775,13 +775,35 @@ final class StageLayer {
     /// Film time of the playhead: clips play from their own 0, the full film plays in film time.
     func filmTime(_ t: Double) -> Double { filmMode || !clipCut ? t : clipT0 + t }
     var litWord = -2
+    var lineRanges: [NSRange] = [], builtKey = ""
+    let ps: NSParagraphStyle = { let p = NSMutableParagraphStyle(); p.paragraphSpacing = 8; return p }()
+    func lineAttrs(_ i: Int, k: Int) -> [NSAttributedString.Key: Any] {
+        [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.white.withAlphaComponent(i < k ? 0.45 : 0.65),
+         .paragraphStyle: ps, .link: "goto:\(filmLines[i].0)"]
+    }
+    /// Draw the whole transcript ONCE per film; afterwards only the spoken line is restyled,
+    /// so a selection you are making is never wiped.
+    func buildTranscript() {
+        let t = NSMutableAttributedString(); lineRanges = []
+        for (i, l) in filmLines.enumerated() {
+            t.append(NSAttributedString(string: String(format: "%d:%02d  ", Int(l.0) / 60, Int(l.0) % 60), attributes:
+                [.font: NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .regular), .foregroundColor: NSColor.white.withAlphaComponent(0.4),
+                 .paragraphStyle: ps, .link: "goto:\(l.0)"]))
+            let r = NSRange(location: t.length, length: (l.2 as NSString).length)
+            t.append(NSAttributedString(string: l.2 + "\n", attributes: lineAttrs(i, k: Int.max)))
+            lineRanges.append(r)
+        }
+        sideText.linkTextAttributes = [.cursor: NSCursor.pointingHand]
+        sideText.textStorage?.setAttributedString(t)
+        builtKey = filmKey; litLine = -2; litWord = -2
+    }
     func paintLines(_ ft: Double) {
-        guard !filmLines.isEmpty else { return }
+        guard !filmLines.isEmpty, let ts = sideText.textStorage else { return }
+        if builtKey != filmKey || lineRanges.count != filmLines.count { buildTranscript() }
         let k = filmLines.lastIndex(where: { $0.0 <= ft + 0.05 }) ?? -1
-        // karaoke inside the current line: the word by its share of the line's time
-        var wk = -1, ws: [String] = []
-        if k >= 0 {
-            let l = filmLines[k]; ws = l.2.split(separator: " ").map(String.init)
+        var wk = -1
+        if k >= 0 {    // karaoke inside the line: the word by its share of the line's time
+            let l = filmLines[k], ws = l.2.split(separator: " ")
             let f = min(1, max(0, (ft - l.0) / max(0.1, l.1 - l.0)))
             let total = Double(ws.reduce(0) { $0 + $1.count + 1 }); var acc = 0.0
             wk = ws.count - 1
@@ -789,41 +811,58 @@ final class StageLayer {
         }
         if k == litLine && wk == litWord { return }
         let lineChanged = k != litLine
-        litLine = k; litWord = wk
-        let t = NSMutableAttributedString(), base = NSColor.white
-        let ps = NSMutableParagraphStyle(); ps.paragraphSpacing = 8
-        var litRange = NSRange(location: 0, length: 0)
-        for (i, l) in filmLines.enumerated() {
-            let start = t.length, link = "goto:\(l.0)"
-            t.append(NSAttributedString(string: String(format: "%d:%02d  ", Int(l.0) / 60, Int(l.0) % 60), attributes:
-                [.font: NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .regular), .foregroundColor: base.withAlphaComponent(0.4),
-                 .paragraphStyle: ps, .link: link]))
-            if i == k {
-                for (j, w) in ws.enumerated() {
-                    var at: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 15, weight: j == wk ? .bold : .medium),
-                        .foregroundColor: base.withAlphaComponent(j <= wk ? 1 : 0.8), .paragraphStyle: ps, .link: link]
-                    if j == wk { at[.underlineStyle] = NSUnderlineStyle.thick.rawValue; at[.underlineColor] = NSColor.systemYellow }
-                    t.append(NSAttributedString(string: w + (j == ws.count - 1 ? "\n" : " "), attributes: at))
-                }
-                litRange = NSRange(location: start, length: t.length - start)
-            } else {
-                t.append(NSAttributedString(string: l.2 + "\n", attributes: [.font: NSFont.systemFont(ofSize: 13),
-                    .foregroundColor: base.withAlphaComponent(i < k ? 0.45 : 0.65), .paragraphStyle: ps, .link: link]))
+        ts.beginEditing()
+        if lineChanged && litLine >= 0 && litLine < lineRanges.count { ts.setAttributes(lineAttrs(litLine, k: k), range: lineRanges[litLine]) }
+        if k >= 0 {
+            let r = lineRanges[k], ns = filmLines[k].2 as NSString, link = "goto:\(filmLines[k].0)"
+            ts.setAttributes([.font: NSFont.systemFont(ofSize: 15, weight: .medium), .foregroundColor: NSColor.white.withAlphaComponent(0.8),
+                              .paragraphStyle: ps, .link: link], range: r)
+            var loc = 0, j = 0
+            for w in ns.components(separatedBy: " ") {
+                let wr = NSRange(location: r.location + loc, length: (w as NSString).length)
+                if j <= wk { ts.addAttribute(.foregroundColor, value: NSColor.white, range: wr) }
+                if j == wk { ts.addAttributes([.font: NSFont.systemFont(ofSize: 15, weight: .bold),
+                                               .underlineStyle: NSUnderlineStyle.thick.rawValue, .underlineColor: NSColor.systemYellow], range: wr) }
+                loc += wr.length + 1; j += 1
             }
         }
-        sideText.linkTextAttributes = [.cursor: NSCursor.pointingHand]
-        sideText.textStorage?.setAttributedString(t)
-        // keep the spoken line in the MIDDLE: the sentences before it above, the ones after below
-        if k >= 0, lineChanged || true, let lm = sideText.layoutManager, let tc = sideText.textContainer {
+        ts.endEditing()
+        litLine = k; litWord = wk
+        // keep the spoken line in the MIDDLE — unless you are selecting text in the sidebar
+        if k >= 0, lineChanged, sideText.selectedRange().length == 0, let lm = sideText.layoutManager, let tc = sideText.textContainer {
             lm.ensureLayout(for: tc)
-            let g = lm.glyphRange(forCharacterRange: litRange, actualCharacterRange: nil)
-            let r = lm.boundingRect(forGlyphRange: g, in: tc)
+            let rr = lm.boundingRect(forGlyphRange: lm.glyphRange(forCharacterRange: lineRanges[k], actualCharacterRange: nil), in: tc)
             let vis = sideScroll.contentView.bounds.height
-            let y = max(0, min(r.midY + sideText.textContainerInset.height - vis / 2, sideText.frame.height - vis))
+            let y = max(0, min(rr.midY + sideText.textContainerInset.height - vis / 2, sideText.frame.height - vis))
             sideScroll.contentView.scroll(to: NSPoint(x: 0, y: y)); sideScroll.reflectScrolledClipView(sideScroll.contentView)
         }
     }
-
+    /// Film time at a character of the sidebar text: its line's t0 + its share of the line.
+    func filmTimeAt(_ c: Int) -> Double? {
+        guard let i = lineRanges.lastIndex(where: { $0.location <= c }) else { return nil }
+        let r = lineRanges[i], l = filmLines[i]
+        let f = min(1, max(0, Double(c - r.location) / Double(max(1, r.length))))
+        return l.0 + f * (l.1 - l.0)
+    }
+    /// The text selected in the sidebar → a hand-picked answer for this guest + film (host /pick).
+    /// Text in the ask box at that moment is kept as the question it answers.
+    @discardableResult func keepSelectionAsAnswer() -> Bool {
+        let sel = sideText.selectedRange()
+        guard sel.length > 0, filmKey.contains("/"), let t0 = filmTimeAt(sel.location),
+              let t1 = filmTimeAt(sel.location + sel.length) else { return false }
+        let text = ((sideText.string as NSString).substring(with: sel))
+            .components(separatedBy: .newlines).map { $0.replacingOccurrences(of: #"^\d+:\d\d\s+"#, with: "", options: .regularExpression) }
+            .joined(separator: " ").trimmingCharacters(in: .whitespaces)
+        let parts = filmKey.split(separator: "/", maxSplits: 1).map(String.init)
+        var c = URLComponents(string: base + "/pick")!
+        c.queryItems = [.init(name: "guest", value: parts[0]), .init(name: "work", value: parts[1]),
+                        .init(name: "t0", value: String(max(0, t0 - 0.2))), .init(name: "t1", value: String(t1 + 0.3)),
+                        .init(name: "text", value: text), .init(name: "label", value: ask.stringValue)]
+        URLSession.shared.dataTask(with: c.url!).resume()
+        mic.stringValue = "Kept as an answer: “\(text.prefix(60))…”"; setPlaceholder(mic.stringValue)
+        sideText.setSelectedRange(NSRange(location: sel.location, length: 0))
+        return true
+    }
     // ── karaoke: light the word being spoken (time ESTIMATED by character share — no word stamps) ──
     var prefix = "", words: [String] = [], clipCut = true, clipT0 = 0.0, clipT1 = 0.0
     var wordTimes: [(Double, Double)] = []
@@ -961,6 +1000,14 @@ final class StageLayer {
 final class LineLinkDelegate: NSObject, NSTextViewDelegate {
     weak var stage: StageLayer?
     init(stage: StageLayer) { self.stage = stage }
+    func textView(_ v: NSTextView, menu: NSMenu, for e: NSEvent, at i: Int) -> NSMenu? {
+        guard v.selectedRange().length > 0 else { return menu }
+        let m = NSMenu(); let it = NSMenuItem(title: "Keep as answer  (⌥S)", action: #selector(keep), keyEquivalent: "")
+        it.target = self; m.addItem(it); m.addItem(.separator())
+        for x in menu.items { menu.removeItem(x); m.addItem(x) }
+        return m
+    }
+    @objc func keep() { stage?.keepSelectionAsAnswer() }
     func textView(_ v: NSTextView, clickedOnLink link: Any, at i: Int) -> Bool {
         guard let s = link as? String, s.hasPrefix("goto:"), let st = stage, let t = Double(s.dropFirst(5)) else { return false }
         if st.playlistMode || st.filmMode {      // the whole film is loaded: just seek it

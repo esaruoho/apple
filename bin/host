@@ -12,7 +12,7 @@ skips it, future answers drop it). "X" culls the whole film for this guest. Cull
 ~/Library/Application Support/Host/culls.json.
 Report card: host/host.feature · design: analysis/talkshow-videosynth-loop-2026-12-19.md
 """
-import argparse, json, re, subprocess, sys, threading, time, urllib.parse, urllib.request, webbrowser
+import argparse, json, os, re, subprocess, sys, threading, time, urllib.parse, urllib.request, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -264,15 +264,15 @@ def _answer():
     for x in cand:
         if x.get("words"): x["at"] = locate(x, q)
     with lock:
-        pool = matching_reels(guest, q) + cand
+        pool = matching_picks(guest, q) + matching_reels(guest, q) + cand
     # Only answer from films the Mini has IN FULL (the pack clips are cut short); reels always count.
-    full = [x for x in pool if x.get("reel") or film_src(x.get("work", ""))]
+    full = [x for x in pool if x.get("reel") or x.get("pick") or film_src(x.get("work", ""))]
     with lock:
         ans = (full or pool)[:10]
     if ans: with_film(ans[0])
     with lock:
         for x in ans:
-            if not x.get("reel"): x["src"] = A.freezeflow + x["local"] if x.get("local") else None
+            if not x.get("reel") and not x.get("pick"): x["src"] = A.freezeflow + x["local"] if x.get("local") else None
             x["guest"] = S["voices"].get(guest, guest); x["question"] = q
         S["answers"], S["index"] = ans, 0
         S["heard"], S["heard_partial"] = [], ""
@@ -385,6 +385,89 @@ def matching_reels(guest, q):
                              "local": None, "src": Path(r["file"]).as_uri(), "head": True, "reel": True,
                              "guest": S["voices"].get(guest, guest), "question": q, "score": 1.0}))
     return [h for _, h in sorted(hits, key=lambda t: -t[0])]
+
+# ── Picks: any span of a film you selected in the transcript sidebar = a hand-picked answer.
+#    Kept in picks.jsonl (guest, work, film t0–t1, the words, an optional label = the question it
+#    answers) and offered FIRST when a question shares its words. Played from the film, no cutting.
+PICKS = LOG / "picks.jsonl"
+
+def load_picks():
+    out = []
+    if PICKS.exists():
+        for line in PICKS.read_text().splitlines():
+            try: out.append(json.loads(line))
+            except ValueError: pass
+    return out
+
+def pick_src(guest, work):
+    """A playable FULL film for a pick: the Mini's film-serve, else a local copy on this Mac."""
+    u = film_src(work)
+    if u: return u
+    for f in [Path.home() / "work/ray-graph/media/videos" / f"{work}.mp4",
+              *(sorted((FF.PACKS / guest / "corpus").glob(f"**/{work}.mp4")) if FF else [])]:
+        if Path(f).is_file(): return Path(f).as_uri()
+    return None
+
+def matching_picks(guest, q):
+    want = {w for w in re.findall(r"[a-z']+", q.lower()) if w not in STOP}
+    hits = []
+    for r in load_picks():
+        if r["guest"] != guest: continue
+        have = {w for w in re.findall(r"[a-z']+", (r["text"] + " " + r.get("label", "")).lower()) if w not in STOP}
+        n = len(want & have)
+        if n < max(1, min(2, len(want))): continue
+        src = pick_src(guest, r["work"])
+        if not src: continue
+        hits.append((n, {"addr": f"pick:{r['id']}", "kind": "pick", "pick": True, "voice": guest, "work": r["work"],
+                         "title": "Pick · " + r["work"], "t0": r["t0"], "t1": r["t1"], "text": r["text"], "cut": False,
+                         "local": None, "src": src, "film_src": src, "head": True,
+                         "guest": S["voices"].get(guest, guest), "question": q, "score": 2.0}))
+    return [h for _, h in sorted(hits, key=lambda t: -t[0])]
+
+MERLIB = Path.home() / "work/merlib-dump"
+LEDGER_ADD = Path.home() / ".claude/skills/free-energy/scripts/ledger-add.py"
+
+def ledger_for(guest):
+    """The person's canonical quote ledger: <SURNAME>-QUOTE-LEDGER.md anywhere in merlib-dump."""
+    sur = guest.split("-")[-1].upper()
+    hits = sorted(MERLIB.glob(f"**/{sur}-QUOTE-LEDGER.md"))
+    return next((h for h in hits if "/mirror" not in str(h)), None)
+
+def pick_to_ledger(rec):
+    """Pick → a ⚠️ row (verbatim-gated by ledger-add.py) in the person's quote ledger, under the
+    idea you named. Source = the film's full transcript, written once beside the person's sources."""
+    led = ledger_for(rec["guest"])
+    if not led: return {"error": f"no quote ledger for {rec['guest']} yet"}
+    person = MERLIB / "sources" / rec["guest"].split("-")[-1]
+    src = person / "video" / f"{rec['work']}.txt"
+    if not src.exists():
+        lines = transcript(rec["guest"], rec["work"]).get("lines", [])
+        if not lines: return {"error": "no transcript to cite"}
+        src.parent.mkdir(parents=True, exist_ok=True)
+        src.write_text("\n".join(l["text"] for l in lines) + "\n")
+    fmt = lambda x: "%d:%02d" % (int(x) // 60, int(x) % 60)
+    title = rec["label"] or " ".join(rec["text"].split()[:8]) + "…"
+    loc = f"{rec['work']} (video) · {fmt(rec['t0'])}–{fmt(rec['t1'])} · Mirror pick {rec['id']}"
+    r = subprocess.run(["python3", str(LEDGER_ADD), str(led), "--source", os.path.relpath(src, led.parent),
+                        "--title", title, "--locator", loc, "--quote", rec["text"], "--status", "⚠️"],
+                       capture_output=True, text=True)
+    out = (r.stdout + r.stderr).strip()
+    m = re.findall(r"\b([A-Z][a-z]+-\d+)\b", out)
+    return {"ok": r.returncode == 0, "file": str(led.relative_to(MERLIB)), "anchor": m[-1] if m else None,
+            "msg": out.splitlines()[-1] if out else ""}
+
+def make_pick(q):
+    """GET /pick?guest=&work=&t0=&t1=&text=&label= → one hand-picked answer saved."""
+    guest, work = q.get("guest", ""), q.get("work", "")
+    if not (guest and work and q.get("text")): return {"error": "pick needs guest, work, text"}
+    rec = {"id": time.strftime("%Y%m%d-%H%M%S"), "guest": guest, "work": work,
+           "t0": round(float(q["t0"]), 2), "t1": round(float(q["t1"]), 2),
+           "text": q["text"].strip(), "label": q.get("label", "").strip(), "t": time.time()}
+    rec["ledger"] = pick_to_ledger(rec)          # the durable home: the person's merlib-dump quote ledger
+    with PICKS.open("a") as fh: fh.write(json.dumps(rec) + "\n")
+    record("pick", **rec)
+    with lock: S["transcript"].append({"who": "stage", "text": f"pick saved: “{rec['text'][:80]}”"}); bump()
+    return {"ok": True, **rec}
 
 def make_reel(q):
     """Save words w0..w1 of the current clip as a Reel (its own .mp4)."""
@@ -651,6 +734,8 @@ class H(BaseHTTPRequestHandler):
             with lock: S["auto"] = q.get("on", "1") == "1"; bump()
             return self._send(200, {"auto": S["auto"]})
         if u.path == "/reel": return self._send(200, make_reel(q))
+        if u.path == "/pick": return self._send(200, make_pick(q))
+        if u.path == "/picks": return self._send(200, load_picks())
         if u.path == "/reels":
             with lock: g = S["guest"]
             return self._send(200, [r for r in load_reels() if r["guest"] == g])

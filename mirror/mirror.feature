@@ -59,5 +59,11 @@ Feature: Mirror — a piece of glass showing the live screen behind it
   Scenario: Right sidebar, full height of the glass, shows the WHOLE film transcript (host /transcript, or the playlist's words) with timestamps; the spoken line is centred and karaoke'd word by word; click a line to go there (paintLines) — screenshot 2026-12-19 17:47
   @built
   Scenario: host /transcript falls back to ~/work/ray-graph/media/videos/<id>_words.json when a pack has no word-timed transcript
+  @built
+  Scenario: Select ANY span of the sidebar transcript → ⌥S or right-click "Keep as answer" saves a pick (guest, film, t0–t1 from the lines, words, ask-box text = the idea/question) via host /pick; the sidebar is drawn once per film so selections survive playback
+  @built
+  Scenario: Every pick is filed AUTOMATICALLY as a ⚠️ row in the person's merlib-dump quote ledger (host pick_to_ledger → ledger-add.py verbatim gate; source = sources/<person>/video/<work>.txt written once; title = the idea; locator = film · mm:ss–mm:ss) — dry-run on a ledger copy gave Claim Bedini-434 (2026-12-19)
+  @built
+  Scenario: Asking ranks picks FIRST (matching_picks: shared words with text+idea), played from the full film at t0
   @untested
   Scenario: Per-window selection alignment and exact terminal copy, hand-tested by Esa
