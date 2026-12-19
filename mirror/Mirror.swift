@@ -1095,7 +1095,7 @@ final class StageLayer {
             // One long film: the words on screen are those of the clip-span the playhead is in.
             let k = parts.lastIndex(where: { ($0["t0"] as? Double ?? 0) <= t + 0.05 }) ?? 0
             if k != currentPart || (words.isEmpty && t >= clipT0 && t <= clipT1) { setPart(k) }
-            if t > clipT1 + 1.5 { if lastLit != -1 || !words.isEmpty { words = []; wordTimes = []; caption.attributedStringValue = NSAttributedString(string: prefix, attributes: [.foregroundColor: NSColor.white.withAlphaComponent(0.5), .font: NSFont.systemFont(ofSize: 11, weight: .medium)]); lastLit = -1   // the header (film · answer) stays }; return }
+            if t > clipT1 + 1.5 { if lastLit != -1 || !words.isEmpty { words = []; wordTimes = []; caption.attributedStringValue = NSAttributedString(string: prefix, attributes: [.foregroundColor: NSColor.white.withAlphaComponent(0.5), .font: NSFont.systemFont(ofSize: 11, weight: .medium)]); lastLit = -1 }; return }
             t -= clipT0
             if wordTimes.count != words.count {      // estimate across the clip's own span
                 let f = t / max(0.1, clipT1 - clipT0), total = Double(words.reduce(0) { $0 + $1.count + 1 })
