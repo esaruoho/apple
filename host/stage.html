@@ -29,6 +29,10 @@
   #caption .w.cut { text-decoration: line-through; color: #5b5f66; }
   #nav { display: flex; gap: 8px; align-items: center; font-size: 13px; color: #8a9099; flex-wrap: wrap; }
   #who { color: #8a9099; font-size: 13px; }
+  #search { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  #q { flex: 1; min-width: 200px; font: inherit; background: #14181d; color: inherit; border: 1px solid #333; border-radius: 6px; padding: 7px 10px; }
+  #caption mark { background: #e0b400; color: #000; border-radius: 3px; }
+  #exportBtn, #exportAllBtn { border-color: #6a4fb3; }
 </style></head>
 <body>
 <div id="screen">
@@ -37,7 +41,15 @@
     <label>Guest <select id="guest"></select></label>
     <button id="answerBtn" title="Space">Answer ▶︎ <kbd>Space</kbd></button>
     <button id="clearBtn" title="Esc">Clear <kbd>Esc</kbd></button>
+    <label><input type="checkbox" id="auto" checked> Answer when I stop talking</label>
     <span id="status"></span>
+  </div>
+  <div id="search">
+    <input id="q" placeholder="Type words to find every clip that says them (Enter) · or a question (⌘Enter)" autocomplete="off">
+    <button id="findBtn">Find <kbd>↵</kbd></button>
+    <button id="askBtn">Ask <kbd>⌘↵</kbd></button>
+    <button id="exportBtn">Save clip as video <kbd>E</kbd></button>
+    <button id="exportAllBtn">Save all as one video <kbd>⇧E</kbd></button>
   </div>
   <video id="v" controls playsinline></video>
   <div id="nav">
@@ -79,6 +91,7 @@ function render(s) {
   $("log").innerHTML = s.transcript.slice(-60).map(l =>
     `<div class="line ${l.who === "host" ? "host" : "guest"}"><div class="who">${esc(l.who === "host" ? "You" : l.who)}</div><div class="txt">${esc(l.text)}</div></div>`).join("");
   $("side").scrollTop = 1e9;
+  $("auto").checked = s.auto; query = s.query || "";
   $("count").textContent = s.answers.length ? `${s.index + 1} / ${s.answers.length}` : "";
   culls = s.culls || {spans: {}};
   const a = s.answer;
@@ -87,7 +100,11 @@ function render(s) {
     playing = a.addr; cur = a;
     $("who").textContent = `${a.guest} · ${a.work}  (${a.t0.toFixed(0)}–${a.t1.toFixed(0)} s · score ${(a.score ?? 0).toFixed(2)})`;
     words = a.text.split(/\s+/).filter(Boolean);
-    $("caption").innerHTML = words.map((w, i) => `<span class="w" data-i="${i}">${esc(w)}</span>`).join(" ");
+    const qw = new Set(query.toLowerCase().split(/\s+/).filter(Boolean));
+    $("caption").innerHTML = words.map((w, i) => {
+      const hit = qw.has(w.toLowerCase().replace(/[^\w']/g, ""));
+      return `<span class="w" data-i="${i}">${hit ? "<mark>" + esc(w) + "</mark>" : esc(w)}</span>`;
+    }).join(" ");
     if (a.src) { $("v").src = a.src + (a.cut ? "" : `#t=${a.t0},${a.t1}`); $("v").play().catch(() => {}); }
     else $("who").textContent += "  (only on YouTube)";
   }
@@ -97,7 +114,7 @@ function render(s) {
 // ── karaoke + culling ──────────────────────────────────────────────────────────
 // No word timestamps exist in the packs, so each word's time is ESTIMATED by its share of
 // the clip's characters. Close enough to follow along; not frame-exact.
-let cur = null, words = [], culls = {spans: {}};
+let cur = null, words = [], culls = {spans: {}}, query = "";
 function cutSet() {
   const set = new Set();
   for (const [w0, w1] of (culls.spans[cur?.addr] || [])) for (let i = w0; i <= w1; i++) set.add(i);
@@ -140,6 +157,16 @@ function cullSelection() {
   getSelection().removeAllRanges();
   fetch(`/cull?addr=${encodeURIComponent(cur.addr)}&w0=${r[0]}&w1=${r[1]}`);
 }
+$("findBtn").onclick = () => fetch("/find?q=" + encodeURIComponent($("q").value));
+$("askBtn").onclick = () => fetch("/ask?q=" + encodeURIComponent($("q").value));
+$("exportBtn").onclick = () => { $("status").textContent = "saving video…"; fetch("/export"); };
+$("exportAllBtn").onclick = () => { $("status").textContent = "saving video…"; fetch("/export?all=1"); };
+$("auto").onchange = e => fetch("/auto?on=" + (e.target.checked ? 1 : 0));
+$("q").addEventListener("keydown", e => {
+  if (e.key === "Enter") { e.preventDefault(); (e.metaKey ? $("askBtn") : $("findBtn")).onclick(); $("q").blur(); }
+  if (e.key === "Escape") $("q").blur();
+  e.stopPropagation();   // typing never triggers the stage shortcuts
+});
 $("prevBtn").onclick = () => fetch("/step?d=-1");
 $("nextBtn").onclick = () => fetch("/step?d=1");
 $("cutBtn").onmousedown = e => e.preventDefault();   // keep the selection when clicking the button
@@ -150,7 +177,10 @@ $("answerBtn").onclick = () => fetch("/answer");
 $("clearBtn").onclick = () => fetch("/clear");
 $("guest").onchange = e => fetch("/guest?g=" + encodeURIComponent(e.target.value));
 document.addEventListener("keydown", e => {
-  if (e.target.tagName === "SELECT") return;
+  if (e.target.tagName === "SELECT" || e.target.tagName === "INPUT") return;
+  if (e.key === "/") { e.preventDefault(); $("q").focus(); return; }
+  if (e.key === "e") $("exportBtn").onclick();
+  if (e.key === "E") $("exportAllBtn").onclick();
   if (e.code === "Space") { e.preventDefault(); fetch("/answer"); }
   if (e.code === "Escape") fetch("/clear");
   const v = $("v");

@@ -29,7 +29,7 @@ ap.add_argument("--no-open", action="store_true")
 A = ap.parse_args()
 
 S = {"guest": A.guest, "voices": {}, "partial": "", "pending": [], "mirror": None,
-     "transcript": [], "answer": None, "answers": [], "index": 0, "status": "starting", "seq": 0}
+     "transcript": [], "answer": None, "answers": [], "index": 0, "auto": True, "query": "", "status": "starting", "seq": 0}
 lock = threading.Lock()
 mirror_seen = CLIPS.stat().st_mtime if CLIPS.exists() else 0
 LOG.mkdir(parents=True, exist_ok=True)
@@ -94,6 +94,7 @@ def listen():
                 if g and g != S["guest"]: S["guest"] = g; record("guest", guest=g)
                 S["pending"].append(t); S["transcript"].append({"who": "host", "text": t})
                 record("said", text=t)
+                if S["auto"]: threading.Thread(target=answer, daemon=True).start()   # speak → a video appears
             elif "ready" in ev: S["status"] = "listening"
             elif "error" in ev: S["status"] = ev["error"]
             S["mirror"] = last_mirror() or S["mirror"]
@@ -130,6 +131,74 @@ def answer():
             S["transcript"].append({"who": "stage", "text": r.get("error", "no clip left after culling")})
         S["status"] = "listening"; bump()
     return {"n": len(S["answers"])}
+
+def find(q):
+    """Typed search: every clip of the guest whose words contain the phrase (case-insensitive)."""
+    guest = S["guest"]; phrase = " ".join(q.lower().split())
+    if not phrase or not FF: return {"error": "type something" if phrase else "freezeflow not importable"}
+    idx, (index, _) = FF._voice_index(guest)
+    dead = set(S["culls"]["films"].get(guest, []))
+    hits = []
+    for w in index["clips"]:
+        if phrase in " ".join(str(w.get("text", "")).lower().split()):
+            c = FF._voice_clip(guest, idx, w)
+            if c["work"] in dead or fully_culled(c): continue
+            c["src"] = A.freezeflow + c["local"] if c.get("local") else None
+            c["guest"] = S["voices"].get(guest, guest); c["question"] = f'find "{q}"'
+            hits.append(c)
+    hits.sort(key=lambda c: (c["work"], c["t0"]))
+    with lock:
+        S["answers"], S["index"], S["query"] = hits, 0, q
+        S["answer"] = hits[0] if hits else None
+        S["transcript"].append({"who": "stage", "text": f'find "{q}": {len(hits)} clip(s)'})
+        record("find", guest=guest, q=q, n=len(hits)); bump()
+    return {"n": len(hits)}
+
+def kept_fracs(x):
+    """Kept parts of a clip as fractions of its span — same char-share estimate the stage uses."""
+    words = x.get("text", "").split()
+    if not words: return [[0.0, 1.0]]
+    cut = set()
+    for w0, w1 in S["culls"]["spans"].get(x["addr"], []): cut.update(range(w0, w1 + 1))
+    tot = sum(len(w) + 1 for w in words); acc = 0; starts = []
+    for w in words: starts.append(acc / tot); acc += len(w) + 1
+    starts.append(1.0)
+    keep, cur = [], None
+    for i in range(len(words)):
+        if i in cut:
+            if cur: keep.append(cur); cur = None
+        elif cur: cur[1] = starts[i + 1]
+        else: cur = [starts[i], starts[i + 1]]
+    if cur: keep.append(cur)
+    return keep
+
+def export(q):
+    """Render what's left to ~/Movies/Host/*.mp4: the current clip, or (all=1) every answer in order."""
+    with lock:
+        items = list(S["answers"]) if q.get("all") else ([S["answer"]] if S["answer"] else [])
+        guest = S["guest"]
+    spec = []
+    for x in items:
+        if not x.get("local"): continue
+        pack, kind, name = x["local"].split("/")[2:5]
+        f = FF.PACKS / pack / kind / name if FF else None
+        if not f or not f.is_file(): continue
+        spec.append({"file": str(f), "t0": 0 if x["cut"] else x["t0"], "t1": 0 if x["cut"] else x["t1"],
+                     "keep": kept_fracs(x)})
+    if not spec: return {"error": "nothing playable to export"}
+    out_dir = Path.home() / "Movies/Host"; out_dir.mkdir(parents=True, exist_ok=True)
+    out = out_dir / time.strftime(f"{guest}-%Y%m%d-%H%M%S.mp4")
+    sp = LOG / "export-spec.json"; sp.write_text(json.dumps(spec))
+    r = subprocess.run([str(HERE / "host-export"), str(sp), str(out)], capture_output=True, text=True)
+    if r.returncode: return {"error": r.stderr.strip() or "export failed"}
+    record("export", file=str(out), clips=len(spec))
+    subprocess.run(["open", "-R", str(out)])
+    with lock: S["transcript"].append({"who": "stage", "text": f"saved {out.name} ({len(spec)} clip(s))"}); bump()
+    return {"file": str(out), "log": r.stdout.strip()}
+
+def ask_typed(q):
+    with lock: S["pending"] = [q]
+    return answer()
 
 def fully_culled(x):
     n = len(x.get("text", "").split())
@@ -176,6 +245,12 @@ class H(BaseHTTPRequestHandler):
         if u.path == "/state":
             with lock: S["mirror"] = last_mirror() or S["mirror"]; return self._send(200, S)
         if u.path == "/answer": return self._send(200, answer())
+        if u.path == "/find": return self._send(200, find(q.get("q", "")))
+        if u.path == "/ask": return self._send(200, ask_typed(q.get("q", "")))
+        if u.path == "/export": return self._send(200, export(q))
+        if u.path == "/auto":
+            with lock: S["auto"] = q.get("on", "1") == "1"; bump()
+            return self._send(200, {"auto": S["auto"]})
         if u.path == "/step": return self._send(200, step(int(q.get("d", "1"))))
         if u.path == "/cull": return self._send(200, cull(q))
         if u.path == "/guest":

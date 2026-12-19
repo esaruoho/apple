@@ -20,6 +20,12 @@ Feature: You host, the videosynthesizer answers with clips from the vault
   Scenario: Karaoke — caption split into words, the current word lit as the clip plays; word times ESTIMATED from character share (packs have no word timestamps)
   @built
   Scenario: Select words in the caption + "-" culls them (struck through); playback jumps over culled spans so you watch only what's left; U undoes; fully culled clips drop out of future answers (culls.json)
+  @hw-verified
+  Scenario: Speak → a video appears, no key press ("Answer when I stop talking", on by default) — `say` "Bearden, what is a scalar wave" auto-answered with 10 clips (2026-12-19)
+  @hw-verified
+  Scenario: Typed search box — Enter finds every clip containing the words (query words marked), ⌘Enter asks it as a question; results use the same Prev/Next/cull — "phase conjugation" → 1 clip
+  @hw-verified
+  Scenario: Save as video (E / ⇧E) renders what's left, culls removed, via AVFoundation host-export to ~/Movies/Host/*.mp4 — 83.9 s file written and revealed in Finder
   @untested
   Scenario: Karaoke timing and cull-skip, judged by Esa while watching
   @todo
