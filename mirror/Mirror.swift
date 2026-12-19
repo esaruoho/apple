@@ -370,7 +370,7 @@ final class GlassView: NSView, ImageAnalysisOverlayViewDelegate {
                 md = String(data: out.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
                 p.waitUntilExit()
             } catch { md = "hue could not run: \(error.localizedDescription)" }
-            if !md.contains("\u{21B3}") { md += "\n\n*No source found for these lines in the forum archive.*" }
+            if !md.contains("\u{21B3}") { md += "\n\n*No source found: these lines are not quoted anywhere in merlib-dump or convey-packs.*" }
             let first = t.split(separator: "\n").first.map(String.init) ?? t
             DispatchQueue.main.async {
                 st.mic.stringValue = "Hued."; st.setPlaceholder(st.mic.stringValue)
