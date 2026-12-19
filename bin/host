@@ -89,13 +89,82 @@ def measure(files):
             FACES.write_text(json.dumps(faces))
 
 def warm(guest):
-    """Measure every clip of the guest in the background, so asks are instant later."""
+    """Measure faces + transcribe the real words of every clip of the guest, in the background."""
     if not FF: return
     try:
         idx, _ = FF._voice_index(guest)
         clips = sorted((idx.parent / "clips").glob("*.mp4"))
         measure([str(c) for c in clips])
+        for i in range(0, len(clips), 8):
+            transcribe([str(c) for c in clips[i:i + 8]])
+            with lock: S["truth_done"] = sum(1 for c in clips if str(c) in truth); S["truth_total"] = len(clips); bump()
     except Exception as e: print("host: face warmup:", e)
+
+STOP = set("the a an and or of to in is it that this what how why who i you he we they be are was on for with as at by from".split())
+# ── truth: what each clip REALLY says (host/host-words: on-device transcription of the clip's
+#    own audio, with word times). The packs' stored text often belongs to another moment. ─────
+WORDS = LOG / "words.json"
+try: truth = json.loads(WORDS.read_text())
+except Exception: truth = {}
+truth_lock = threading.Lock()
+
+def transcribe(files):
+    todo = [f for f in files if f and f not in truth]
+    for i in range(0, len(todo), 8):
+        r = subprocess.run([str(HERE / "host-words")] + todo[i:i + 8], capture_output=True, text=True)
+        with truth_lock:
+            for line in r.stdout.splitlines():
+                try: d = json.loads(line); truth[d["file"]] = {"text": d["text"], "words": d["words"]}
+                except Exception: pass
+            WORDS.write_text(json.dumps(truth))
+
+def tokens(t): return [w for w in re.findall(r"[a-z']{3,}", t.lower()) if w not in STOP]
+
+def norm(w): return re.sub(r"[^a-z0-9']", "", w.lower())
+
+def locate(x, q):
+    """Index of the word where the question is SPOKEN in this clip (phrase first, then rarest word)."""
+    ws = [norm(w[0]) for w in x.get("words") or []]
+    want = [norm(w) for w in q.split() if norm(w) and norm(w) not in STOP]
+    if not ws or not want: return None
+    n = len(want)
+    for i in range(len(ws) - n + 1):
+        if ws[i:i + n] == want: return i
+    for w in sorted(want, key=len, reverse=True):
+        for i, v in enumerate(ws):
+            if v == w or (len(w) > 5 and v.startswith(w[:-1])): return i
+    return None
+
+def truthful(x):
+    """Swap the stored text for the clip's real words when we have them."""
+    t = truth.get(clip_file(x) or "")
+    if t:
+        x["stored_text"] = x.get("text", ""); x["text"] = t["text"]; x["words"] = t["words"]; x["verified"] = True
+    else: x["verified"] = False
+    return x
+
+def own_search(guest, q, n=40):
+    """Rank the guest's clips by their REAL words (idf-weighted overlap). Zero tokens, no embeddings."""
+    if not FF: return []
+    idx, (index, _) = FF._voice_index(guest)
+    rows = []
+    for w in index["clips"]:
+        c = FF._voice_clip(guest, idx, w)
+        f = clip_file(c)
+        if f in truth: rows.append((c, set(tokens(truth[f]["text"]))))
+    if not rows: return []
+    import math
+    df = {}
+    for _, ts in rows:
+        for t in ts: df[t] = df.get(t, 0) + 1
+    want = set(tokens(q))
+    scored = []
+    for c, ts in rows:
+        sc = sum(math.log(len(rows) / df[t]) for t in want & ts)
+        if sc > 0:
+            if " ".join(tokens(q)) and " ".join(tokens(q)) in " ".join(tokens(truth[clip_file(c)]["text"])): sc *= 2   # exact phrase
+            c["score"] = round(sc, 2); scored.append((sc, c))
+    return [c for _, c in sorted(scored, key=lambda t: -t[0])[:n]]
 
 def bump(): S["seq"] += 1
 def record(kind, **kw):
@@ -173,12 +242,21 @@ def answer():
         S["pending"] = []; S["mirror"] = None
         mirror_seen = CLIPS.stat().st_mtime if CLIPS.exists() else 0
         dead = set(S["culls"]["films"].get(guest, []))
-        cand = [x for x in r.get("answers") or [] if x.get("work") not in dead and not fully_culled(x)]
+        # Real words first: clips whose OWN audio matches the question; then the pack's ranking for
+        # clips not transcribed yet (marked unverified).
+        names = set(guest.split("-"))
+        q = " ".join(w for w in q.split() if norm(w) not in names) or q   # "Bearden, longitudinal" → "longitudinal"
+        mine = own_search(guest, q)
+        seen = {m["addr"] for m in mine}
+        pool = mine + [x for x in r.get("answers") or [] if x["addr"] not in seen and clip_file(x) not in truth]
+        cand = [truthful(x) for x in pool if x.get("work") not in dead and not fully_culled(x)]
     # Spitting heads: put clips where the guest is ON CAMERA first (measured lazily, cached).
     measure([clip_file(x) for x in cand[:20]])
     for x in cand: x["head"] = faces.get(clip_file(x) or "", 0) >= 0.5
     if S.get("heads", True) and any(x["head"] for x in cand):
         cand = [x for x in cand if x["head"]] + [x for x in cand if not x["head"]]
+    for x in cand:
+        if x.get("words"): x["at"] = locate(x, q)
     with lock:
         ans = (matching_reels(guest, q) + cand)[:10]
         for x in ans:
@@ -260,14 +338,19 @@ def export(q):
     return {"file": str(out), "log": r.stdout.strip()}
 
 def ask_typed(q):
-    with lock: S["pending"] = [q]
+    g = guest_from(q) or guest_from(" ".join(q.split()[-2:]))
+    with lock:
+        if g and g != S["guest"]:
+            S["guest"] = g; record("guest", guest=g)
+            threading.Thread(target=warm, args=(g,), daemon=True).start()
+        q = re.sub(r"\b(by|from|ask)\s+\w+\s*$", "", q, flags=re.I).strip() or q
+        S["pending"] = [q]
     return answer()
 
 # ── Reels: the teachable moments you marked. A-quality, rendered to ~/Movies/Host/Reels,
 #    logged in reels.jsonl, and offered FIRST when a question matches them. ───────────────
 REELS = LOG / "reels.jsonl"
 REEL_DIR = Path.home() / "Movies/Host/Reels"
-STOP = set("the a an and or of to in is it that this what how why who i you he we they be are was on for with as at by from".split())
 
 def load_reels():
     out = []
@@ -311,6 +394,8 @@ def make_reel(q):
     out = REEL_DIR / f"{a['voice']}-{rid}-{slug}.mp4"
     spec = [{"file": f, "t0": 0 if a["cut"] else a["t0"], "t1": 0 if a["cut"] else a["t1"],
              "keep": [[starts[w0], starts[w1 + 1]]]}]
+    if a.get("words") and a["cut"] and w1 < len(a["words"]):   # exact cut on real word times
+        spec[0]["keep_s"] = [[max(0, a["words"][w0][1] - 0.08), a["words"][w1][2] + 0.15]]
     sp = LOG / "reel-spec.json"; sp.write_text(json.dumps(spec))
     r = subprocess.run([str(HERE / "host-export"), str(sp), str(out)], capture_output=True, text=True)
     if r.returncode: return {"error": r.stderr.strip() or "export failed"}
@@ -335,7 +420,7 @@ def film():
         c["src"] = A.freezeflow + c["local"] if c.get("local") else None
         c["guest"] = a["guest"]; c["question"] = "film"; c["film"] = True
         c["head"] = faces.get(clip_file(c) or "", 0) >= 0.5
-        seq.append(c)
+        seq.append(truthful(c))
     pos = min(range(len(seq)), key=lambda i: abs(seq[i]["t0"] - a["t0"]), default=0)
     with lock:
         S["answers"], S["index"] = seq, pos; S["answer"] = seq[pos] if seq else None; bump()
@@ -356,6 +441,7 @@ def context(d):
     c["src"] = A.freezeflow + c["local"] if c.get("local") else None
     c["guest"] = a["guest"]; c["question"] = a.get("question", ""); c["context"] = True
     c["head"] = faces.get(clip_file(c) or "", 0) >= 0.5
+    truthful(c)
     with lock: S["answer"] = c; bump()
     return {"pos": pos + d, "of": len(same)}
 

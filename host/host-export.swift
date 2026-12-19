@@ -37,9 +37,11 @@ Task {
         let v = try? await asset.loadTracks(withMediaType: .video).first
         let a = try? await asset.loadTracks(withMediaType: .audio).first
         if transform == nil, let v { transform = try? await v.load(.preferredTransform) }
-        for k in (seg["keep"] as? [[Double]]) ?? [[0, 1]] {
-            let s = CMTime(seconds: t0 + span * k[0], preferredTimescale: 600)
-            let e = CMTime(seconds: t0 + span * k[1], preferredTimescale: 600)
+        // keep_s = exact seconds (from real word times); keep = fractions of the span (estimated)
+        let exact = seg["keep_s"] as? [[Double]]
+        for k in exact ?? (seg["keep"] as? [[Double]]) ?? [[0, 1]] {
+            let s = CMTime(seconds: exact != nil ? t0 + k[0] : t0 + span * k[0], preferredTimescale: 600)
+            let e = CMTime(seconds: exact != nil ? min(t1, t0 + k[1]) : t0 + span * k[1], preferredTimescale: 600)
             let r = CMTimeRange(start: s, end: e)
             guard r.duration.seconds > 0.05 else { continue }
             if let v { try? vTrack.insertTimeRange(r, of: v, at: cursor) }

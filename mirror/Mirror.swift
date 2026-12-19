@@ -143,7 +143,7 @@ final class GlassView: NSView {
         layer!.addSublayer(pins)
         addSubview(grip)
         addSubview(stage.view)
-        addSubview(stage.mic); addSubview(stage.ask)
+        addSubview(stage.bar)
         // Mouse-up after a drag on the glass = a finished selection → remember it.
         NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] e in
             if let self, e.window === self.window { self.dragStart = self.convert(e.locationInWindow, from: nil) }
@@ -408,65 +408,66 @@ final class GlassView: NSView {
 /// The video layer on the glass: follows bin/host's stage (127.0.0.1:8790) and plays its answer
 /// right here, so highlighting + asking never takes you off the mirror.
 final class StageLayer {
-    let view = NSView()
+    /// Frosted glass panel for the answer: video on top, the sentence being spoken below.
+    let view = NSVisualEffectView()
     let player = AVPlayerView()
     let caption = NSTextField(wrappingLabelWithString: "")
-    /// Ask box (type a question, Enter asks) and the live microphone line above it.
+    /// The ask field: a frosted capsule you can click, type into, or just talk to.
+    let bar = NSVisualEffectView()
+    let dot = NSView()
     let ask = NSTextField()
-    let mic = NSTextField(wrappingLabelWithString: "")
-    /// What the microphone hears from the clip itself, shown with the video, never as your words.
-    let heard = NSTextField(wrappingLabelWithString: "")
+    let mic = NSTextField(wrappingLabelWithString: "")     // status text, shown as the field's placeholder
+    let heard = NSTextField(wrappingLabelWithString: "")   // clip audio heard by the mic (kept, not shown)
     lazy var askDelegate = AskDelegate(stage: self)
     var addr = ""
     var timer: Timer?
     var boundary: Any?
     let base = "http://127.0.0.1:8790"
 
+    static func glass(_ v: NSVisualEffectView, radius: CGFloat) {
+        v.material = .hudWindow; v.blendingMode = .withinWindow; v.state = .active
+        v.wantsLayer = true; v.layer?.cornerRadius = radius; v.layer?.masksToBounds = true
+        v.layer?.borderWidth = 0.5; v.layer?.borderColor = NSColor.white.withAlphaComponent(0.25).cgColor
+    }
+
     init() {
-        view.wantsLayer = true
-        view.layer!.backgroundColor = NSColor.black.withAlphaComponent(0.82).cgColor
-        view.layer!.cornerRadius = 10
+        Self.glass(view, radius: 16)
         view.isHidden = true
-        player.controlsStyle = .minimal
+        player.controlsStyle = .none
         player.player = AVPlayer()
-        caption.textColor = NSColor(calibratedRed: 0.95, green: 0.91, blue: 0.78, alpha: 1)
-        caption.font = .systemFont(ofSize: 13)
-        caption.maximumNumberOfLines = 4
-        view.addSubview(player); view.addSubview(caption); view.addSubview(heard)
-        heard.textColor = NSColor(calibratedWhite: 0.72, alpha: 1)
-        heard.font = .systemFont(ofSize: 11)
-        heard.maximumNumberOfLines = 2
-        ask.placeholderString = "Type a question and press Enter, or just talk…"
-        ask.font = .systemFont(ofSize: 14)
-        ask.bezelStyle = .roundedBezel
-        ask.focusRingType = .none
-        ask.isBezeled = false
-        ask.drawsBackground = true
-        ask.backgroundColor = NSColor(calibratedWhite: 0.08, alpha: 0.92)
-        ask.textColor = .white
-        ask.placeholderAttributedString = NSAttributedString(string: "Type a question and press Enter, or just talk…",
-            attributes: [.foregroundColor: NSColor(calibratedWhite: 0.7, alpha: 1), .font: NSFont.systemFont(ofSize: 14)])
-        ask.wantsLayer = true; ask.layer?.cornerRadius = 6
+        player.wantsLayer = true; player.layer?.cornerRadius = 11; player.layer?.masksToBounds = true
+        caption.textColor = .white
+        caption.font = .systemFont(ofSize: 15, weight: .medium)
+        caption.maximumNumberOfLines = 3
+        caption.lineBreakMode = .byWordWrapping
+        view.addSubview(player); view.addSubview(caption)
+
+        Self.glass(bar, radius: 20)
+        dot.wantsLayer = true; dot.layer?.cornerRadius = 4
+        dot.layer?.backgroundColor = NSColor.systemGray.cgColor
+        ask.isBordered = false; ask.drawsBackground = false; ask.focusRingType = .none
+        ask.font = .systemFont(ofSize: 15); ask.textColor = .white
         ask.delegate = askDelegate
-        mic.textColor = NSColor(calibratedRed: 0.62, green: 0.83, blue: 1, alpha: 1)
-        mic.font = .systemFont(ofSize: 13, weight: .medium)
-        mic.maximumNumberOfLines = 3
-        mic.wantsLayer = true
-        mic.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.6).cgColor
-        mic.layer?.cornerRadius = 6
+        bar.addSubview(dot); bar.addSubview(ask)
+        setPlaceholder("Ask anything — type, or just talk")
         timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in self?.poll() }
         startKaraoke()
     }
-    /// Bottom-right corner of the glass, ~45% wide, 16:9 video + caption.
+    func setPlaceholder(_ t: String) {
+        ask.placeholderAttributedString = NSAttributedString(string: t,
+            attributes: [.foregroundColor: NSColor.white.withAlphaComponent(0.55), .font: NSFont.systemFont(ofSize: 15)])
+    }
+    /// Answer panel bottom-right; ask capsule bottom-left. Both float on the mirror.
     func layout(in b: NSRect) {
-        let w = max(260, b.width * 0.45), vh = w * 9 / 16, ch: CGFloat = 100
-        view.frame = NSRect(x: b.maxX - w - 12, y: 12, width: w, height: vh + ch)
-        player.frame = NSRect(x: 0, y: ch, width: w, height: vh)
-        caption.frame = NSRect(x: 8, y: 32, width: w - 16, height: ch - 36)
-        heard.frame = NSRect(x: 8, y: 2, width: w - 16, height: 28)
-        let aw = max(200, b.width - w - 36)
-        ask.frame = NSRect(x: 12, y: 12, width: aw, height: 26)
-        mic.frame = NSRect(x: 12, y: 44, width: aw, height: 54)
+        // Ask capsule along the bottom; the answer panel floats just above it, right-aligned.
+        let w = min(max(280, b.width * 0.42), 560), vh = (w - 16) * 9 / 16, ch: CGFloat = 64
+        view.frame = NSRect(x: b.maxX - w - 14, y: 64, width: w, height: vh + ch + 16)
+        player.frame = NSRect(x: 8, y: ch + 8, width: w - 16, height: vh)
+        caption.frame = NSRect(x: 14, y: 6, width: w - 28, height: ch)
+        let aw = max(220, min(640, b.width - 28))
+        bar.frame = NSRect(x: (b.width - aw) / 2, y: 14, width: aw, height: 40)
+        dot.frame = NSRect(x: 16, y: 16, width: 8, height: 8)
+        ask.frame = NSRect(x: 34, y: 10, width: aw - 48, height: 20)
     }
     func startTyping(_ c: String, in w: NSWindow?) {
         w?.makeFirstResponder(ask)
@@ -496,7 +497,7 @@ final class StageLayer {
         URLSession.shared.dataTask(with: u) { [weak self] d, _, _ in
             guard let self else { return }
             guard let d, let s = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else {
-                DispatchQueue.main.async { self.mic.stringValue = "Starting the host (microphone + answers)…" }
+                DispatchQueue.main.async { self.mic.stringValue = "Starting…"; self.setPlaceholder("Starting…") }
                 return
             }
             let partial = s["partial"] as? String ?? ""
@@ -505,12 +506,18 @@ final class StageLayer {
             let hp = s["heard_partial"] as? String ?? ""
             let hl = (s["heard"] as? [String] ?? []).suffix(2).joined(separator: " ")
             let heardLine = hp.isEmpty ? hl : hp
-            DispatchQueue.main.async { self.heard.stringValue = heardLine.isEmpty ? "" : "🔊 heard: " + heardLine }
-            let line = !partial.isEmpty ? "🎙 \(partial)"
-                     : status == "asking" ? "Finding the answer…"
-                     : !pending.isEmpty ? "You: \(pending)"
-                     : status == "listening" ? "🎙 Listening — talk, or type a question" : "⚠︎ \(status)"
-            DispatchQueue.main.async { if !self.mic.stringValue.hasPrefix("Asking:") || status == "asking" || !partial.isEmpty { self.mic.stringValue = line } }
+            DispatchQueue.main.async { self.heard.stringValue = heardLine }
+            let line = !partial.isEmpty ? partial
+                     : status == "asking" ? "Finding the moment…"
+                     : !pending.isEmpty ? pending
+                     : status == "listening" ? "Ask anything — type, or just talk" : status
+            DispatchQueue.main.async {
+                if !self.mic.stringValue.hasPrefix("Asking:") || status == "asking" || !partial.isEmpty { self.mic.stringValue = line }
+                self.setPlaceholder(self.mic.stringValue)
+                let c: NSColor = !partial.isEmpty ? .systemRed : status == "asking" ? .systemOrange
+                               : status == "listening" ? .systemGreen : .systemGray
+                self.dot.layer?.backgroundColor = c.cgColor
+            }
             guard let a = s["answer"] as? [String: Any], let ad = a["addr"] as? String, ad != self.addr,
                   let src = a["src"] as? String, let url = URL(string: src) else { return }
             DispatchQueue.main.async { self.play(a, url: url, addr: ad, n: (s["answers"] as? [Any])?.count ?? 0,
@@ -529,17 +536,35 @@ final class StageLayer {
                                                  queue: .main) { [weak p] in p?.pause() }
         }
         let who = a["guest"] as? String ?? ""
-        let head = (a["head"] as? Bool ?? false) ? "on camera" : "voice-over"
+        let head = ((a["head"] as? Bool ?? false) ? "on camera" : "voice-over")
+                 + ((a["verified"] as? Bool ?? false) ? " · real words" : " · text unverified")
         let isFilm = a["film"] as? Bool ?? false
         continuous = isFilm || continuous
         let where_ = isFilm ? "film part \(i + 1)/\(n)" : (a["context"] as? Bool ?? false) ? "before/after" : "\(i + 1)/\(n)"
-        prefix = "\(who) · \(where_) · \(head):  "
+        prefix = "\(who) · \(where_) · \(head)\n"
         words = (a["text"] as? String ?? "").split(separator: " ").map(String.init)
+        // Real word times (from the clip's own audio) when the host has them: exact karaoke.
+        let wt = (a["words"] as? [[Any]] ?? []).compactMap { r -> (String, Double, Double)? in
+            guard r.count == 3, let w = r[0] as? String, let t0 = r[1] as? Double, let t1 = r[2] as? Double else { return nil }
+            return (w, t0, t1)
+        }
+        if !wt.isEmpty && wt.count != words.count { words = wt.map { $0.0 } }
+        wordTimes = wt.map { ($0.1, $0.2) }
+        verified = a["verified"] as? Bool ?? false
         clipCut = cut; clipT0 = a["t0"] as? Double ?? 0; clipT1 = a["t1"] as? Double ?? 0
         paint(-1)
         view.isHidden = false
+        if let sv = view.superview { layout(in: sv.bounds) }
         // Start at the first whole sentence (skip a leading half-sentence fragment).
-        if let k = (1..<max(1, words.count / 3)).first(where: { Self.ends(words[$0 - 1]) }) {
+        if clipCut && wordTimes.count == words.count, let at = a["at"] as? Int, at < words.count {
+            // Precise: start at the sentence in which the asked word is spoken.
+            let (s0, _) = sentence(at: at)
+            let t = max(0, wordTimes[s0].0 - 0.15)
+            Task { @MainActor in await p.seek(to: CMTime(seconds: t, preferredTimescale: 600)); p.play() }
+        } else if clipCut && wordTimes.count == words.count, let k = (1..<max(1, words.count / 3)).first(where: { Self.ends(words[$0 - 1]) }) {
+            let at = max(0, wordTimes[k].0 - 0.1)
+            Task { @MainActor in await p.seek(to: CMTime(seconds: at, preferredTimescale: 600)); p.play() }
+        } else if let k = (1..<max(1, words.count / 3)).first(where: { Self.ends(words[$0 - 1]) }) {
             let total = Double(words.reduce(0) { $0 + $1.count + 1 })
             let frac = Double(words[..<k].reduce(0) { $0 + $1.count + 1 }) / total
             let cutNow = cut, t0 = clipT0, t1 = clipT1
@@ -554,6 +579,8 @@ final class StageLayer {
 
     // ── karaoke: light the word being spoken (time ESTIMATED by character share — no word stamps) ──
     var prefix = "", words: [String] = [], clipCut = true, clipT0 = 0.0, clipT1 = 0.0
+    var wordTimes: [(Double, Double)] = []
+    var verified = false
     var tick: Any?
     var lastLit = -2
     var continuous = false         // at the end of a clip, carry on into the next part of the film
@@ -569,6 +596,12 @@ final class StageLayer {
     }
     func follow(_ t: Double) {
         guard !words.isEmpty, let item = player.player?.currentItem else { return }
+        if clipCut && wordTimes.count == words.count {          // exact
+            var lit = -1
+            for (k, w) in wordTimes.enumerated() where t >= w.0 - 0.05 { lit = k }
+            if lit != lastLit { paint(lit) }
+            return
+        }
         let (a, b) = clipCut ? (0.0, item.duration.seconds.isFinite ? item.duration.seconds : 0) : (clipT0, clipT1)
         guard b > a else { return }
         let f = (t - a) / (b - a)
@@ -601,7 +634,7 @@ final class StageLayer {
         URLSession.shared.dataTask(with: u) { [weak self] d, _, _ in
             let r = d.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
             DispatchQueue.main.async {
-                if let t = r?["text"] as? String { self?.mic.stringValue = "★ Reel saved: “\(t)”" }
+                if let t = r?["text"] as? String { self?.mic.stringValue = "Reel saved — “\(t)”" }
                 else { self?.mic.stringValue = "Reel not saved: \(r?["error"] as? String ?? "host unreachable")" }
             }
         }.resume()
@@ -631,19 +664,19 @@ final class StageLayer {
 
     func paint(_ lit: Int) {
         lastLit = lit
-        let base = NSColor(calibratedRed: 0.95, green: 0.91, blue: 0.78, alpha: 1)
-        let s = NSMutableAttributedString(string: prefix, attributes: [.foregroundColor: NSColor(calibratedWhite: 0.6, alpha: 1),
-                                                                        .font: NSFont.systemFont(ofSize: 12)])
+        let base = NSColor.white
+        let s = NSMutableAttributedString(string: prefix, attributes: [.foregroundColor: NSColor.white.withAlphaComponent(0.5),
+                                                                        .font: NSFont.systemFont(ofSize: 11, weight: .medium)])
         // Sentence by sentence: only the sentence being spoken is shown.
         let (lo, hiIncl) = sentence(at: max(lit, 0))
         let hi = hiIncl + 1
         for (k, w) in words.enumerated() where k >= lo && k < hi {
-            var at: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 13),
-                                                     .foregroundColor: k < lit ? base.withAlphaComponent(0.55) : base]
+            var at: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 15, weight: k == lit ? .semibold : .regular),
+                                                     .foregroundColor: k < lit ? base.withAlphaComponent(0.6) : base.withAlphaComponent(k == lit ? 1 : 0.85)]
             if let h = holdFrom, k >= h, k <= lit { at[.backgroundColor] = NSColor.systemRed.withAlphaComponent(0.55) }
-            if k == lit { at[.backgroundColor] = base; at[.foregroundColor] = NSColor.black }
+            if k == lit { at[.underlineStyle] = NSUnderlineStyle.thick.rawValue; at[.underlineColor] = NSColor.systemYellow }
             s.append(NSAttributedString(string: w, attributes: at))
-            s.append(NSAttributedString(string: " ", attributes: [.font: NSFont.systemFont(ofSize: 13)]))
+            s.append(NSAttributedString(string: " ", attributes: [.font: NSFont.systemFont(ofSize: 15)]))
         }
         caption.attributedStringValue = s
     }

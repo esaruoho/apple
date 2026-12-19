@@ -34,6 +34,14 @@ Feature: You host, the videosynthesizer answers with clips from the vault
   Scenario: Reels — /reel renders words w0..w1 of the clip to ~/Movies/Host/Reels/*.mp4 + reels.jsonl; a question sharing its words gets the Reel FIRST, played from disk on the glass — "volts coming into the grid" → Reel 1/10 (2026-12-19)
   @hw-verified
   Scenario: Whole film — /film lists every part of the current film in order (157 parts) starting where you are
+  @hw-verified
+  Scenario: Audit — the packs' stored text often is NOT what the clip says: on-device transcription of 18 sampled Bearden clips matched 3 (tom-talks-tesla 1/6, Pulling Energy 0/6, Floyd Sweet 2/6) (2026-12-19)
+  @built
+  Scenario: Real words — host-words transcribes every clip's own audio with word times (words.json, warmed in background, ~7 s/clip); answers rank by real words (idf overlap, exact phrase ×2), carry real text + word times, marked verified / unverified
+  @built
+  Scenario: Precise moment — locate() finds where the asked word is spoken; the glass starts at that sentence; Reels cut on real word times (keep_s)
+  @built
+  Scenario: Typed "radiant spark by bedini" switches the guest and strips the name from the search
   @untested
   Scenario: Karaoke timing and cull-skip, judged by Esa while watching
   @todo
