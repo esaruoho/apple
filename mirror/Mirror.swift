@@ -680,9 +680,15 @@ final class StageLayer {
             dockB.frame = NSRect(x: colW - 74, y: ry, width: 24, height: rowH)
             title.frame = NSRect(x: 196, y: ry + 6, width: max(40, colW - 196 - 80), height: 16)
             title.isHidden = colW - 196 - 80 < 60
-            let sub: CGFloat = editorMode ? 0 : 50   // ask mode: the spoken sentence between transport and video
-            subtitle.frame = NSRect(x: 14, y: ry + rowH + 2, width: colW - 16, height: 46)
-            player.frame = NSRect(x: 8, y: ry + rowH + 4 + sub, width: colW - 4, height: max(60, h - (ry + rowH + 4 + sub) - 8))
+            // ASK mode is a plain viewer: the video, the spoken line under it, the ask capsule. No buttons,
+            // no title, no clock, no player bar (keys still work: K, ⇧←/⇧→, ⌥E). The editor has them all.
+            for c in [prevB, playB, nextB, clock, title, closeB, copyB, dockB] as [NSView] { c.isHidden = !editorMode }
+            if !editorMode { title.isHidden = true }
+            player.controlsStyle = editorMode ? .inline : .none
+            let row: CGFloat = editorMode ? rowH + 4 : 0
+            let sub: CGFloat = editorMode ? 0 : 54
+            subtitle.frame = NSRect(x: 14, y: ry + row + 2, width: colW - 16, height: 50)
+            player.frame = NSRect(x: 8, y: ry + row + sub, width: colW - 4, height: max(60, h - (ry + row + sub) - 8))
         }
         ask.frame = NSRect(x: 34, y: 10, width: bar.frame.width - 80, height: 20)
         tvB.frame = NSRect(x: bar.frame.width - 40, y: 6, width: 28, height: 28)
