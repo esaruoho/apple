@@ -19,6 +19,6 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <key>NSScreenCaptureUsageDescription</key><string>Mirror shows the screen behind its own glass.</string>
 </dict></plist>
 PLIST
-codesign --force --sign - "$APP"
+codesign --force --sign "Apple Development" "$APP" 2>/dev/null || codesign --force --sign - "$APP"
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$APP"
 echo "Built $(pwd)/$APP"

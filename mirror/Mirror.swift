@@ -6,6 +6,8 @@ import AppKit
 import SwiftUI
 import ScreenCaptureKit
 import CoreMedia
+import VisionKit
+import CoreImage
 
 final class GlassWindow: NSWindow {
     override var canBecomeKey: Bool { true }   // borderless windows can't by default
@@ -15,6 +17,15 @@ final class GlassWindow: NSWindow {
 final class GlassView: NSView {
     let image = CALayer()
     let sheen = CAGradientLayer()
+    // Live Text: select text in what the glass sees (VisionKit, same engine as Preview/Photos).
+    let textOverlay = ImageAnalysisOverlayView()
+    let analyzer = ImageAnalyzer()
+    let ciContext = CIContext()
+    var latest: IOSurface?
+    var frameDirty = false
+    var analyzing = false
+    var hovering = false
+    var timer: Timer?
     var mirrored = false { didSet { layoutSublayers() } }
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -30,16 +41,49 @@ final class GlassView: NSView {
                         NSColor.white.withAlphaComponent(0.06).cgColor]
         sheen.startPoint = CGPoint(x: 0, y: 1); sheen.endPoint = CGPoint(x: 1, y: 0)
         layer!.addSublayer(sheen)
+        textOverlay.preferredInteractionTypes = .textSelection
+        textOverlay.autoresizingMask = [.width, .height]
+        textOverlay.frame = bounds
+        addSubview(textOverlay)
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
+        // Re-read the text about once a second while the pointer is on the glass,
+        // but never while a selection is held (it would be wiped).
+        timer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in self?.analyzeIfNeeded() }
     }
     required init?(coder: NSCoder) { fatalError() }
     override func layout() { super.layout(); layoutSublayers() }
     func layoutSublayers() {
         CATransaction.begin(); CATransaction.setDisableActions(true)
         image.frame = bounds; sheen.frame = bounds
+        textOverlay.isHidden = mirrored   // mirrored text is unreadable; Live Text off while flipped
         image.setAffineTransform(mirrored ? CGAffineTransform(scaleX: -1, y: 1) : .identity)
         CATransaction.commit()
     }
+    override func mouseEntered(with e: NSEvent) { hovering = true; frameDirty = true; analyzeIfNeeded() }
+    override func mouseExited(with e: NSEvent) { hovering = false }
+
+    func analyzeIfNeeded() {
+        guard hovering, frameDirty, !analyzing, !mirrored, !textOverlay.hasActiveTextSelection,
+              let surf = latest else { return }
+        let ci = CIImage(ioSurface: surf)
+        guard let cg = ciContext.createCGImage(ci, from: ci.extent) else { return }
+        frameDirty = false; analyzing = true
+        Task { @MainActor in
+            defer { self.analyzing = false }
+            let cfg = ImageAnalyzer.Configuration([.text])
+            if let a = try? await analyzer.analyze(cg, orientation: .up, configuration: cfg),
+               !textOverlay.hasActiveTextSelection {
+                textOverlay.analysis = a
+            }
+        }
+    }
+
     override func keyDown(with e: NSEvent) {
+        if e.modifierFlags.contains(.command), e.charactersIgnoringModifiers == "c" {
+            let t = textOverlay.selectedText
+            if !t.isEmpty { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(t, forType: .string) }
+            return
+        }
         switch e.charactersIgnoringModifiers?.lowercased() {
         case "f": mirrored.toggle()
         case "g": sheen.isHidden.toggle()
@@ -122,6 +166,7 @@ final class Capture: NSObject, SCStreamOutput, SCStreamDelegate {
               let surf = CVPixelBufferGetIOSurface(pb)?.takeUnretainedValue() else { return }
         CATransaction.begin(); CATransaction.setDisableActions(true)
         view?.image.contents = surf
+        view?.latest = surf; view?.frameDirty = true
         CATransaction.commit()
     }
     func stream(_ stream: SCStream, didStopWithError error: Error) { print("stopped:", error) }
@@ -181,6 +226,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     ("arrow.left.and.right.righttriangle.left.righttriangle.right", "F flips it into a true mirror"),
                     ("sparkles", "G toggles the glass sheen"),
                     ("contextualmenu.and.cursorarrow", "Right-click for the menu"),
+                    ("text.cursor", "Hover, then drag over any text to select it; ⌘C copies"),
                     ("escape", "Esc closes")],
             note: "Needs Screen Recording permission the first time.").frame(width: 320))
         guard let v = window.contentView else { return }
