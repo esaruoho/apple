@@ -48,15 +48,16 @@ def scan():
             out.setdefault(k, p)
     wd = {}
     for root in WORD_ROOTS:
-        for p in root.glob("*/corpus/**/*.words.json"):
-            st = p.name[:-len(".words.json")]
-            for k in (st, norm(st)) + ((st.rsplit("__", 1)[1],) if "__" in st else ()):
-                wd.setdefault(k, p)
+        for d, _, fs in os.walk(root, followlinks=True):     # corpus folders are often symlinks
+            for fn in fs:
+                if not fn.endswith(".words.json"): continue
+                p = Path(d) / fn; st = fn[:-len(".words.json")]
+                for k in (st, norm(st)) + ((st.rsplit("__", 1)[1],) if "__" in st else ()):
+                    wd.setdefault(k, p)
     with _lock:
         _films, _words, _scanned = out, wd, time.time()
 
 def find(stem):
-    if time.time() - _scanned > 300: scan()
     with _lock:
         for k in (stem, norm(stem)) + ((stem.rsplit("__", 1)[1],) if "__" in stem else ()):
             if k in _films: return _films[k]
@@ -72,7 +73,6 @@ class H(BaseHTTPRequestHandler):
         if path == "/health":
             return self._small(200, b"ok", "text/plain")
         if path == "/films":
-            if time.time() - _scanned > 300: scan()
             with _lock:
                 seen = {str(p): p for p in _films.values()}
             data = {p.stem: p.stat().st_size for p in seen.values()}
@@ -80,7 +80,6 @@ class H(BaseHTTPRequestHandler):
         if path.startswith("/words/"):
             # The film's whole transcript, word by word with times: {"words": [{word,start,end}, ...]}
             stem = path[len("/words/"):]
-            if time.time() - _scanned > 300: scan()
             with _lock:
                 f = next((_words[k] for k in (stem, norm(stem), stem.rsplit("__", 1)[-1]) if k in _words), None)
             if not f: return self._small(404, b"no transcript", "text/plain")
@@ -129,5 +128,11 @@ class H(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     scan()
+    def _refresh():
+        while True:
+            time.sleep(600)
+            try: scan()
+            except Exception as e: print("rescan failed:", e, flush=True)
+    threading.Thread(target=_refresh, daemon=True).start()
     print(f"film-serve: {len(set(map(str, _films.values())))} films under {PACKS} on :{PORT}", flush=True)
     ThreadingHTTPServer(("0.0.0.0", PORT), H).serve_forever()
