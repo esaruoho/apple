@@ -143,6 +143,7 @@ final class GlassView: NSView {
         layer!.addSublayer(pins)
         addSubview(grip)
         addSubview(stage.view)
+        addSubview(stage.mic); addSubview(stage.ask)
         // Mouse-up after a drag on the glass = a finished selection → remember it.
         NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] e in
             if let self, e.window === self.window { self.dragStart = self.convert(e.locationInWindow, from: nil) }
@@ -352,17 +353,28 @@ final class GlassView: NSView {
         if e.keyCode == 124 && e.modifierFlags.contains(.shift) { stage.call("/step?d=1"); return }
         if e.keyCode == 123 { stage.seek(-5); return }
         if e.keyCode == 124 { stage.seek(5); return }
-        switch e.charactersIgnoringModifiers?.lowercased() {
-        case "f": mirrored.toggle()
-        case "g": sheen.isHidden.toggle()
-        case " ": stage.call("/answer")        // ask: what you said + what you highlighted
-        case "r": freezeAndRead()              // re-snapshot what is under the glass now
-        case "k": stage.togglePlay()
-        case "v": stage.view.isHidden.toggle()
-        case "x": stage.call("/cull?film=1")
-        default:
-            if e.keyCode == 53 { window?.close() } else { super.keyDown(with: e) }
+        // Tools are on ⌥ so plain typing is free for questions.
+        if e.modifierFlags.contains(.option) {
+            switch e.charactersIgnoringModifiers?.lowercased() {
+            case "f": mirrored.toggle()
+            case "g": sheen.isHidden.toggle()
+            case "r": freezeAndRead()              // re-snapshot what is under the glass now
+            case "k": stage.togglePlay()
+            case "v": stage.view.isHidden.toggle()
+            case "x": stage.call("/cull?film=1")
+            default: break
+            }
+            return
         }
+        if e.keyCode == 53 { window?.close(); return }
+        if e.charactersIgnoringModifiers == " " { stage.call("/answer"); return }   // ask what you said + highlighted
+        // Any other typed character starts a question in the ask box.
+        if let c = e.characters, !c.isEmpty, !e.modifierFlags.contains(.command),
+           c.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0) }) {
+            stage.startTyping(c, in: window)
+            return
+        }
+        super.keyDown(with: e)
     }
     override var acceptsFirstResponder: Bool { true }
 }
@@ -373,6 +385,10 @@ final class StageLayer {
     let view = NSView()
     let player = AVPlayerView()
     let caption = NSTextField(wrappingLabelWithString: "")
+    /// Ask box (type a question, Enter asks) and the live microphone line above it.
+    let ask = NSTextField()
+    let mic = NSTextField(wrappingLabelWithString: "")
+    lazy var askDelegate = AskDelegate(stage: self)
     var addr = ""
     var timer: Timer?
     var boundary: Any?
@@ -389,6 +405,24 @@ final class StageLayer {
         caption.font = .systemFont(ofSize: 13)
         caption.maximumNumberOfLines = 4
         view.addSubview(player); view.addSubview(caption)
+        ask.placeholderString = "Type a question and press Enter, or just talk…"
+        ask.font = .systemFont(ofSize: 14)
+        ask.bezelStyle = .roundedBezel
+        ask.focusRingType = .none
+        ask.isBezeled = false
+        ask.drawsBackground = true
+        ask.backgroundColor = NSColor(calibratedWhite: 0.08, alpha: 0.92)
+        ask.textColor = .white
+        ask.placeholderAttributedString = NSAttributedString(string: "Type a question and press Enter, or just talk…",
+            attributes: [.foregroundColor: NSColor(calibratedWhite: 0.7, alpha: 1), .font: NSFont.systemFont(ofSize: 14)])
+        ask.wantsLayer = true; ask.layer?.cornerRadius = 6
+        ask.delegate = askDelegate
+        mic.textColor = NSColor(calibratedRed: 0.62, green: 0.83, blue: 1, alpha: 1)
+        mic.font = .systemFont(ofSize: 13, weight: .medium)
+        mic.maximumNumberOfLines = 3
+        mic.wantsLayer = true
+        mic.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.6).cgColor
+        mic.layer?.cornerRadius = 6
         timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in self?.poll() }
     }
     /// Bottom-right corner of the glass, ~45% wide, 16:9 video + caption.
@@ -397,6 +431,22 @@ final class StageLayer {
         view.frame = NSRect(x: b.maxX - w - 12, y: 12, width: w, height: vh + ch)
         player.frame = NSRect(x: 0, y: ch, width: w, height: vh)
         caption.frame = NSRect(x: 8, y: 4, width: w - 16, height: ch - 8)
+        let aw = max(200, b.width - w - 36)
+        ask.frame = NSRect(x: 12, y: 12, width: aw, height: 26)
+        mic.frame = NSRect(x: 12, y: 44, width: aw, height: 54)
+    }
+    func startTyping(_ c: String, in w: NSWindow?) {
+        w?.makeFirstResponder(ask)
+        ask.stringValue += c
+        ask.currentEditor()?.selectedRange = NSRange(location: ask.stringValue.count, length: 0)
+    }
+    func submit() {
+        let q = ask.stringValue.trimmingCharacters(in: .whitespaces)
+        ask.stringValue = ""
+        ask.window?.makeFirstResponder(ask.window?.contentView)
+        guard !q.isEmpty, let e = q.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) else { return }
+        mic.stringValue = "Asking: \(q)"
+        call("/ask?q=" + e)
     }
     func call(_ path: String) {
         guard let u = URL(string: base + path) else { return }
@@ -410,8 +460,20 @@ final class StageLayer {
     func poll() {
         guard let u = URL(string: base + "/state?from=mirror") else { return }
         URLSession.shared.dataTask(with: u) { [weak self] d, _, _ in
-            guard let self, let d, let s = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
-                  let a = s["answer"] as? [String: Any], let ad = a["addr"] as? String, ad != self.addr,
+            guard let self else { return }
+            guard let d, let s = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else {
+                DispatchQueue.main.async { self.mic.stringValue = "Starting the host (microphone + answers)…" }
+                return
+            }
+            let partial = s["partial"] as? String ?? ""
+            let pending = (s["pending"] as? [String] ?? []).joined(separator: " ")
+            let status = s["status"] as? String ?? ""
+            let line = !partial.isEmpty ? "🎙 \(partial)"
+                     : status == "asking" ? "Finding the answer…"
+                     : !pending.isEmpty ? "You: \(pending)"
+                     : status == "listening" ? "🎙 Listening — talk, or type a question" : "⚠︎ \(status)"
+            DispatchQueue.main.async { if !self.mic.stringValue.hasPrefix("Asking:") || status == "asking" || !partial.isEmpty { self.mic.stringValue = line } }
+            guard let a = s["answer"] as? [String: Any], let ad = a["addr"] as? String, ad != self.addr,
                   let src = a["src"] as? String, let url = URL(string: src) else { return }
             DispatchQueue.main.async { self.play(a, url: url, addr: ad, n: (s["answers"] as? [Any])?.count ?? 0,
                                                  i: s["index"] as? Int ?? 0) }
@@ -433,6 +495,41 @@ final class StageLayer {
         view.isHidden = false
         p.play()
     }
+}
+
+/// Enter in the ask box asks; Esc clears it and hands the keys back to the glass.
+final class AskDelegate: NSObject, NSTextFieldDelegate {
+    weak var stage: StageLayer?
+    init(stage: StageLayer) { self.stage = stage }
+    func control(_ c: NSControl, textView: NSTextView, doCommandBy sel: Selector) -> Bool {
+        if sel == #selector(NSResponder.insertNewline(_:)) { stage?.submit(); return true }
+        if sel == #selector(NSResponder.cancelOperation(_:)) {
+            stage?.ask.stringValue = ""; c.window?.makeFirstResponder(c.window?.contentView); return true
+        }
+        return false
+    }
+}
+
+/// Mirror starts the talk-show host itself if it isn't running, and stops it on quit.
+enum HostProcess {
+    static var proc: Process?
+    static func ensure() {
+        guard let u = URL(string: "http://127.0.0.1:8790/state") else { return }
+        var r = URLRequest(url: u); r.timeoutInterval = 1.5
+        URLSession.shared.dataTask(with: r) { _, resp, _ in
+            if resp != nil { return }                    // already running
+            let host = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("work/apple/bin/host")
+            guard FileManager.default.isExecutableFile(atPath: host.path) else { return }
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
+            p.arguments = [host.path, "--no-open"]
+            var env = ProcessInfo.processInfo.environment
+            env["PATH"] = "/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin"
+            p.environment = env
+            try? p.run(); proc = p
+        }.resume()
+    }
+    static func stop() { proc?.terminate() }
 }
 
 final class Capture: NSObject, SCStreamOutput, SCStreamDelegate {
@@ -555,11 +652,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         NSApp.activate(ignoringOtherApps: true)
         NotificationCenter.default.addObserver(forName: .showAppHelp, object: nil, queue: .main) { [weak self] _ in self?.help() }
         Task { await capture.start() }
+        HostProcess.ensure()
     }
 
     func windowDidMove(_ n: Notification) { capture.follow() }
     func windowDidResize(_ n: Notification) { capture.follow() }
     func windowDidChangeScreen(_ n: Notification) { capture.restart() }
+    func applicationWillTerminate(_ n: Notification) { HostProcess.stop() }
     func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { true }
 
     @objc func flip() { (window.contentView as? GlassView)?.mirrored.toggle() }
@@ -580,7 +679,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     ("sparkles", "G toggles the glass sheen"),
                     ("contextualmenu.and.cursorarrow", "Right-click for the menu"),
                     ("pause.circle", "Pointer on the glass = it holds still; every selection stays highlighted in yellow; R takes a fresh snapshot"),
-                    ("play.rectangle", "Space asks (what you said + what you highlighted); the answer plays ON the glass · ⇧←/⇧→ prev/next · ←/→ ±5 s · K play/pause · V hide video · X not this film"),
+                    ("play.rectangle", "Talk, or type a question + Enter; Space asks what you said + highlighted. The answer plays ON the glass · ⇧←/⇧→ prev/next · ←/→ ±5 s · ⌥K play/pause · ⌥V hide video · ⌥X not this film · ⌥R fresh snapshot · ⌥F flip · ⌥G sheen"),
                     ("text.cursor", "Drag over text to select: it is copied AND saved automatically (green flash); real text from Terminal/iTerm2"),
                     ("list.bullet.clipboard", "Right-click ▸ Show Saved Clips"),
                     ("escape", "Esc closes")],

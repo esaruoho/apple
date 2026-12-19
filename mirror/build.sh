@@ -18,6 +18,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>NSAppleEventsUsageDescription</key><string>Mirror copies the real text from Terminal and iTerm2 instead of the OCR guess.</string>
 <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
+<key>NSMicrophoneUsageDescription</key><string>Mirror listens so you can ask the talk show by voice.</string>
+<key>NSSpeechRecognitionUsageDescription</key><string>Mirror turns your voice into a question, on this Mac.</string>
 <key>NSScreenCaptureUsageDescription</key><string>Mirror shows the screen behind its own glass.</string>
 </dict></plist>
 PLIST

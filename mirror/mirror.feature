@@ -31,5 +31,11 @@ Feature: Mirror — a piece of glass showing the live screen behind it
   Scenario: The talk-show answer plays ON the glass (StageLayer: AVPlayerView + caption, follows bin/host /state) — Bearden clip 2/10 playing on the glass (screenshot 2026-12-19)
   @built
   Scenario: Talk-show keys on the glass — Space asks (speech + highlighted text), ⇧←/⇧→ prev/next, ←/→ ±5 s, K play/pause, V hide video, X not this film, R re-snapshot
+  @built
+  Scenario: Type on the glass — any character opens the ask box, Enter asks (/ask), Esc clears; tools moved to ⌥ (⌥K ⌥V ⌥X ⌥R ⌥F ⌥G) so typing never beeps
+  @hw-verified
+  Scenario: Live microphone line on the glass (🎙 partial / You: … / Finding the answer…) from bin/host /state — "Listening — talk, or type a question" shown (screenshot 2026-12-19)
+  @built
+  Scenario: Mirror starts bin/host itself when it isn't running and stops it on quit (HostProcess); Info.plist carries mic + speech usage strings
   @untested
   Scenario: Per-window selection alignment and exact terminal copy, hand-tested by Esa
