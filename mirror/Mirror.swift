@@ -433,7 +433,7 @@ final class StageLayer {
     init() {
         Self.glass(view, radius: 16)
         view.isHidden = true
-        player.controlsStyle = .floating      // visible play/pause + scrub: you can always stop it
+        player.controlsStyle = .inline; player.videoGravity = .resizeAspect
         player.showsFullScreenToggleButton = false
         player.player = AVQueuePlayer()
         player.wantsLayer = true; player.layer?.cornerRadius = 11; player.layer?.masksToBounds = true
@@ -452,6 +452,7 @@ final class StageLayer {
         ask.delegate = askDelegate
         bar.addSubview(dot); bar.addSubview(ask)
         setPlaceholder("Ask anything — type, or just talk")
+        setupTransport()
         timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in self?.poll() }
         startKaraoke()
     }
@@ -460,17 +461,39 @@ final class StageLayer {
         ask.placeholderAttributedString = NSAttributedString(string: t,
             attributes: [.foregroundColor: NSColor.white.withAlphaComponent(0.55), .font: NSFont.systemFont(ofSize: 15)])
     }
-    /// Answer panel bottom-right; ask capsule bottom-left. Both float on the mirror.
+    /// Professional layout: the video uses the whole mirror width (aspect-fit), then the
+    /// transport row (prev · play/pause · next · title · time), then the sentence, then the ask field.
+    let prevB = NSButton(), playB = NSButton(), nextB = NSButton()
+    let title = NSTextField(labelWithString: ""), clock = NSTextField(labelWithString: "")
+    func setupTransport() {
+        for (bt, sym, act) in [(prevB, "backward.end.fill", #selector(prevAnswer)), (playB, "pause.fill", #selector(clickVideo)),
+                               (nextB, "forward.end.fill", #selector(nextAnswer))] {
+            bt.image = NSImage(systemSymbolName: sym, accessibilityDescription: nil)
+            bt.isBordered = false; bt.contentTintColor = .white; bt.target = self; bt.action = act
+            view.addSubview(bt)
+        }
+        prevB.toolTip = "Previous answer (⇧←)"; nextB.toolTip = "Next answer (⇧→)"; playB.toolTip = "Play / pause (click the video)"
+        for l in [title, clock] { l.textColor = .white.withAlphaComponent(0.75); l.font = .systemFont(ofSize: 12, weight: .medium); l.lineBreakMode = .byTruncatingTail; view.addSubview(l) }
+        clock.alignment = .right; clock.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
+    }
+    @objc func prevAnswer() { call("/step?d=-1") }
+    @objc func nextAnswer() { call("/step?d=1") }
     func layout(in b: NSRect) {
-        // Ask capsule along the bottom; the answer panel floats just above it, right-aligned.
-        let w = min(max(280, b.width * 0.42), 560), vh = (w - 16) * 9 / 16, ch: CGFloat = 64
-        view.frame = NSRect(x: b.maxX - w - 14, y: 64, width: w, height: vh + ch + 16)
-        player.frame = NSRect(x: 8, y: ch + 8, width: w - 16, height: vh)
-        caption.frame = NSRect(x: 14, y: 6, width: w - 28, height: ch)
-        let aw = max(220, min(640, b.width - 28))
-        bar.frame = NSRect(x: (b.width - aw) / 2, y: 14, width: aw, height: 40)
+        let m: CGFloat = 14, barH: CGFloat = 40, capH: CGFloat = 58, rowH: CGFloat = 28
+        bar.frame = NSRect(x: m, y: m, width: b.width - 2 * m, height: barH)
         dot.frame = NSRect(x: 16, y: 16, width: 8, height: 8)
-        ask.frame = NSRect(x: 34, y: 10, width: aw - 48, height: 20)
+        ask.frame = NSRect(x: 34, y: 10, width: bar.frame.width - 48, height: 20)
+        let top = b.height - 20
+        view.frame = NSRect(x: m, y: m + barH + 8, width: b.width - 2 * m, height: max(120, top - (m + barH + 8)))
+        let w = view.frame.width, h = view.frame.height
+        caption.frame = NSRect(x: 14, y: 6, width: w - 28, height: capH)
+        let ry = capH + 8
+        prevB.frame = NSRect(x: 10, y: ry, width: 28, height: rowH)
+        playB.frame = NSRect(x: 40, y: ry, width: 28, height: rowH)
+        nextB.frame = NSRect(x: 70, y: ry, width: 28, height: rowH)
+        clock.frame = NSRect(x: w - 130, y: ry + 6, width: 116, height: 16)
+        title.frame = NSRect(x: 106, y: ry + 6, width: w - 106 - 136, height: 16)
+        player.frame = NSRect(x: 8, y: ry + rowH + 4, width: w - 16, height: max(60, h - (ry + rowH + 4) - 8))
     }
     func startTyping(_ c: String, in w: NSWindow?) {
         w?.makeFirstResponder(ask)
@@ -549,6 +572,7 @@ final class StageLayer {
         p.actionAtItemEnd = continuous ? .advance : .pause
         let who = a["guest"] as? String ?? ""
         let head = (a["head"] as? Bool ?? false) ? "on camera" : "voice-over"
+        title.stringValue = "\(who) — \(a["work"] as? String ?? "")  ·  answer \(i + 1) of \(n)"
         prefix = "\(who) · answer \(i + 1)/\(n) · \(head)\((a["film_src"] as? String) != nil ? " · full film" : "")\n"
         setPart(0)
         view.isHidden = false
@@ -603,6 +627,9 @@ final class StageLayer {
     }
     func follow(_ t: Double) {
         guard let item = player.player?.currentItem else { return }
+        let fmt = { (x: Double) -> String in x.isFinite && x >= 0 ? String(format: "%d:%02d", Int(x) / 60, Int(x) % 60) : "–" }
+        clock.stringValue = "\(fmt(t)) / \(fmt(item.duration.seconds))"
+        playB.image = NSImage(systemSymbolName: (player.player?.rate ?? 0) > 0 ? "pause.fill" : "play.fill", accessibilityDescription: nil)
         var t = t
         if filmMode {
             // One long film: the words on screen are those of the clip-span the playhead is in.

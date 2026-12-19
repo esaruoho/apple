@@ -264,7 +264,11 @@ def _answer():
     for x in cand:
         if x.get("words"): x["at"] = locate(x, q)
     with lock:
-        ans = (matching_reels(guest, q) + cand)[:10]
+        pool = matching_reels(guest, q) + cand
+    # Only answer from films the Mini has IN FULL (the pack clips are cut short); reels always count.
+    full = [x for x in pool if x.get("reel") or film_src(x.get("work", ""))]
+    with lock:
+        ans = (full or pool)[:10]
     if ans: with_film(ans[0])
     with lock:
         for x in ans:
