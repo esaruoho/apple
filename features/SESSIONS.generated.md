@@ -10,22 +10,6 @@
 
 **40 card conversations** plugged in:
 
-### `428ead0d-fc27-4ee1-b110-6a74840ad3b6`  (2026-11-19 → 2026-11-20)
-- Resume: `claude --resume 428ead0d-fc27-4ee1-b110-6a74840ad3b6`
-- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/428ead0d-fc27-4ee1-b110-6a74840ad3b6.jsonl
-- Tooling touched: INDEX.md, STATUS.md, cards.conf, gen-sessions.py, gen-status.py, print-card.py
-- Cards touched (15): aimeat-email-pdf.feature, aimeat-roundtable.feature, aimeat-whiteboard.feature, app-audio-record.feature, apple-energy.feature, apple-harness.feature, applebar-karaoke.feature, converse-to-obsidian.feature, fm-converse.feature, image-playground.feature, iphone-clip.feature, iphone-compass.feature, iphone-latest.feature, iphonemirror-rotated-live-mirror.feature … (+1)
-
-### `79025a2d-3ff8-469f-ba5c-691de239f845`  (2026-11-20)
-- Resume: `claude --resume 79025a2d-3ff8-469f-ba5c-691de239f845`
-- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/79025a2d-3ff8-469f-ba5c-691de239f845.jsonl
-- Tooling touched: INDEX.md
-
-### `e0861ede-85c1-4054-90fb-31d061a18272`  (2026-11-20)
-- Resume: `claude --resume e0861ede-85c1-4054-90fb-31d061a18272`
-- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/e0861ede-85c1-4054-90fb-31d061a18272.jsonl
-- Tooling touched: INDEX.md
-
 ### `29ecb420-da59-479b-b093-5e9255a5930a`  (2026-11-21)
 - Resume: `claude --resume 29ecb420-da59-479b-b093-5e9255a5930a`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/29ecb420-da59-479b-b093-5e9255a5930a.jsonl
@@ -161,11 +145,11 @@
 - Tooling touched: INDEX.md
 - Cards touched (3): filechat.feature, obsidian-process.feature, transcript-vault-email-analysis.feature
 
-### `8c16d475-52f0-4541-90bf-17b647960906`  (2026-12-11 → 2026-12-17)
+### `8c16d475-52f0-4541-90bf-17b647960906`  (2026-12-11 → 2026-12-20)
 - Resume: `claude --resume 8c16d475-52f0-4541-90bf-17b647960906`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/8c16d475-52f0-4541-90bf-17b647960906.jsonl
 - Tooling touched: INDEX.md, STATUS.md
-- Cards touched (19): aimeat-roundtable.feature, ccfm-rename.feature, filechat.feature, find-my.feature, finder-settings.feature, findterm-tui.feature, fleet-identity-and-view.feature, fleet-tailnet.feature, fm-converse.feature, notes-process.feature, obsidian-process.feature, recburn-voice-balance.feature, recburn-whisper-deps.feature, recburnclick.feature … (+5)
+- Cards touched (20): aimeat-roundtable.feature, ccfm-rename.feature, filechat.feature, find-my.feature, finder-settings.feature, findterm-tui.feature, fleet-identity-and-view.feature, fleet-tailnet.feature, fm-converse.feature, lens.feature, notes-process.feature, obsidian-process.feature, recburn-voice-balance.feature, recburn-whisper-deps.feature … (+6)
 
 ### `f84a1ffa-6141-498d-b120-3cc8db097e42`  (2026-12-11)
 - Resume: `claude --resume f84a1ffa-6141-498d-b120-3cc8db097e42`
@@ -215,6 +199,12 @@
 - Tooling touched: INDEX.md, STATUS.md, cards.conf, gen-sessions.py, gen-status.py, print-card.py
 - Cards touched (36): aimeat-email-pdf.feature, aimeat-roundtable.feature, aimeat-whiteboard.feature, app-audio-record.feature, apple-energy.feature, apple-harness.feature, applebar-karaoke.feature, converse-to-obsidian.feature, filechat.feature, fm-converse.feature, guidance-mouse.feature, hey-sal-fold.feature, homepod-live-climate.feature, hue.feature … (+22)
 
+### `3895b53a-cb63-4581-9e46-7b4ed236785c`  (2026-12-19)
+- Resume: `claude --resume 3895b53a-cb63-4581-9e46-7b4ed236785c`
+- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/3895b53a-cb63-4581-9e46-7b4ed236785c.jsonl
+- Tooling touched: INDEX.md
+- Cards touched (3): filechat.feature, lens.feature, obsidian-process.feature
+
 ### `6d65abe4-964b-48c1-8fb2-83d7a5cf4baf`  (2026-12-19)
 - Resume: `claude --resume 6d65abe4-964b-48c1-8fb2-83d7a5cf4baf`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/6d65abe4-964b-48c1-8fb2-83d7a5cf4baf.jsonl
@@ -238,3 +228,15 @@
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/dc5c63d8-e236-4e2f-b021-3efd9a8c7331.jsonl
 - Tooling touched: INDEX.md, STATUS.md, cards.conf, gen-sessions.py, gen-status.py, print-card.py
 - Cards touched (19): aimeat-email-pdf.feature, aimeat-roundtable.feature, aimeat-whiteboard.feature, app-audio-record.feature, apple-energy.feature, apple-harness.feature, applebar-karaoke.feature, converse-to-obsidian.feature, filechat.feature, fm-converse.feature, guidance-mouse.feature, hey-sal-fold.feature, homepod-live-climate.feature, hue.feature … (+5)
+
+### `6441bb75-953d-48fd-8053-82bb3a21b0f7`  (2026-12-20)
+- Resume: `claude --resume 6441bb75-953d-48fd-8053-82bb3a21b0f7`
+- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/6441bb75-953d-48fd-8053-82bb3a21b0f7.jsonl
+- Tooling touched: INDEX.md
+- Cards touched (3): filechat.feature, lens.feature, obsidian-process.feature
+
+### `ebe24e72-7c34-4bc7-99ea-147a93f22aad`  (2026-12-20)
+- Resume: `claude --resume ebe24e72-7c34-4bc7-99ea-147a93f22aad`
+- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/ebe24e72-7c34-4bc7-99ea-147a93f22aad.jsonl
+- Tooling touched: INDEX.md, STATUS.md
+- Cards touched (6): dictation-button.feature, filechat.feature, lens.feature, notes-process.feature, obsidian-process.feature, transcript-vault-email-analysis.feature
