@@ -29,7 +29,10 @@ func pageNumber(_ img: CGImage) -> (Int?, Int) {
         guard let t = o.topCandidates(1).first?.string.trimmingCharacters(in: .whitespaces),
               t.count <= 3, let n = Int(t), n > 0 else { continue }
         let y = Double(o.boundingBox.midY)
-        let edge = min(y, 1 - y)
+        // A number hugging the very edge is the NEXT page peeking in behind (read "28" for 88,
+        // "115" for 99 on 2026-12-21): push it to the back of the queue.
+        let raw = min(y, 1 - y)
+        let edge = raw < 0.025 ? raw + 1 : raw
         if best == nil || edge < best!.1 { best = (n, edge) }
     }
     return (best?.0, obs.count)

@@ -2,6 +2,7 @@
 """bookshoot — photos of a book on the iPhone → named, ordered pages → PDF → OCR. One command.
 
   bookshoot <project>              pull new photos, name them by page number, report gaps, build PDF
+  bookshoot <project> --watch      keep watching; name each new photo the moment it arrives
   bookshoot <project> --no-pull    skip the iPhone (re-sort / rebuild only)
   bookshoot <project> --ocr        also send the PDF to OCR even if pages are still missing
 
@@ -52,6 +53,9 @@ def pull(proj: Path, state: dict) -> list:
             if line:
                 got.append(line); last[0] = time.time()
                 say(f"  📥 {Path(line).name}")
+                if WATCH:   # place it right away and keep the 'since' mark current
+                    place(proj, [Path(line)]); state["since"] = time.time() - 5
+                    (proj / ".bookshoot.json").write_text(json.dumps(state))
     threading.Thread(target=out, daemon=True).start()
     say("Copying new photos off the iPhone (keep it unlocked)…")
     quiet_cycles, locked_said, start = 0, False, time.time()
@@ -63,9 +67,9 @@ def pull(proj: Path, state: dict) -> list:
             break
         if "] cycle " in line:
             quiet_cycles = quiet_cycles + 1 if time.time() - last[0] > 4 else 0
-            if quiet_cycles >= 2:
+            if quiet_cycles >= 2 and not WATCH:
                 break
-        if time.time() - start > 1800:
+        if time.time() - start > 1800 and not WATCH:
             break
     p.terminate()
     time.sleep(0.5)
@@ -155,6 +159,9 @@ def ranges(nums):
     return ", ".join(out)
 
 
+WATCH = "--watch" in sys.argv   # keep running; each photo is placed as it lands (Ctrl-C to stop)
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     if not args:
@@ -163,6 +170,9 @@ def main():
     (proj / "originals").mkdir(parents=True, exist_ok=True)
     sf = proj / ".bookshoot.json"
     state = json.loads(sf.read_text()) if sf.exists() else {}
+    if WATCH:
+        while True:   # phone unplugged/locked → wait and reconnect, until Ctrl-C
+            pull(proj, state); time.sleep(3)
     if "--no-pull" not in sys.argv:
         place(proj, pull(proj, state))
     sf.write_text(json.dumps(state))
