@@ -21,7 +21,8 @@ from pathlib import Path
 
 DEFAULT_CORPUS = os.path.expanduser("~/work/convey-packs/evgray/forum/groups.io")   # structured forum posts (date/author/video)
 ARCHIVE_ROOTS = [os.path.expanduser(p) for p in ("~/work/merlib-dump", "~/work/convey-packs")]   # everything else: exact-phrase search
-ALL_FACETS = ["year", "who", "topic", "video", "attach", "image", "link"]
+ALL_FACETS = ["year", "who", "topic", "video", "attach", "image", "link", "archive", "film"]
+FILM_GLOB = os.path.expanduser("~/work/convey-packs") + "/*/corpus/*/*.words.json"
 
 
 def norm(s):
@@ -186,6 +187,58 @@ def archive_facet(hits, md):
     return "; ".join(bits) + (f"; +{more} more files" if more > 0 else "")
 
 
+def load_films():
+    """Every timed film transcript: (stem, person, joined lowercase text, [(char offset, start sec)])."""
+    films = []
+    for f in glob.glob(FILM_GLOB):
+        try:
+            ws = json.load(open(f)).get("words") or []
+        except Exception:
+            continue
+        text, marks = [], []
+        pos = 0
+        for w in ws:
+            t = re.sub(r"[^a-z0-9]", "", norm(w.get("word", "")))
+            if not t:
+                continue
+            marks.append((pos, w.get("start", 0)))
+            text.append(t); pos += len(t) + 1
+        stem = os.path.basename(f)[:-len(".words.json")]
+        films.append((stem, f.split("/")[-4], " ".join(text), marks))
+    return films
+
+
+def film_search(probes, films):
+    """{probe: [(stem, person, seconds)]} — where each phrase is spoken, to the word."""
+    import bisect
+    out = {}
+    for q in probes:
+        nq = " ".join(re.sub(r"[^a-z0-9]", "", w) for w in norm(q).split())
+        nq = re.sub(r" +", " ", nq).strip()
+        if len(nq) < 12:
+            continue
+        for stem, person, text, marks in films:
+            i = text.find(nq)
+            if i >= 0:
+                k = bisect.bisect_right([m[0] for m in marks], i) - 1
+                out.setdefault(q, []).append((stem, person, marks[max(k, 0)][1]))
+    return out
+
+
+def film_facet(hits, md):
+    bits = []
+    for stem, person, sec in hits[:3]:
+        mm = f"{int(sec // 3600)}:{int(sec % 3600 // 60):02d}:{int(sec % 60):02d}" if sec >= 3600 else f"{int(sec // 60)}:{int(sec % 60):02d}"
+        bits.append(f"[\u25b6 {person} \u00b7 {stem} {mm}](play:{stem}@{sec:.1f})" if md else f"\u25b6 {person} {stem} @ {mm}")
+    return "; ".join(bits)
+
+
+OFFERS = ("**Offer:** [Dates](hue:year) \u00b7 [People](hue:who) \u00b7 [Threads](hue:topic) \u00b7 [Videos](hue:video) "
+          "\u00b7 [Files](hue:archive) \u00b7 [Films](hue:film) \u00b7 [All](hue:all)  \n"
+          "**Ask Claude about these lines:** [Which devices & parts?](hue-ask:devices) \u00b7 [Who, when, what did they share?](hue-ask:timeline) "
+          "\u00b7 [Related principles](hue-ask:principles) \u00b7 [Your own question\u2026](hue-ask:custom)\n")
+
+
 def last_reply():
     """Latest assistant text from the newest Claude transcript of the current directory."""
     slug = re.sub(r"[^A-Za-z0-9]", "-", os.getcwd())
@@ -231,7 +284,7 @@ def main():
     ap.add_argument("--last", action="store_true", help="take the passage from the latest Claude reply here")
     ap.add_argument("--from", dest="start", help="start at the first line containing this text")
     ap.add_argument("--lines", type=int, default=0, help="keep this many non-empty rows")
-    ap.add_argument("--facets", default=",".join(ALL_FACETS[:-1]), help="comma list of " + ",".join(ALL_FACETS))
+    ap.add_argument("--facets", default="year,who,topic,video,attach,image,archive,film", help="comma list of " + ",".join(ALL_FACETS))
     ap.add_argument("--offers", action="store_true", help="list which facets this passage can be hued with, then stop")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--no-archive", dest="archive", action="store_false", help="forum posts only; skip the whole-archive phrase search")
@@ -250,15 +303,27 @@ def main():
         by_topic.setdefault(p["topic"], []).append(p)
     authors = sorted({p["author"] for p in posts if p["author"]})
 
+    if "all" in want:
+        want = set(ALL_FACETS) - {"link"}
     out, records, offer = [], [], {f: 0 for f in ALL_FACETS}
     unmatched = {i: probes_for(l) for i, l in enumerate(text.splitlines())
                  if l.strip() and not match_line(l, posts, by_topic, authors)[0]}
-    found = archive_search([q for ps in unmatched.values() for q in ps]) if a.archive else {}
+    want_archive = a.archive and "archive" in want
+    found = archive_search([q for ps in unmatched.values() for q in ps]) if want_archive else {}
+    films = load_films() if "film" in want else []
+    allprobes = {i: probes_for(l) for i, l in enumerate(text.splitlines()) if l.strip()}
+    spoken = film_search([q for ps in allprobes.values() for q in ps], films) if films else {}
     for i, line in enumerate(text.splitlines()):
         out.append(line)
         if not line.strip():
             continue
+        fh = [h for q in allprobes.get(i, []) for h in spoken.get(q, [])]
+        if fh:
+            offer["film"] += 1
+            out.append(("> \u21b3 spoken in " if a.md else re.match(r"\s*", line).group(0) + "  \u21b3 spoken in ") + film_facet(fh, a.md) + ("\n" if a.md else ""))
         hits, how = match_line(line, posts, by_topic, authors)
+        if hits and not (want & {"year", "who", "topic", "video", "attach", "image", "link"}):
+            continue
         if not hits:
             ah = [h for q in unmatched.get(i, []) for h in found.get(q, [])]
             if ah:
@@ -285,6 +350,8 @@ def main():
         return
     if a.json:
         print(json.dumps(records, indent=2, ensure_ascii=False))
+    elif a.md:
+        print(OFFERS + "\n" + "\n".join(out))
     else:
         print("\n".join(out))
 

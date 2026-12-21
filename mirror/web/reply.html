@@ -35,6 +35,7 @@
 <body><div id="out"></div>
 <script>
 const md = window.markdownit({ html: false, linkify: true, breaks: false });
+md.validateLink = url => !/^\s*(javascript|vbscript|data):/i.test(url);   // Hue's file:// source links open in their app
 // keep play: links (markdown-it only blocks javascript:/vbscript:/file:/data:)
 const toSec = s => s.split(':').map(Number).reduce((a, b) => a * 60 + b, 0);
 const ID = /\b([A-Za-z0-9_-]{11})\b/;

@@ -356,34 +356,7 @@ final class GlassView: NSView, ImageAnalysisOverlayViewDelegate {
     /// Hue: the selected lines stay word for word; under each, the facts we hold (bin/hue, zero token).
     @objc func hueSelection() {
         guard let t = copySelection() else { return }
-        let st = stage
-        st.mic.stringValue = "Hueing your selection…"; st.setPlaceholder(st.mic.stringValue)
-        DispatchQueue.global().async {
-            let p = Process(), inp = Pipe(), out = Pipe()
-            p.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
-            p.arguments = [NSHomeDirectory() + "/work/apple/bin/hue", "--md"]
-            p.standardInput = inp; p.standardOutput = out; p.standardError = out
-            var md = ""
-            do {
-                try p.run()
-                inp.fileHandleForWriting.write(t.data(using: .utf8)!); try? inp.fileHandleForWriting.close()
-                md = String(data: out.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
-                p.waitUntilExit()
-            } catch { md = "hue could not run: \(error.localizedDescription)" }
-            if !md.contains("\u{21B3}") { md += "\n\n*No source found: these lines are not quoted anywhere in merlib-dump or convey-packs.*" }
-            let first = t.split(separator: "\n").first.map(String.init) ?? t
-            DispatchQueue.main.async {
-                st.mic.stringValue = "Hued."; st.setPlaceholder(st.mic.stringValue)
-                let log = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-                    .appendingPathComponent("Mirror/hue.log")
-                try? ("\(Date())\nSELECTION:\n\(t)\nHUE:\n\(md)\n\n").write(to: log, atomically: true, encoding: .utf8)
-                if st.viewerMode { st.toggleViewer() }            // viewer mode hides the panel
-                st.replyPanel.superview?.addSubview(st.replyPanel)   // above the frozen-glass overlays, like ⌥R
-                st.showReply(["t": Date().timeIntervalSince1970, "hist": [
-                    ["who": "you", "text": "Hue: " + first],
-                    ["who": "hue", "text": md]]])
-            }
-        }
+        stage.hue(t, facets: nil)
     }
     @objc func askClaudeQuestion() {
         guard let t = copySelection() else { return }
@@ -555,6 +528,56 @@ final class StageLayer {
         replyWeb.frame = replyPanel.bounds.insetBy(dx: 2, dy: 2)
         replyGrip.frame = NSRect(x: 0, y: h - 18, width: 18, height: 18)
         replyPanel.addSubview(replyGrip)
+    }
+    // ── Hue: the selected lines word for word, the facts we hold bolted under each (bin/hue, zero token).
+    var hueSel = "", hueMd = ""
+    func hue(_ t: String, facets: String?) {
+        hueSel = t
+        mic.stringValue = "Hueing your selection… (searching the whole archive, ~10 s)"; setPlaceholder(mic.stringValue)
+        DispatchQueue.global().async { [weak self] in
+            let p = Process(), inp = Pipe(), out = Pipe()
+            p.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
+            p.arguments = [NSHomeDirectory() + "/work/apple/bin/hue", "--md"] + (facets.map { ["--facets", $0] } ?? [])
+            p.standardInput = inp; p.standardOutput = out; p.standardError = out
+            var md = ""
+            do {
+                try p.run()
+                inp.fileHandleForWriting.write(t.data(using: .utf8)!); try? inp.fileHandleForWriting.close()
+                md = String(data: out.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+                p.waitUntilExit()
+            } catch { md = "hue could not run: \(error.localizedDescription)" }
+            if !md.contains("\u{21B3}") { md += "\n\n*No source found: these lines are not quoted anywhere in merlib-dump, convey-packs or the film transcripts.*" }
+            let first = t.split(separator: "\n").first.map(String.init) ?? t
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.hueMd = md
+                let log = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+                    .appendingPathComponent("Mirror/hue.log")
+                try? ("\(Date())\nFACETS: \(facets ?? "default")\nSELECTION:\n\(t)\nHUE:\n\(md)\n\n").write(to: log, atomically: true, encoding: .utf8)
+                self.mic.stringValue = "Hued. Pick an offer, or ask about these lines."; self.setPlaceholder(self.mic.stringValue)
+                if self.viewerMode { self.toggleViewer() }
+                self.replyPanel.superview?.addSubview(self.replyPanel)   // above the frozen-glass overlays, like ⌥R
+                self.showReply(["t": Date().timeIntervalSince1970, "hist": [
+                    ["who": "you", "text": "Hue" + (facets.map { " (\($0))" } ?? "") + ": " + first],
+                    ["who": "hue", "text": md]]])
+            }
+        }
+    }
+    /// The marked lines + what Hue found, handed to Claude with a question. Original lines stay word for word.
+    func hueAsk(_ kind: String) {
+        let presets = [
+            "devices": "List every device, board, chip and part named in these lines and their sources: who used it, when, and what for.",
+            "timeline": "Make a dated timeline from these lines and their sources: who said or posted what, when, and what they shared (video, attachments, code, measurements).",
+            "principles": "Connect these lines to the archive's principles and frameworks (ledgers, whiteboards, the open-system synthesis). Keep every original fact; add the connections and cite them."]
+        let facts = hueMd.components(separatedBy: "\n").filter { !$0.hasPrefix("**Offer:**") && !$0.hasPrefix("**Ask Claude") }.joined(separator: "\n")
+        let grounded = hueSel + "\n\n--- What Hue already found for these lines (zero-token lookup; use it, cite it) ---\n" + facts
+            + "\n\nKeep the selected lines word for word and bolt your answer onto them; do not lose any fact."
+        if kind == "custom" {
+            agentSelection = grounded; bar.isHidden = false
+            setPlaceholder("Your question about the hued lines — Enter sends")
+            ask.window?.makeFirstResponder(ask); return
+        }
+        askAgent(selection: grounded, question: presets[kind] ?? kind)
     }
     /// The answer as plain text (markdown kept), every reply in the topic, for the clipboard.
     func copyReply() {
@@ -1545,6 +1568,12 @@ final class ReplyNav: NSObject, WKNavigationDelegate {
     func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let u = a.request.url else { decisionHandler(.allow); return }
         if u.scheme == "copy" { stage?.copyReply(); decisionHandler(.cancel); return }
+        if u.scheme == "hue", let st = stage {          // an offer: re-hue the same lines with that kind of fact
+            let f = String(u.absoluteString.dropFirst("hue:".count)); st.hue(st.hueSel, facets: f); decisionHandler(.cancel); return
+        }
+        if u.scheme == "hue-ask" {
+            stage?.hueAsk(String(u.absoluteString.dropFirst("hue-ask:".count))); decisionHandler(.cancel); return
+        }
         if u.scheme == "play" {
             let s = u.absoluteString.dropFirst("play:".count)
             let parts = s.split(separator: "@", maxSplits: 1).map(String.init)
