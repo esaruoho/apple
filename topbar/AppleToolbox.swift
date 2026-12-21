@@ -3326,10 +3326,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 NSNotification.Name("com.esaruoho.appletoolbox.ShowLivePanel"),
                 object: nil, userInfo: nil, deliverImmediately: true)
             // If --live isn't running, cold-launch it with no --cwd override.
+            let exePath = Bundle.main.executablePath ?? "/Applications/AppleToolbox/AppleToolbox.app/Contents/MacOS/AppleToolbox"
             let live = Process()
             live.launchPath = "/bin/bash"
             live.arguments = ["-c", "/usr/bin/pgrep -f 'AppleToolbox.*--live' >/dev/null 2>&1 || nohup \"$0\" --live >/dev/null 2>&1 &",
-                              "/Applications/AppleToolbox/AppleToolbox.app/Contents/MacOS/AppleToolbox"]
+                              exePath]
             try? live.run()
             return
         }
