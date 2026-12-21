@@ -812,22 +812,24 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 <a id="hue"></a>
 ## hue — lossless facet enrichment of a reply passage
 
-`features/hue.feature`
+`features/hue.feature` · [session](hue.session.md)
 
-**Behaviour (10 scenarios):**
+**Behaviour (12 scenarios):**
 
 - original lines are never altered — `@built @hw-verified`
 - quote match gives year, author, topic, video — `@built @hw-verified`
 - weak matches are labelled — `@built`
 - offers — `@built`
 - lines with no quote and no corpus-matching name get no facet (Lee Farrand line, 2026-12-19) — `@todo`
-- an LLM "hue pass" (--ask "which devices, what did they share") that rewrites only the marked passage, grounded in the matched posts — `@todo`
-- select-on-screen trigger (Services menu / hotkey) instead of pbpaste — `@todo`
-- corpora beyond groups.io thread.json (transcripts, PDFs, ledgers) — `@todo`
+- Ask Claude about the hued lines (2026-12-21) — `@built @untested`
+- offer row (2026-12-21) — `@built @untested`
+- films are a source (2026-12-21) — `@built @hw-verified`
+- meaning-based matching for reworded lines (NLEmbedding), not only exact phrases — `@todo`
+- forum handles linked to real names (MkJekyll ↔ Konzen) — `@todo`
 - Mirror.app right-click ▸ Hue this renders --md output in the reply panel (mirror/Mirror.swift hueSelection) — `@built @untested`
 - any line, any archive source (2026-12-19 — was EVGRAY-only) — `@built @hw-verified`
 
-**Grade:** @built ×6 · @hw-verified ×3 · @todo ×4 · @untested ×1
+**Grade:** @built ×9 · @hw-verified ×4 · @todo ×3 · @untested ×3
 
 
 <a id="icdcopy"></a>

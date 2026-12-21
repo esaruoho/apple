@@ -145,7 +145,7 @@
 - Tooling touched: INDEX.md
 - Cards touched (3): filechat.feature, obsidian-process.feature, transcript-vault-email-analysis.feature
 
-### `8c16d475-52f0-4541-90bf-17b647960906`  (2026-12-11 → 2026-12-20)
+### `8c16d475-52f0-4541-90bf-17b647960906`  (2026-12-11 → 2026-12-21)
 - Resume: `claude --resume 8c16d475-52f0-4541-90bf-17b647960906`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/8c16d475-52f0-4541-90bf-17b647960906.jsonl
 - Tooling touched: INDEX.md, STATUS.md
@@ -193,7 +193,7 @@
 - Tooling touched: INDEX.md
 - Cards touched (2): filechat.feature, obsidian-process.feature
 
-### `280e2872-5751-450f-afa0-90933e2f0e09`  (2026-12-19)
+### `280e2872-5751-450f-afa0-90933e2f0e09`  (2026-12-19 → 2026-12-21)
 - Resume: `claude --resume 280e2872-5751-450f-afa0-90933e2f0e09`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/280e2872-5751-450f-afa0-90933e2f0e09.jsonl
 - Tooling touched: INDEX.md, STATUS.md, cards.conf, gen-sessions.py, gen-status.py, print-card.py
@@ -217,7 +217,7 @@
 - Tooling touched: INDEX.md, STATUS.md
 - Cards touched (8): aimeat-roundtable.feature, apple-harness.feature, filechat.feature, iphonemirror-rotated-live-mirror.feature, lens.feature, notes-process.feature, obsidian-process.feature, transcript-vault-email-analysis.feature
 
-### `d3261e7b-fda9-4c49-a007-9ecbbeb15036`  (2026-12-19)
+### `d3261e7b-fda9-4c49-a007-9ecbbeb15036`  (2026-12-19 → 2026-12-21)
 - Resume: `claude --resume d3261e7b-fda9-4c49-a007-9ecbbeb15036`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/d3261e7b-fda9-4c49-a007-9ecbbeb15036.jsonl
 - Tooling touched: INDEX.md
@@ -238,5 +238,5 @@
 ### `ebe24e72-7c34-4bc7-99ea-147a93f22aad`  (2026-12-20)
 - Resume: `claude --resume ebe24e72-7c34-4bc7-99ea-147a93f22aad`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/ebe24e72-7c34-4bc7-99ea-147a93f22aad.jsonl
-- Tooling touched: INDEX.md, STATUS.md
-- Cards touched (6): dictation-button.feature, filechat.feature, lens.feature, notes-process.feature, obsidian-process.feature, transcript-vault-email-analysis.feature
+- Tooling touched: INDEX.md, STATUS.md, cards.conf, gen-sessions.py, gen-status.py, print-card.py
+- Cards touched (33): aimeat-email-pdf.feature, aimeat-roundtable.feature, aimeat-whiteboard.feature, app-audio-record.feature, apple-energy.feature, apple-harness.feature, applebar-karaoke.feature, ccfm-rename.feature, converse-to-obsidian.feature, dictation-button.feature, filechat.feature, find-my.feature, finder-settings.feature, findterm-tui.feature … (+19)
