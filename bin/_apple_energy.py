@@ -53,6 +53,12 @@ KNOWN = {
     "sharingd": "AirDrop/Handoff/sharing", "rapportd": "Continuity/AirDrop",
     "controlcenter": "Control Center", "ReportCrash": "crash reporting",
     "revisiond": "document versions (autosave)", "tccd": "privacy/permissions (TCC)",
+    "PerfPowerServices": "Apple Powerlog telemetry daemon (runaway spin with iOS Simulators)",
+    "STExtractionService": "iOS Simulator app-bundle extractor",
+    "AppleCentauriAlpha": "Apple Silicon USB-C/Display DriverKit extension",
+    "vpnagentd": "Cisco Secure Client (corporate VPN)",
+    "SEHA": "Symantec/corporate Endpoint DLP Agent",
+    "antigravity": "Antigravity CLI session",
 }
 
 
