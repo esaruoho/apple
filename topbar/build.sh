@@ -17,7 +17,13 @@ set -e
 cd "$(dirname "$0")"
 APP="AppleToolbox.app"
 NAME="AppleToolbox"
-INSTALL_DIR="/Applications/AppleToolbox/Apple-Workflows"
+if [ -d "/Applications/AppleToolbox/Apple-Workflows" ] && [ -w "/Applications/AppleToolbox/Apple-Workflows" ]; then
+    INSTALL_DIR="/Applications/AppleToolbox/Apple-Workflows"
+elif [ -d "$HOME/Applications/AppleToolbox/Apple-Workflows" ]; then
+    INSTALL_DIR="$HOME/Applications/AppleToolbox/Apple-Workflows"
+else
+    INSTALL_DIR="/Applications/AppleToolbox/Apple-Workflows"
+fi
 INSTALL_APP="$INSTALL_DIR/$APP"
 
 echo "==> Cleaning previous build..."
@@ -25,7 +31,7 @@ rm -rf "$APP"
 
 echo "==> Compiling Swift..."
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-xcrun swiftc -O AppleToolbox.swift -o "$APP/Contents/MacOS/$NAME" \
+xcrun swiftc AppleToolbox.swift -o "$APP/Contents/MacOS/$NAME" \
     -framework Cocoa \
     -framework Speech \
     -framework AVFoundation \
