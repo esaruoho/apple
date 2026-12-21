@@ -95,3 +95,17 @@ Feature: You host, the videosynthesizer answers with clips from the vault
     # "What is a monopole motor" → heard "What is the monopole motor" → Energy From The Vacuum: Part 2-John Bedini.
     # A second sentence spoken during the answer was ignored (_quiet_until, used when no glass reports playback).
     # Seen in the host's state, not on the glass or the stage page.
+
+  @built
+  Scenario: A transcript click plays the WHOLE film from the Mini, at that line
+    # cite: bin/host goto() → film_src() (host/film-serve on cloudcitymacmini:8796); film_src retries a failed /films lookup after 30 s
+    Given the film is on the Mini's film-serve
+    When I click a line in the transcript column
+    Then the full film plays from that line's start (not the nearest clip), and keeps playing to the end
+    # verified 2026-12-21: john-bedini PuVeZL63Hvs, t=300 → src http://cloudcitymacmini:8796/film/PuVeZL63Hvs (206 video/mp4), t0 296.34
+
+  @built
+  Scenario: The caption karaoke uses real word times
+    # cite: host/stage.html wordTimes() aligns caption words to the film's per-word starts (lines[].w); falls back to the character estimate under 50 % match
+    Then each caption word lights at the second it is said
+    # verified 2026-12-21: 14/14 words aligned on PuVeZL63Hvs @ 296 s

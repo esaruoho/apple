@@ -658,9 +658,9 @@ def film():
 _films = {"t": 0.0, "have": {}}
 def film_src(stem):
     """URL of the FULL film on the Mini (host/film-serve), or None if the Mini can't serve it."""
-    if time.time() - _films["t"] > 300:
+    if time.time() - _films["t"] > (300 if _films["have"] else 30):   # a miss retries soon, not in 5 min
         try:
-            with urllib.request.urlopen(A.films + "/films", timeout=3) as r: have = json.load(r)
+            with urllib.request.urlopen(A.films + "/films", timeout=8) as r: have = json.load(r)
         except Exception: have = {}
         keys = {}
         for st in have:
@@ -765,6 +765,17 @@ def goto(t):
     with lock: a = S["answer"]
     if not (a and FF) or a.get("reel"): return {"error": "no film"}
     guest = a["voice"]
+    full = film_src(a["work"])   # the WHOLE film from the Mini's film-serve → play exactly at t
+    if full:
+        tr = transcript(guest, a["work"]); L = tr.get("lines") or []
+        end = max([l["t1"] for l in L] + [t + 60])
+        here = next((l for l in L if l["t0"] - 0.5 <= t <= l["t1"] + 0.5), None)
+        c = dict(a, src=full, cut=False, t0=max(0.0, here["t0"] if here else t), t1=end, film=True, local=None,
+                 text=(here or {}).get("text", a.get("text", "")),
+                 addr=f"full:{a['work']}:{t:.1f}")
+        with lock:
+            S["answers"], S["index"] = [c], 0; S["answer"] = c; bump()
+        return {"at": 0, "t0": c["t0"], "t1": end, "exact": True, "full": True}
     idx, (index, _) = FF._voice_index(guest)
     same = sorted((w for w in index["clips"] if Path(str(w.get("media", ""))).stem == a["work"]),
                   key=lambda w: float(w["start"]))

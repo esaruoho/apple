@@ -148,8 +148,6 @@ $("v").addEventListener("play", e => { if (e.isTrusted) manual = true; });
 $("v").addEventListener("emptied", () => { manual = false; });
 
 // ── karaoke + culling ──────────────────────────────────────────────────────────
-// No word timestamps exist in the packs, so each word's time is ESTIMATED by its share of
-// the clip's characters. Close enough to follow along; not frame-exact.
 let cur = null, words = [], culls = {spans: {}}, query = "";
 function cutSet() {
   const set = new Set();
@@ -160,8 +158,30 @@ function span() {   // clip time range in video seconds
   const v = $("v");
   return cur.cut ? [0, isFinite(v.duration) ? v.duration : cur.t1 - cur.t0] : [cur.t0, cur.t1];
 }
+// Real word times when the film's word-timed transcript is loaded (filmWords, film seconds);
+// otherwise each word is estimated by its share of the clip's characters.
+const nw = w => String(w).toLowerCase().replace(/[^a-z0-9']/g, "");
+let wtKey = "", wtCache = null;
 function wordTimes() {
-  const [a, b] = span(); const tot = words.reduce((n, w) => n + w.length + 1, 0) || 1;
+  const [a, b] = span();
+  if (cur && filmWords.length) {
+    const k = cur.addr + "|" + words.length + "|" + filmWords.length;
+    if (k === wtKey) return wtCache;
+    const off = cur.cut ? cur.t0 : 0;   // film time → video time
+    let lo = filmWords.findIndex(w => w.start >= cur.t0 - 1.5); if (lo < 0) lo = filmWords.length;
+    const T = new Array(words.length).fill(null); let j = lo;
+    for (let i = 0; i < words.length && j < filmWords.length; i++) {
+      const want = nw(words[i]); if (!want) continue;
+      for (let d = 0; d < 6 && j + d < filmWords.length; d++)
+        if (nw(filmWords[j + d].word) === want) { T[i] = filmWords[j + d].start - off; j += d + 1; break; }
+    }
+    const hits = T.filter(x => x != null).length;
+    if (hits >= Math.max(2, words.length * 0.5)) {
+      let last = a; for (let i = 0; i < T.length; i++) { if (T[i] == null) T[i] = last; last = T[i]; }
+      wtKey = k; wtCache = T; return T;
+    }
+  }
+  const tot = words.reduce((n, w) => n + w.length + 1, 0) || 1;
   let acc = 0; return words.map(w => { const t = a + (b - a) * acc / tot; acc += w.length + 1; return t; });
 }
 function paintCuts() {
@@ -296,7 +316,7 @@ setInterval(async () => {   // follow what's on stage: the guest + the question/
 </script>
 <script>
 // ── the WHOLE film's transcript on the right: lit where you are, click any line to go there ──
-let filmKey = "", filmLines = [], pendingT = null;
+let filmKey = "", filmLines = [], filmWords = [], pendingT = null;
 function fmt(t){ t = Math.max(0, Math.floor(t)); const h = Math.floor(t/3600), m = Math.floor(t%3600/60), s2 = t%60;
   return (h ? h + ":" + String(m).padStart(2,"0") : m) + ":" + String(s2).padStart(2,"0"); }
 function filmTime(){ const v = $("v"); if (!cur) return 0; return cur.cut ? cur.t0 + v.currentTime : v.currentTime; }
@@ -304,10 +324,12 @@ async function loadFilm(){
   if (!cur || !cur.voice || !cur.work) return;
   const key = cur.voice + "/" + cur.work; if (key === filmKey) return; filmKey = key;
   $("filmhead").textContent = "transcript · " + cur.guest + " · " + cur.work;
-  $("film").innerHTML = "<div class='ln'>loading…</div>";
+  $("film").innerHTML = "<div class='ln'>loading…</div>"; filmWords = [];
   const j = await (await fetch(`/transcript?guest=${encodeURIComponent(cur.voice)}&work=${encodeURIComponent(cur.work)}`)).json();
   if (key !== filmKey) return;
   filmLines = j.lines || [];
+  filmWords = []; for (const l of filmLines) { const ws = l.text.split(" ");
+    if (l.w && l.w.length === ws.length) ws.forEach((w, i) => filmWords.push({word: w, start: l.w[i]})); }
   $("film").innerHTML = filmLines.length ? filmLines.map((l, i) =>
     `<div class="ln" data-i="${i}"><span class="ts">${fmt(l.t0)}</span>${esc(l.text)}</div>`).join("")
     : `<div class="ln">${esc(j.error || "no transcript")}</div>`;
@@ -332,6 +354,7 @@ $("film").addEventListener("click", async e => {
   pendingT = l.t0;
   const r = await (await fetch("/goto?t=" + l.t0)).json();
   if (r.error) { pendingT = null; $("status").textContent = r.error; }
+  else if (r.full) $("status").textContent = "playing the whole film from " + fmt(r.t0);
   else if (!r.exact) $("status").textContent = "he isn't speaking right there — nearest clip of him at " + fmt(r.t0);
 });
 $("v").addEventListener("loadedmetadata", () => {
