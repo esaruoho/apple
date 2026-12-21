@@ -131,6 +131,7 @@ final class Speaker: NSObject, ObservableObject, AVAudioPlayerDelegate {
     @Published var speaking = false
     private var player: AVAudioPlayer?
     private var timer: Timer?
+    var onFinish: (() -> Void)?
 
     func play(_ path: String) {
         stop()
@@ -155,7 +156,7 @@ final class Speaker: NSObject, ObservableObject, AVAudioPlayerDelegate {
         speaking = false; level = 0
     }
     func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
-        DispatchQueue.main.async { self.stop() }
+        DispatchQueue.main.async { self.stop(); let f = self.onFinish; self.onFinish = nil; f?() }
     }
 }
 
@@ -363,6 +364,135 @@ final class Studio: ObservableObject {
     }
 }
 
+// MARK: - Duet (the Back to the Future II Cafe 80s screens: two heads talking to each other)
+
+struct DuetLine: Identifiable { let id = UUID(); let slug: String; let name: String; let text: String }
+
+final class Duet: ObservableObject {
+    @Published var a: String = "tom-bearden"
+    @Published var b: String = "eugene-mallove"
+    @Published var topic = "Is the excess heat coming from an open system?"
+    @Published var lines: [DuetLine] = []
+    @Published var running = false
+    @Published var talking: String? = nil        // slug whose mouth moves
+    @Published var thinking: String? = nil
+    @Published var maxTurns = 10
+    @Published var note = ""
+    let speakerA = Speaker(), speakerB = Speaker()
+    private var gen = 0
+    private var prefetched: (slug: String, text: String)? = nil
+
+    func speaker(_ slug: String) -> Speaker { slug == a ? speakerA : speakerB }
+    func other(_ slug: String) -> String { slug == a ? b : a }
+
+    func start(_ names: [String: String]) {
+        stop(); lines = []; running = true; gen += 1
+        fetch(a, names, gen) { [weak self] t in self?.say(self!.a, t, names, self!.gen) }
+    }
+    func stop() {
+        gen += 1; running = false; talking = nil; thinking = nil; prefetched = nil
+        speakerA.onFinish = nil; speakerB.onFinish = nil; speakerA.stop(); speakerB.stop()
+    }
+
+    private func fetch(_ slug: String, _ names: [String: String], _ g: Int, _ done: @escaping (String) -> Void) {
+        let hist = lines.map { ["name": $0.name, "text": $0.text] }
+        let hp = NSTemporaryDirectory() + "spit-duet-\(UUID().uuidString).json"
+        if let d = try? JSONSerialization.data(withJSONObject: hist) { try? d.write(to: URL(fileURLWithPath: hp)) }
+        if talking == nil { thinking = slug }
+        Convey.spit(["duet", slug, "--with", other(slug), "--topic", topic, "--history", hp]) { obj, err in
+            guard g == self.gen else { return }
+            if self.thinking == slug { self.thinking = nil }
+            guard let d = obj as? [String: Any], let t = d["answer"] as? String else {
+                self.note = (obj as? [String: Any])?["error"] as? String ?? err ?? "no reply"; self.running = false; return
+            }
+            done(t)
+        }
+    }
+
+    private func say(_ slug: String, _ text: String, _ names: [String: String], _ g: Int) {
+        guard g == gen else { return }
+        lines.append(DuetLine(slug: slug, name: names[slug] ?? slug, text: text))
+        let out = NSTemporaryDirectory() + "spit-duet-\(UUID().uuidString).wav"
+        let next = other(slug)
+        let more = lines.count < maxTurns
+        // the other one thinks while this one speaks, so the reply is ready when the mouth stops
+        prefetched = nil
+        if more { fetch(next, names, g) { t in
+            if self.talking == nil && g == self.gen { self.say(next, t, names, g) } else { self.prefetched = (next, t) }
+        } }
+        Convey.spit(["say", slug, text, "--out", out]) { _, _ in
+            guard g == self.gen, FileManager.default.fileExists(atPath: out) else { return }
+            self.talking = slug
+            let sp = self.speaker(slug)
+            sp.onFinish = {
+                guard g == self.gen else { return }
+                self.talking = nil
+                if let p = self.prefetched { self.prefetched = nil; self.say(p.slug, p.text, names, g) }
+                else if !more { self.running = false }
+                else { self.thinking = next }
+            }
+            sp.play(out)
+        }
+    }
+}
+
+struct DuetView: View {
+    @ObservedObject var studio: Studio
+    @ObservedObject var duet: Duet
+    var names: [String: String] { Dictionary(uniqueKeysWithValues: studio.people.map { ($0.id, $0.name) }) }
+
+    func seat(_ slug: String, binding: Binding<String>) -> some View {
+        let p = studio.people.first { $0.id == slug }
+        return VStack(spacing: 8) {
+            FaceView(speaker: duet.speaker(slug), pair: p.flatMap { $0.faces[studio.style.rawValue] ?? studio.faceFor($0) },
+                     name: p?.name ?? slug, thinking: duet.thinking == slug)
+                .overlay(RoundedRectangle(cornerRadius: 18).stroke(duet.talking == slug ? Color.orange : Color.clear, lineWidth: 3))
+                .frame(maxWidth: 380)
+            Picker("", selection: binding) {
+                ForEach(studio.people) { Text($0.name).tag($0.id) }
+            }.labelsHidden().frame(maxWidth: 260).disabled(duet.running)
+            Text(duet.thinking == slug ? "thinking…" : (duet.talking == slug ? "talking" : " "))
+                .font(.caption).foregroundColor(.secondary)
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: 12) {
+            HStack(alignment: .top, spacing: 24) {
+                seat(duet.a, binding: $duet.a)
+                Image(systemName: "arrow.left.arrow.right").font(.title).foregroundColor(.secondary).padding(.top, 140)
+                seat(duet.b, binding: $duet.b)
+            }.padding(.top, 16)
+            HStack {
+                TextField("What should they talk about?", text: $duet.topic).textFieldStyle(.roundedBorder)
+                Stepper("\(duet.maxTurns) turns", value: $duet.maxTurns, in: 2...40, step: 2).fixedSize()
+                if duet.running {
+                    Button { duet.stop() } label: { Label("Stop", systemImage: "stop.fill") }
+                } else {
+                    Button { duet.start(names) } label: { Label("Start talking", systemImage: "play.fill") }
+                        .keyboardShortcut(.return, modifiers: .command).disabled(duet.a == duet.b || duet.topic.isEmpty)
+                }
+            }.padding(.horizontal, 20)
+            if !duet.note.isEmpty { Text(duet.note).font(.caption).foregroundColor(.red) }
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 10) {
+                        ForEach(duet.lines) { l in
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(l.name).font(.caption.bold()).foregroundColor(l.slug == duet.a ? .orange : .cyan)
+                                Text(l.text).textSelection(.enabled)
+                            }.id(l.id)
+                        }
+                    }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .onChange(of: duet.lines.count) { _ in if let l = duet.lines.last { withAnimation { proxy.scrollTo(l.id, anchor: .bottom) } } }
+            }
+            Text("SYNTH — written from each person's archived words, spoken by a stand-in voice. Not a recording.")
+                .font(.caption2).foregroundColor(.secondary).padding(.bottom, 8)
+        }
+    }
+}
+
 // MARK: - views
 
 struct FaceView: View {
@@ -490,6 +620,8 @@ struct TurnView: View {
 
 struct ContentView: View {
     @StateObject var studio = Studio()
+    @StateObject var duet = Duet()
+    @State private var duetMode = false
     @State private var query = ""
     @State private var search = ""
     @State private var showHelp = false
@@ -521,9 +653,15 @@ struct ContentView: View {
                 Text(studio.status).font(.caption2).foregroundColor(.secondary).padding(6)
             }
         } detail: {
-            if let p = studio.person { detail(p) } else { Text("Pick someone to talk to").foregroundColor(.secondary) }
+            if duetMode { DuetView(studio: studio, duet: duet) }
+            else if let p = studio.person { detail(p) } else { Text("Pick someone to talk to").foregroundColor(.secondary) }
         }
         .toolbar {
+            ToolbarItem {
+                Toggle(isOn: $duetMode) { Label("Duet", systemImage: "person.2.wave.2") }
+                    .toggleStyle(.button).help("Two people talk to each other (Back to the Future II, Café 80s)")
+                    .onChange(of: duetMode) { on in if !on { duet.stop() } else { studio.stopAll() } }
+            }
             ToolbarItem {
                 Picker("Answer", selection: $studio.mode) {
                     ForEach(AnswerMode.allCases) { Text($0.label).tag($0) }
@@ -545,6 +683,7 @@ struct ContentView: View {
                                             ("theatermasks", "Real / Caricature / Pixel switches the face. 'Draw this face' makes one with Gemini."),
                                             ("waveform", "People with a cloned voice (e.g. Tom Bearden) answer again in that voice when the Mac Mini returns it."),
                                             ("text.quote", "Sources lists the ledger and transcript passages the answer was written from."),
+                                            ("person.2.wave.2", "Duet: pick two people and a topic, press Start, and they talk to each other, each answering the other from their own archived words."),
                                             ("film", "Own words / Synth / Both: people with filmed interviews answer first with their REAL clips, then with a written SYNTH answer.")],
                                     note: "REAL answers are their own filmed words, cut from interviews (convey oracle). SYNTH answers are written by a model from their archived words and are never presented as recordings. Backend: convey spit (convey/convey/spitting.py).")
                     }
@@ -552,6 +691,15 @@ struct ContentView: View {
         }
         .onAppear {
             studio.load()
+            // self-test hook: open SpittingImage.app --args -duet "topic" [-duetA slug -duetB slug]
+            if let t = UserDefaults.standard.string(forKey: "duet") {
+                duetMode = true; duet.topic = t
+                if let a = UserDefaults.standard.string(forKey: "duetA") { duet.a = a }
+                if let b = UserDefaults.standard.string(forKey: "duetB") { duet.b = b }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                    duet.start(Dictionary(uniqueKeysWithValues: studio.people.map { ($0.id, $0.name) }))
+                }
+            }
             dictation.onText = { text, _ in query = text }
             dictation.onStateChange = { running in
                 listening = running
