@@ -16,6 +16,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - [AppleBar — what the session accomplished](#applebar-session) — `applebar-session.feature`
 - [The architecture of any repository, whitelabeled](#archof) — `archof.feature`
 - [Arm the Apple skill into the Mini's on-device chat brain](#arm-apple-skill) — `arm-apple-skill.feature`
+- [Tint one terminal tab without touching the shared profile](#background) — `background.feature`
 - [ccfm is ours, fm is Apple's](#ccfm-rename) — `ccfm-rename.feature`
 - [Cloud images carry readable reproducible source documents](#cloud-source-markdown) — `cloud-source-markdown.feature`
 - [converse-to-obsidian — linked Markdown views of Converse sessions](#converse-to-obsidian) — `converse-to-obsidian.feature`
@@ -335,6 +336,21 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - Qwen3-4B thinking mode is verbose
 
 **Grade:** @built ×15 · @hw-verified ×11
+
+
+<a id="background"></a>
+## Tint one terminal tab without touching the shared profile
+
+`features/background.feature`
+
+**Behaviour (4 scenarios):**
+
+- A tab is found from inside a TUI — `@built`
+- iTerm2 reset never paints black — `@built`
+- -l means list only — `@built`
+- Tinting one Terminal.app tab leaves other Clear Dark tabs alone — `@untested`
+
+**Grade:** @built ×3 · @untested ×1
 
 
 <a id="ccfm-rename"></a>

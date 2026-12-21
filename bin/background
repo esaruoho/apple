@@ -161,6 +161,24 @@ def save_state(state):
         pass
 
 
+def iterm_profile_rgb(profile):
+    """The background colour iTerm2's profile itself defines (16-bit components), read from its
+    preferences. Used when no saved original exists (after a reboot clears /tmp)."""
+    import plistlib
+    try:
+        prefs = plistlib.loads(subprocess.run(
+            ["/usr/bin/defaults", "export", "com.googlecode.iterm2", "-"],
+            capture_output=True).stdout)
+        for b in prefs.get("New Bookmarks", []):
+            if b.get("Name") == profile:
+                c = b.get("Background Color") or {}
+                return tuple(int(round(float(c.get(f"{k} Component", 0)) * 65535))
+                             for k in ("Red", "Green", "Blue"))
+    except Exception:
+        pass
+    return None
+
+
 def rgb_to_hex(rgb):
     return "#{:02x}{:02x}{:02x}".format(*(max(0, min(255, round(c / 257))) for c in rgb))
 
@@ -304,7 +322,7 @@ tell application "Terminal"
 end tell''')
 
 
-def apply_iterm(tty, cur_rgb, rgb=None, title=None, reset=False, reset_all=False):
+def apply_iterm(tty, cur_rgb, rgb=None, title=None, reset=False, reset_all=False, profile=None):
     state = load_state()
     if reset_all:
         restored = 0
@@ -331,7 +349,9 @@ end tell''')
 
     key = f"iTerm2:{tty}"
     if reset:
-        orig = state.pop(key, None) or (0, 0, 0)
+        orig = state.pop(key, None) or iterm_profile_rgb(profile)
+        if not orig:
+            raise SystemExit(f"no saved colour for {tty} and profile {profile!r} not found; nothing changed")
         save_state(state)
         r, g, b = orig
         osa(f'''
@@ -380,9 +400,6 @@ def main():
     if "--light" in args:
         light = True
         args = [a for a in args if a != "--light"]
-    if "-l" in args and len(args) > 1:
-        light = True
-        args = [a for a in args if a != "-l"]
 
     reset_all = "--all" in args
     args = [a for a in args if a != "--all"]
@@ -408,7 +425,7 @@ def main():
         if app == "Terminal":
             apply_terminal(tty, reset=True)
         else:
-            apply_iterm(tty, cur, reset=True)
+            apply_iterm(tty, cur, reset=True, profile=prof)
         print(f"restored {app} {tty} -> profile '{prof}'")
         return
 

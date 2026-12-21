@@ -8,7 +8,7 @@
 > Metadata only -- no conversation content is copied into the repo. The list
 > reflects the machine it was generated on (transcripts are local).
 
-**40 card conversations** plugged in:
+**41 card conversations** plugged in:
 
 ### `29ecb420-da59-479b-b093-5e9255a5930a`  (2026-11-21)
 - Resume: `claude --resume 29ecb420-da59-479b-b093-5e9255a5930a`
@@ -197,7 +197,7 @@
 - Resume: `claude --resume 280e2872-5751-450f-afa0-90933e2f0e09`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/280e2872-5751-450f-afa0-90933e2f0e09.jsonl
 - Tooling touched: INDEX.md, STATUS.md, cards.conf, gen-sessions.py, gen-status.py, print-card.py
-- Cards touched (36): aimeat-email-pdf.feature, aimeat-roundtable.feature, aimeat-whiteboard.feature, app-audio-record.feature, apple-energy.feature, apple-harness.feature, applebar-karaoke.feature, converse-to-obsidian.feature, filechat.feature, fm-converse.feature, guidance-mouse.feature, hey-sal-fold.feature, homepod-live-climate.feature, hue.feature … (+22)
+- Cards touched (41): aimeat-email-pdf.feature, aimeat-roundtable.feature, aimeat-whiteboard.feature, app-audio-record.feature, apple-energy.feature, apple-harness.feature, applebar-karaoke.feature, ccfm-rename.feature, converse-to-obsidian.feature, dictation-button.feature, filechat.feature, find-my.feature, finder-settings.feature, findterm-tui.feature … (+27)
 
 ### `3895b53a-cb63-4581-9e46-7b4ed236785c`  (2026-12-19)
 - Resume: `claude --resume 3895b53a-cb63-4581-9e46-7b4ed236785c`
@@ -235,8 +235,14 @@
 - Tooling touched: INDEX.md
 - Cards touched (3): filechat.feature, lens.feature, obsidian-process.feature
 
-### `ebe24e72-7c34-4bc7-99ea-147a93f22aad`  (2026-12-20)
+### `ebe24e72-7c34-4bc7-99ea-147a93f22aad`  (2026-12-20 → 2026-12-21)
 - Resume: `claude --resume ebe24e72-7c34-4bc7-99ea-147a93f22aad`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/ebe24e72-7c34-4bc7-99ea-147a93f22aad.jsonl
 - Tooling touched: INDEX.md, STATUS.md, cards.conf, gen-sessions.py, gen-status.py, print-card.py
-- Cards touched (33): aimeat-email-pdf.feature, aimeat-roundtable.feature, aimeat-whiteboard.feature, app-audio-record.feature, apple-energy.feature, apple-harness.feature, applebar-karaoke.feature, ccfm-rename.feature, converse-to-obsidian.feature, dictation-button.feature, filechat.feature, find-my.feature, finder-settings.feature, findterm-tui.feature … (+19)
+- Cards touched (34): aimeat-email-pdf.feature, aimeat-roundtable.feature, aimeat-whiteboard.feature, app-audio-record.feature, apple-energy.feature, apple-harness.feature, applebar-karaoke.feature, background.feature, ccfm-rename.feature, converse-to-obsidian.feature, dictation-button.feature, filechat.feature, find-my.feature, finder-settings.feature … (+20)
+
+### `8415b121-67e7-4142-86bf-b246072d6536`  (2026-12-21)
+- Resume: `claude --resume 8415b121-67e7-4142-86bf-b246072d6536`
+- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/8415b121-67e7-4142-86bf-b246072d6536.jsonl
+- Tooling touched: INDEX.md
+- Cards touched (3): filechat.feature, lens.feature, obsidian-process.feature
