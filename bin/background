@@ -1,0 +1,428 @@
+#!/usr/bin/env python3
+"""background — tint the current Terminal.app / iTerm2 tab so sessions are visually distinct.
+
+Works live inside running TUIs (`!background pink` in agy, `/background pink` in Claude Code),
+from a normal shell prompt, or from Loupedeck / Shortcuts (falls back to frontmost tab).
+Retains your agy/Claude skin and leaves your shared Terminal Profile untouched.
+
+Usage:
+  background pink                  tint this tab dark berry-pink
+  background pink "ppt slides"     tint + set tab title
+  background blue                  tint ocean blue
+  background gold                  tint warm amber/gold
+  background #2a1025               any 6-digit hex colour
+  background --light pink          pastel tint (for light themes)
+  background reset                 restore profile colour + translucency (e.g. Clear Dark)
+  background reset --all           restore every open tab to its profile
+  background                       show current tab colour + available presets
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+# Tuned for dark TUI skins (Clear Dark, Tokyo Night, Solarized Dark):
+# unmistakably distinct hues at low enough luminance that light text stays crisp.
+DARK_PRESETS = {
+    "pink":   (15500,  3600,  9800),
+    "red":    (15500,  3000,  3800),
+    "orange": (15500,  6800,  2200),
+    "gold":   (14000,  9500,  2000),
+    "green":  ( 2400, 11200,  5600),
+    "teal":   ( 2200, 10500, 12500),
+    "blue":   ( 2500,  6500, 15000),
+    "purple": ( 9200,  3800, 15500),
+    "slate":  ( 9500, 10000, 11800),
+    "black":  (    0,     0,     0),
+}
+
+# Tuned for light TUI skins (dark text stays crisp).
+LIGHT_PRESETS = {
+    "pink":   (65535, 56500, 60500),
+    "red":    (65535, 56000, 56000),
+    "orange": (65535, 59500, 53500),
+    "gold":   (65535, 62500, 52000),
+    "green":  (55500, 64000, 57500),
+    "teal":   (54500, 63500, 64500),
+    "blue":   (55500, 60000, 65535),
+    "purple": (60500, 57000, 65535),
+    "slate":  (59000, 60000, 61500),
+    "black":  (52000, 52000, 52000),
+}
+
+ALIASES = {
+    "rose": "pink", "magenta": "pink", "berry": "pink", "fuchsia": "pink",
+    "crimson": "red", "wine": "red", "burgundy": "red", "maroon": "red",
+    "rust": "orange", "copper": "orange", "coral": "orange",
+    "amber": "gold", "yellow": "gold", "brown": "gold", "ochre": "gold",
+    "forest": "green", "emerald": "green", "mint": "green", "olive": "green",
+    "cyan": "teal", "aqua": "teal", "turquoise": "teal",
+    "ocean": "blue", "navy": "blue", "cobalt": "blue", "sky": "blue",
+    "violet": "purple", "plum": "purple", "indigo": "purple", "lavender": "purple",
+    "grey": "slate", "gray": "slate",
+}
+
+RESET_WORDS = {"reset", "default", "clear", "off", "normal", "restore", "none", "back"}
+STATE_FILE = Path("/tmp/apple-background-orig.json")
+
+
+def ancestor_ttys():
+    """Every /dev/tty* along our parent chain (innermost -> outermost).
+
+    Inside agy `!background`, the command runs in a transient child PTY while the
+    parent agy process holds the real Terminal/iTerm tab PTY — walking all the way
+    to PID 1 catches the real tab TTY reliably.
+    """
+    ttys = []
+    seen_pids = set()
+    pid = os.getpid()
+    while pid > 1 and pid not in seen_pids:
+        seen_pids.add(pid)
+        r = subprocess.run(
+            ["/bin/ps", "-o", "tty=,ppid=", "-p", str(pid)],
+            capture_output=True, text=True,
+        )
+        parts = r.stdout.split()
+        if len(parts) < 2:
+            break
+        tty, ppid = parts[0], parts[1]
+        if tty not in ("??", "-"):
+            dev = "/dev/" + tty
+            if dev not in ttys:
+                ttys.append(dev)
+        try:
+            pid = int(ppid)
+        except ValueError:
+            break
+    return ttys
+
+
+def parse_color(spec, light=False):
+    key = spec.strip().lower()
+    if key.startswith("light-") or key.startswith("light_"):
+        light = True
+        key = key[6:]
+    elif key.startswith("dark-") or key.startswith("dark_"):
+        light = False
+        key = key[5:]
+    key = ALIASES.get(key, key)
+    table = LIGHT_PRESETS if light else DARK_PRESETS
+    if key in table:
+        return key, table[key]
+
+    m = re.fullmatch(r"#?([0-9a-fA-F]{6})", spec.strip())
+    if m:
+        h = m.group(1)
+        r8, g8, b8 = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+        return f"#{h.lower()}", (r8 * 257, g8 * 257, b8 * 257)
+
+    m = re.fullmatch(r"(\d{1,5}),(\d{1,5}),(\d{1,5})", spec.strip())
+    if m:
+        vals = [int(x) for x in m.groups()]
+        if all(v <= 255 for v in vals) and any(v > 0 for v in vals):
+            vals = [v * 257 for v in vals]
+        if all(0 <= v <= 65535 for v in vals):
+            return spec.strip(), tuple(vals)
+
+    raise SystemExit(
+        f"Unknown colour '{spec}'. Try: {', '.join(DARK_PRESETS)} · reset · #RRGGBB"
+    )
+
+
+def osa(script):
+    r = subprocess.run(["/usr/bin/osascript", "-e", script], capture_output=True, text=True)
+    if r.returncode != 0:
+        raise SystemExit(f"osascript error: {r.stderr.strip()}")
+    return r.stdout.strip()
+
+
+def app_running(bundle_or_name, by_id=False):
+    target = f'application id "{bundle_or_name}"' if by_id else f'application "{bundle_or_name}"'
+    r = subprocess.run(
+        ["/usr/bin/osascript", "-e", f"{target} is running"],
+        capture_output=True, text=True,
+    )
+    return r.stdout.strip() == "true"
+
+
+def load_state():
+    try:
+        return json.loads(STATE_FILE.read_text())
+    except Exception:
+        return {}
+
+
+def save_state(state):
+    try:
+        STATE_FILE.write_text(json.dumps(state))
+    except Exception:
+        pass
+
+
+def rgb_to_hex(rgb):
+    return "#{:02x}{:02x}{:02x}".format(*(max(0, min(255, round(c / 257))) for c in rgb))
+
+
+def find_target(ttys):
+    """Return ('Terminal'|'iTerm2', tty, profile, current_rgb) for our tab (or frontmost fallback)."""
+    # 1. Match ancestor TTYs against open tabs (outermost match wins if multiple, though tab TTY is unique)
+    if ttys and app_running("Terminal"):
+        tty_list_osa = ", ".join(json.dumps(t) for t in ttys)
+        out = osa(f'''
+tell application "Terminal"
+  set want to {{{tty_list_osa}}}
+  repeat with w in windows
+    try
+      repeat with t in tabs of w
+        set d to tty of t
+        if want contains d then
+          set bg to background color of t
+          return d & "|" & (name of current settings of t) & "|" & (item 1 of bg) & "," & (item 2 of bg) & "," & (item 3 of bg)
+        end if
+      end repeat
+    end try
+  end repeat
+  return ""
+end tell''')
+        if out:
+            d, prof, rgb_s = out.split("|", 2)
+            return ("Terminal", d, prof, tuple(int(x) for x in rgb_s.split(",")))
+
+    if ttys and app_running("com.googlecode.iterm2", by_id=True):
+        tty_list_osa = ", ".join(json.dumps(t) for t in ttys)
+        out = osa(f'''
+tell application id "com.googlecode.iterm2"
+  set want to {{{tty_list_osa}}}
+  repeat with w in windows
+    try
+      repeat with t in tabs of w
+        repeat with s in sessions of t
+          set d to tty of s
+          if want contains d then
+            set bg to background color of s
+            return d & "|" & (profile name of s) & "|" & (item 1 of bg) & "," & (item 2 of bg) & "," & (item 3 of bg)
+          end if
+        end repeat
+      end repeat
+    end try
+  end repeat
+  return ""
+end tell''')
+        if out:
+            d, prof, rgb_s = out.split("|", 2)
+            return ("iTerm2", d, prof, tuple(int(x) for x in rgb_s.split(",")))
+
+    # 2. Fallback for Loupedeck / Shortcuts (no controlling TTY): frontmost terminal app
+    if app_running("com.googlecode.iterm2", by_id=True):
+        if osa('tell application id "com.googlecode.iterm2" to frontmost') == "true":
+            out = osa('''
+tell application id "com.googlecode.iterm2"
+  set s to current session of current window
+  set bg to background color of s
+  return (tty of s) & "|" & (profile name of s) & "|" & (item 1 of bg) & "," & (item 2 of bg) & "," & (item 3 of bg)
+end tell''')
+            if out:
+                d, prof, rgb_s = out.split("|", 2)
+                return ("iTerm2", d, prof, tuple(int(x) for x in rgb_s.split(",")))
+
+    if app_running("Terminal"):
+        out = osa('''
+tell application "Terminal"
+  repeat with w in windows
+    try
+      set t to selected tab of w
+      set bg to background color of t
+      return (tty of t) & "|" & (name of current settings of t) & "|" & (item 1 of bg) & "," & (item 2 of bg) & "," & (item 3 of bg)
+    end try
+  end repeat
+  return ""
+end tell''')
+        if out:
+            d, prof, rgb_s = out.split("|", 2)
+            return ("Terminal", d, prof, tuple(int(x) for x in rgb_s.split(",")))
+
+    raise SystemExit("No open Terminal.app or iTerm2 tab found.")
+
+
+def apply_terminal(tty, rgb=None, title=None, reset=False, reset_all=False):
+    if reset_all:
+        return osa('''
+tell application "Terminal"
+  set n to 0
+  repeat with w in windows
+    try
+      repeat with t in tabs of w
+        set pName to name of current settings of t
+        set current settings of t to settings set pName
+        set title displays custom title of t to false
+        set n to n + 1
+      end repeat
+    end try
+  end repeat
+  return n as text
+end tell''')
+
+    if reset:
+        osa(f'''
+tell application "Terminal"
+  repeat with w in windows
+    try
+      repeat with t in tabs of w
+        if (tty of t) is {json.dumps(tty)} then
+          set pName to name of current settings of t
+          set current settings of t to settings set pName
+          set title displays custom title of t to false
+          return pName
+        end if
+      end repeat
+    end try
+  end repeat
+end tell''')
+        return
+
+    r, g, b = rgb
+    title_lines = ""
+    if title is not None:
+        title_lines = (
+            f'\n          set custom title of t to {json.dumps(title, ensure_ascii=False)}'
+            f'\n          set title displays custom title of t to true'
+        )
+    osa(f'''
+tell application "Terminal"
+  repeat with w in windows
+    try
+      repeat with t in tabs of w
+        if (tty of t) is {json.dumps(tty)} then
+          set background color of t to {{{r}, {g}, {b}}}{title_lines}
+          return
+        end if
+      end repeat
+    end try
+  end repeat
+end tell''')
+
+
+def apply_iterm(tty, cur_rgb, rgb=None, title=None, reset=False, reset_all=False):
+    state = load_state()
+    if reset_all:
+        restored = 0
+        for k, orig in list(state.items()):
+            if k.startswith("iTerm2:"):
+                t_tty = k.split(":", 1)[1]
+                r, g, b = orig
+                osa(f'''
+tell application id "com.googlecode.iterm2"
+  repeat with w in windows
+    try
+      repeat with t in tabs of w
+        repeat with s in sessions of t
+          if (tty of s) is {json.dumps(t_tty)} then set background color of s to {{{r}, {g}, {b}}}
+        end repeat
+      end repeat
+    end try
+  end repeat
+end tell''')
+                state.pop(k, None)
+                restored += 1
+        save_state(state)
+        return str(restored)
+
+    key = f"iTerm2:{tty}"
+    if reset:
+        orig = state.pop(key, None) or (0, 0, 0)
+        save_state(state)
+        r, g, b = orig
+        osa(f'''
+tell application id "com.googlecode.iterm2"
+  repeat with w in windows
+    try
+      repeat with t in tabs of w
+        repeat with s in sessions of t
+          if (tty of s) is {json.dumps(tty)} then set background color of s to {{{r}, {g}, {b}}}
+        end repeat
+      end repeat
+    end try
+  end repeat
+end tell''')
+        return
+
+    if key not in state:
+        state[key] = list(cur_rgb)
+        save_state(state)
+    r, g, b = rgb
+    title_line = f'\n            set name of s to {json.dumps(title, ensure_ascii=False)}' if title is not None else ""
+    osa(f'''
+tell application id "com.googlecode.iterm2"
+  repeat with w in windows
+    try
+      repeat with t in tabs of w
+        repeat with s in sessions of t
+          if (tty of s) is {json.dumps(tty)} then
+            set background color of s to {{{r}, {g}, {b}}}{title_line}
+            return
+          end if
+        end repeat
+      end repeat
+    end try
+  end repeat
+end tell''')
+
+
+def main():
+    args = sys.argv[1:]
+    if any(a in ("-h", "--help", "help") for a in args):
+        print(__doc__.strip())
+        return
+
+    light = False
+    if "--light" in args:
+        light = True
+        args = [a for a in args if a != "--light"]
+    if "-l" in args and len(args) > 1:
+        light = True
+        args = [a for a in args if a != "-l"]
+
+    reset_all = "--all" in args
+    args = [a for a in args if a != "--all"]
+
+    if not args or args[0].lower() in ("status", "list", "-l"):
+        app, tty, prof, cur = find_target(ancestor_ttys())
+        print(f"{app} {tty}  profile: {prof}  current: {rgb_to_hex(cur)} {cur}")
+        print("presets: " + " · ".join(f"{k} ({rgb_to_hex(v)})" for k, v in DARK_PRESETS.items()))
+        print("reset:   background reset [--all]   |   pastel: background --light <name>   |   hex: background #RRGGBB [title]")
+        return
+
+    first = args[0].lower()
+    if first in RESET_WORDS:
+        if reset_all:
+            n = 0
+            if app_running("Terminal"):
+                n += int(apply_terminal(None, reset_all=True) or 0)
+            if app_running("com.googlecode.iterm2", by_id=True):
+                n += int(apply_iterm(None, None, reset_all=True) or 0)
+            print(f"restored {n} tab(s) to profile defaults")
+            return
+        app, tty, prof, cur = find_target(ancestor_ttys())
+        if app == "Terminal":
+            apply_terminal(tty, reset=True)
+        else:
+            apply_iterm(tty, cur, reset=True)
+        print(f"restored {app} {tty} -> profile '{prof}'")
+        return
+
+    label, rgb = parse_color(args[0], light=light)
+    title = " ".join(args[1:]).strip() if len(args) > 1 else None
+    app, tty, prof, cur = find_target(ancestor_ttys())
+    if app == "Terminal":
+        apply_terminal(tty, rgb=rgb, title=title)
+    else:
+        apply_iterm(tty, cur, rgb=rgb, title=title)
+    extra = f'  title="{title}"' if title else ""
+    mode = " (light)" if light else ""
+    print(f"{app} {tty} -> {label}{mode} {rgb_to_hex(rgb)}{extra}")
+
+
+if __name__ == "__main__":
+    main()
