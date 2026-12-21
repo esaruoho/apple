@@ -36,6 +36,7 @@ def say(s):
 
 def pull(proj: Path, state: dict) -> list:
     """Copy every photo taken since the last pull. Stops once the phone has nothing new."""
+    started_at = time.time()
     since = state.get("since", time.time() - 3600)   # first run: only the last hour
     tmp = proj / ".incoming"
     tmp.mkdir(exist_ok=True)
@@ -70,7 +71,8 @@ def pull(proj: Path, state: dict) -> list:
     time.sleep(0.5)
     if not got and locked_said:
         say("  Nothing copied: the phone stayed locked.")
-    state["since"] = time.time()
+    if got:   # only move the mark forward when the phone actually handed photos over
+        state["since"] = started_at
     return [Path(g) for g in got if Path(g).exists()]
 
 
