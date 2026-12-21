@@ -9,7 +9,7 @@ Run the apple-skill `snap` wrapper on `$ARGUMENTS`.
 Use Bash to execute (one call, then stop):
 
 ```
-/Users/esaruoho/work/apple/bin/snap $ARGUMENTS
+"$HOME/work/apple/bin/snap" $ARGUMENTS
 ```
 
 Modes:

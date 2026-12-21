@@ -9669,6 +9669,10 @@ enum SnapEngine {
             return
         }
         let started = Date()
+        guard let screen = NSScreen.main else { return }
+        let maxRect = visibleFrameInAX(screen: screen)
+        let scriptName = appleScriptName(for: appName)
+
         let appAX = AXUIElementCreateApplication(pid)
 
         var windowsRef: CFTypeRef?
@@ -9676,7 +9680,35 @@ enum SnapEngine {
                                                kAXWindowsAttribute as CFString,
                                                &windowsRef)
         guard st == .success, let allWindows = windowsRef as? [AXUIElement] else {
-            NSLog("SnapEngine: \(appName): AXWindows fetch failed (\(st.rawValue))")
+            // No Accessibility grant (e.g. non-admin / no superuser rights yet):
+            // fall back to CGWindowList (zero permissions) + AppleScript dictionary
+            // `set bounds` (standard user Automation prompt, no admin required).
+            if let sn = scriptName {
+                let cgRects = onScreenWindowRects(pid: pid)
+                guard let frontRect = cgRects.first else {
+                    NSLog("SnapEngine: \(appName): AX failed (\(st.rawValue)) and no on-screen CGWindows")
+                    return
+                }
+                let targetIsMax = withinTol(frontRect, of: maxRect, tol: 30)
+                let fallbackMode: String
+                if targetIsMax {
+                    if tileViaAppleScript(appScriptName: sn, count: cgRects.count, target: maxRect) {
+                        fallbackMode = "TILED \(cgRects.count) (CG+AS:\(sn))"
+                    } else {
+                        fallbackMode = "FAILED tile (CG+AS:\(sn))"
+                    }
+                } else {
+                    if maximizeViaAppleScript(appScriptName: sn, target: maxRect) {
+                        fallbackMode = "MAXIMIZED all (CG+AS:\(sn))"
+                    } else {
+                        fallbackMode = "FAILED maximize (CG+AS:\(sn))"
+                    }
+                }
+                let elapsed = Date().timeIntervalSince(started)
+                NSLog("SnapEngine: \(appName) — \(fallbackMode) in \(String(format: "%.2f", elapsed))s")
+                return
+            }
+            NSLog("SnapEngine: \(appName): AXWindows fetch failed (\(st.rawValue)) and no AppleScript dictionary")
             return
         }
 
@@ -9685,9 +9717,6 @@ enum SnapEngine {
             NSLog("SnapEngine: \(appName): no eligible windows")
             return
         }
-
-        guard let screen = NSScreen.main else { return }
-        let maxRect = visibleFrameInAX(screen: screen)
 
         // Which window is "the one"? Try focused first (the one with
         // keyboard focus), fall back to main (the document/primary window),
@@ -9707,7 +9736,6 @@ enum SnapEngine {
         // x2/y2 in a single Apple Event, so the app commits the geometry
         // as a whole and its smart-placement code doesn't get a chance to
         // interject between size-set and position-set.
-        let scriptName = appleScriptName(for: appName)
         let mode: String
         if targetIsMaximized {
             if let sn = scriptName,
@@ -9731,6 +9759,28 @@ enum SnapEngine {
 
         let elapsed = Date().timeIntervalSince(started)
         NSLog("SnapEngine: \(appName) — \(mode) in \(String(format: "%.2f", elapsed))s")
+    }
+
+    /// On-screen layer-0 window frames for `pid` in top-left global coords
+    /// (front-to-back z-order). Requires zero TCC / Accessibility permissions.
+    private static func onScreenWindowRects(pid: pid_t) -> [CGRect] {
+        let opts: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
+        guard let raw = CGWindowListCopyWindowInfo(opts, kCGNullWindowID) as? [[String: Any]] else {
+            return []
+        }
+        var rects: [CGRect] = []
+        for info in raw {
+            guard let ownerPid = info[kCGWindowOwnerPID as String] as? Int32,
+                  ownerPid == pid else { continue }
+            let layer = (info[kCGWindowLayer as String] as? Int) ?? -1
+            guard layer == 0 else { continue }
+            guard let b = info[kCGWindowBounds as String] as? [String: CGFloat],
+                  let bx = b["X"], let by = b["Y"],
+                  let bw = b["Width"], let bh = b["Height"],
+                  bw >= 40, bh >= 40 else { continue }
+            rects.append(CGRect(x: bx, y: by, width: bw, height: bh))
+        }
+        return rects
     }
 
     /// Map an NSRunningApplication.localizedName to the app's AppleScript
@@ -9787,7 +9837,17 @@ enum SnapEngine {
         }
         let script = """
         tell application "\(appScriptName)"
-          set winIds to id of every window
+          try
+            set rawIds to id of (every window whose visible is true)
+          on error
+            set rawIds to id of every window
+          end try
+          if class of rawIds is not list then set rawIds to {rawIds}
+          set winIds to {}
+          repeat with rawId in rawIds
+            set v to contents of rawId
+            if v is not missing value then set end of winIds to v
+          end repeat
         end tell
         tell application "\(appScriptName)"
         \(calls.joined(separator: "\n"))
@@ -9807,11 +9867,19 @@ enum SnapEngine {
         let y2 = y1 + Int(target.size.height)
         let script = """
         tell application "\(appScriptName)"
-          set winIds to id of every window
-          repeat with wid in winIds
-            try
-              set bounds of (first window whose id is wid) to {\(x1), \(y1), \(x2), \(y2)}
-            end try
+          try
+            set rawIds to id of (every window whose visible is true)
+          on error
+            set rawIds to id of every window
+          end try
+          if class of rawIds is not list then set rawIds to {rawIds}
+          repeat with rawId in rawIds
+            set wid to contents of rawId
+            if wid is not missing value then
+              try
+                set bounds of (first window whose id is wid) to {\(x1), \(y1), \(x2), \(y2)}
+              end try
+            end if
           end repeat
         end tell
         """
