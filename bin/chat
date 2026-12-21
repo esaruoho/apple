@@ -6,12 +6,17 @@
 #   chat check           which brains are answering right now
 #   chat --resume [id]   any other args go straight to chat.mjs
 # Shadows macOS's old /usr/sbin/chat (a PPP modem dialer) on purpose.
-DIR="$HOME/work/convey/chat"
+if [ -d "$HOME/work/chat_bootstrap/mac2-baseline" ]; then
+  DIR="$HOME/work/chat_bootstrap/mac2-baseline"
+else
+  DIR="$HOME/work/convey/chat"
+fi
 NODE=/opt/homebrew/bin/node; [ -x "$NODE" ] || NODE=node
-cd "$DIR" || { echo "convey chat not found at $DIR" >&2; exit 1; }
+[ -f "$DIR/chat.mjs" ] || { echo "chat not found at $DIR" >&2; exit 1; }
 case "$1" in
-  compare) shift; exec "$NODE" chat.mjs --compare "$@" ;;
-  web)     shift; exec "$NODE" server.mjs --open "$@" ;;
-  check)   shift; exec "$NODE" chat.mjs --check "$@" ;;
-  *)       exec "$NODE" chat.mjs "$@" ;;
+  compare) shift; exec "$NODE" "$DIR/chat.mjs" --compare "$@" ;;
+  resume)  shift; exec "$NODE" "$DIR/chat.mjs" --resume "$@" ;;
+  web|ui)  shift; exec "$NODE" "$DIR/server.mjs" --open "$@" ;;
+  check)   shift; exec "$NODE" "$DIR/chat.mjs" --check "$@" ;;
+  *)       exec "$NODE" "$DIR/chat.mjs" "$@" ;;
 esac
