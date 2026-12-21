@@ -143,3 +143,9 @@ Feature: Mirror — a piece of glass showing the live screen behind it
     Then dragging the grip at the panel's top-left corner resizes it, and the size is remembered (replyW/replyH)
     And the header's "Copy" link puts the whole topic (questions as > quotes, answers as markdown) on the clipboard
     And ⌘C copies text highlighted in the answer panel (GlassView.copy asks the web view for its selection first; glass selection / photo only when the panel has none)
+
+  @built @untested
+  Scenario: a frozen glass does not capture (2026-12-21)
+    When the glass freezes (hover / ⌥R)
+    Then the ScreenCaptureKit stream is stopped (Capture.pause), not left running at 60 fps with frames discarded
+    And going live again restarts it; a Space-unfreeze takes its fresh snapshot from the first new frame

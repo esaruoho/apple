@@ -125,7 +125,11 @@ final class GlassView: NSView, ImageAnalysisOverlayViewDelegate {
     var hovering = false
     /// While the pointer is on the glass the picture holds still: a frozen facsimile, so the
     /// selectable text sits exactly on the text you see. Leave (or press Space) to refresh.
-    var frozen = false
+    /// Frozen = a still snapshot on the glass. The screen stream is STOPPED while frozen (no 60 fps for nothing)
+    /// and restarted the moment the glass goes live again.
+    var frozen = false { didSet { if frozen != oldValue { onFrozen?(frozen) } } }
+    var onFrozen: ((Bool) -> Void)?
+    var snapOnNextFrame = false     // Space-unfreeze: take the fresh snapshot from the first new live frame
     var timer: Timer?
     var mirrored = false { didSet { layoutSublayers() } }
     override init(frame: NSRect) {
@@ -211,6 +215,7 @@ final class GlassView: NSView, ImageAnalysisOverlayViewDelegate {
     func show(_ surf: IOSurface) {
         latest = surf
         guard !frozen else { return }
+        if snapOnNextFrame { snapOnNextFrame = false; freezeAndRead(); return }
         CATransaction.begin(); CATransaction.setDisableActions(true)
         image.contents = surf
         CATransaction.commit()
@@ -484,7 +489,7 @@ final class GlassView: NSView, ImageAnalysisOverlayViewDelegate {
         guard e.charactersIgnoringModifiers == " ", let d = spaceDown else { super.keyUp(with: e); return }
         spaceDown = nil
         if stage.view.isHidden {        // the MIRROR: a tap of Space = unfreeze, clear highlights, fresh live picture
-            stage.holdCancel(); frozen = false; clearPins(); clearOverlays(); freezeAndRead(); return
+            stage.holdCancel(); frozen = false; clearPins(); clearOverlays(); snapOnNextFrame = true; return
         }
         if Date().timeIntervalSince(d) < 0.35 { stage.holdCancel(); stage.call("/answer") }   // a tap asks (video up)
         else { stage.holdEnd() }                                                              // a hold extracts
@@ -1682,6 +1687,7 @@ final class Capture: NSObject, SCStreamOutput, SCStreamDelegate {
     }
 
     @MainActor func restart() {
+        if view?.frozen == true { return }      // frozen glass = no stream; it restarts on unfreeze
         guard let (d, r, s) = geometry() else { return }
         let old = stream; stream = nil
         old?.stopCapture { _ in }
@@ -1693,6 +1699,11 @@ final class Capture: NSObject, SCStreamOutput, SCStreamDelegate {
         stream = st
     }
 
+    /// The glass froze: stop the stream entirely. restart() brings it back when it goes live.
+    @MainActor func pause() {
+        let old = stream; stream = nil
+        old?.stopCapture { _ in }
+    }
     /// Window moved/resized: same display → cheap reconfigure; new display → restart.
     @MainActor func follow() {
         guard let (d, r, s) = geometry() else { return }
@@ -1742,6 +1753,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         window.contentView = v
         window.delegate = self
         capture.view = v; capture.window = window
+        v.onFrozen = { [weak self] f in if f { self?.capture.pause() } else { self?.capture.restart() } }
         window.makeKeyAndOrderFront(nil)
         window.makeFirstResponder(v)
         NSApp.activate(ignoringOtherApps: true)
