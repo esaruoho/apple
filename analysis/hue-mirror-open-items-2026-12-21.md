@@ -43,3 +43,10 @@ type: confession / open-items
 3. Build the question step on the marked lines.
 4. Add the offer buttons.
 5. Add film transcripts as a source.
+
+## Update 2026-12-21 (Esa chose 1, 3, 4, 5)
+- 1 report card: done (`features/hue.session.md` + RESULT lines), 0eacdd95.
+- 3 ask about marked lines: built (hue-ask: links → Archive Claude with the lines + Hue's findings), untested on screen. 550bed29.
+- 4 offer row: built (hue: links re-hue with one facet), untested on screen. 550bed29.
+- 5 films as a source: built + verified in terminal (Bedini 8sVLtbuWZLU 4:34). 550bed29.
+- Still open: meaning-based matching; handle ↔ name; first-post date drift; stale .hued.md; on-screen verification of everything in Mirror.
