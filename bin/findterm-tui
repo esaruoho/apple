@@ -58,7 +58,15 @@ class App:
         s.refilter()
 
     def refilter(s):
-        s.hits = core.match(s.tabs, s.query.split())
+        q = s.query.split()
+        if q:
+            s.hits = core.match(s.tabs, q)
+        else:
+            s.hits = [(t["app"], t["wid"], t["idx"], t["tty"], t["procs"], t["busy"],
+                       len(t["raw"]),
+                       next((l.strip() for l in reversed(t["raw"]) if l.strip()), "(empty)"),
+                       t["cwd"], False, t["name"], False)
+                      for t in s.tabs]
         s.cur = s.top = 0   # new query → back to the best match
 
     def size(s):
@@ -83,7 +91,7 @@ class App:
             sel = i == s.cur
             flash = s.flash and s.flash[0] == i and time.time() < s.flash[1]
             rowbg = bg(70, 30, 36) if flash else (CUR_BG if sel else "")
-            prog = next((p for p in ("claude", "vim", "nvim", "python", "ssh")
+            prog = next((p for p in ("antigravity", "agy", "claude", "codex", "gemini", "vim", "nvim", "python", "ssh")
                          if p in procs.lower().split(",")), procs.split(",")[-1])
             state = f"{GREEN}●{RST}{rowbg}" if busy == "true" else f"{SUB}○{RST}{rowbg}"
             term = "iTerm2" if app == "I" else "Terminal"
