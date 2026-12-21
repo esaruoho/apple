@@ -36,7 +36,7 @@ def say(s):
 
 def pull(proj: Path, state: dict) -> list:
     """Copy every photo taken since the last pull. Stops once the phone has nothing new."""
-    since = state.get("since", time.time() - 6 * 3600)
+    since = state.get("since", time.time() - 3600)   # first run: only the last hour
     tmp = proj / ".incoming"
     tmp.mkdir(exist_ok=True)
     subprocess.run(["pkill", "-f", "iphone-import --watch"], capture_output=True)
@@ -86,7 +86,7 @@ def place(proj: Path, photos: list):
         if not jpg.exists():
             continue
         num, lines = (core("pagenum", str(jpg)).split() + ["-", "0"])[:2]
-        if num == "-" and int(lines) < 5:
+        if int(lines) < 8:   # a real book page has many lines; breadboards/photos have a few stray numbers
             shutil.move(jpg, proj / "not-pages" / jpg.name)
             say(f"  ⏭ {jpg.name}: not a book page → not-pages/")
             continue
@@ -94,8 +94,11 @@ def place(proj: Path, photos: list):
             say(f"  ❓ {jpg.name}: couldn't read a page number — please name it")
             continue
         dest = pages / f"page{int(num):03d}.jpg"
-        if dest.exists():
-            shutil.move(dest, proj / "replaced" / f"{dest.stem}-{int(time.time())}.jpg")
+        if dest.exists():   # never overwrite a page you already have — you decide
+            (proj / "review").mkdir(exist_ok=True)
+            shutil.move(jpg, proj / "review" / f"{dest.stem}-retake-{src.stem}.jpg")
+            say(f"  ↺ {src.stem}: page {int(num)} already exists → review/ (yours to swap in)")
+            continue
         jpg.rename(dest)
         say(f"  ✅ {src.stem} → {dest.name}")
 
