@@ -55,7 +55,9 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-/usr/bin/swift - "$mode" "$filter" <<'SWIFT'
+BIN="/tmp/apple-window-frame-$(id -u)"
+if [ ! -x "$BIN" ] || [ "$0" -nt "$BIN" ]; then
+    /usr/bin/xcrun swiftc -O -o "$BIN.tmp.$$" - -framework AppKit -framework CoreGraphics -framework Foundation <<'SWIFT' && mv "$BIN.tmp.$$" "$BIN"
 import AppKit
 import CoreGraphics
 import Foundation
@@ -232,3 +234,5 @@ for w in wins {
 }
 if wins.isEmpty { print("(no matching windows)") }
 SWIFT
+fi
+exec "$BIN" "$mode" "$filter"

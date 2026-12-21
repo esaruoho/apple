@@ -130,7 +130,12 @@ fi
 prev_snap=""
 final_pass=0
 for ((i = 1; i <= passes; i++)); do
-    /usr/bin/osascript "$SCPT" "${osa_args[@]+"${osa_args[@]}"}" >/dev/null 2>&1 || true
+    osa_err="$(/usr/bin/osascript "$SCPT" "${osa_args[@]+"${osa_args[@]}"}" 2>&1 >/dev/null || true)"
+    if [[ "$osa_err" == *"-25211"* || "$osa_err" == *"not allowed assistive access"* ]]; then
+        printf 'snap: Accessibility permission required to move windows of non-scriptable apps (%s).\n' "${args[0]:-all apps}" >&2
+        printf '      Once you have admin rights: System Settings → Privacy & Security → Accessibility → enable Terminal & AppleToolbox.\n' >&2
+        exit 1
+    fi
     sleep 0.25
     curr_snap="$("$WF" "${wf_args[@]}")"
     final_pass=$i

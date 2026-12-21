@@ -160,7 +160,43 @@ on tileAllApps(sx, sy, sw, sh)
 
     set appCount to count of targetApps
     if appCount = 0 then
-        do shell script "/usr/bin/osascript -e 'display notification \"No visible foreground apps with windows\" with title \"Dock Snap\"'"
+        -- Fallback when Accessibility is not granted (e.g. non-admin Mac):
+        -- discover visible foreground apps via CGWindowList (`window-frame --json`)
+        -- and place scriptable apps into their cells via their own AppleScript dict.
+        set wfHelper to (POSIX path of (path to home folder)) & "work/apple/bin/window-frame"
+        set ownersLines to do shell script quoted form of wfHelper & " --json | /usr/bin/python3 -c 'import json,sys; seen=[]; [seen.append(w[\"owner\"]) for w in json.load(sys.stdin).get(\"windows\",[]) if w.get(\"layer\")==0 and w.get(\"owner\") not in seen]; print(\"\\n\".join(seen))'"
+        set dictApps to {}
+        if ownersLines is not "" then
+            repeat with ownerLine in paragraphs of ownersLines
+                set dictName to my appNameForProcess(ownerLine as text)
+                if dictName is not "" and dictApps does not contain dictName then
+                    set end of dictApps to dictName
+                end if
+            end repeat
+        end if
+        set dictCount to count of dictApps
+        if dictCount = 0 then
+            do shell script "/usr/bin/osascript -e 'display notification \"No visible foreground apps with windows\" with title \"Dock Snap\"'"
+            return
+        end if
+        set dLayout to my rowLayout(dictCount)
+        set dRows to count of dLayout
+        set dRowH to sh div dRows
+        set dIdx to 1
+        set dTotalWins to 0
+        repeat with rowI from 1 to dRows
+            set cellsInRow to item rowI of dLayout
+            set cellW to sw div cellsInRow
+            repeat with colI from 0 to (cellsInRow - 1)
+                if dIdx > dictCount then exit repeat
+                set tx to sx + (colI * cellW)
+                set ty to sy + ((rowI - 1) * dRowH)
+                set dApp to item dIdx of dictApps
+                set dTotalWins to dTotalWins + my stackAppDictInCell(dApp, tx, ty, cellW, dRowH)
+                set dIdx to dIdx + 1
+            end repeat
+        end repeat
+        do shell script "/usr/bin/osascript -e 'display notification \"" & dTotalWins & " windows across " & dictCount & " apps\" with title \"Dock Snap\"'"
         return
     end if
 
@@ -288,13 +324,25 @@ end appNameForProcess
 -- Builds ONE big tell-block containing every set-bounds call and runs it in
 -- a single round trip, which is dramatically faster than N invocations.
 on tileWithAppDict(appName, sx, sy, sw, sh)
-    set getIdsScript to "tell application \"" & appName & "\" to return id of every window"
+    set getIdsScript to "tell application \"" & appName & "\"" & linefeed & ¬
+        "  try" & linefeed & ¬
+        "    return id of (every window whose visible is true)" & linefeed & ¬
+        "  on error" & linefeed & ¬
+        "    return id of every window" & linefeed & ¬
+        "  end try" & linefeed & ¬
+        "end tell"
     try
-        set winIds to run script getIdsScript
+        set rawIds to run script getIdsScript
     on error errMsg
         do shell script "/usr/bin/osascript -e 'display notification \"" & appName & ": " & errMsg & "\" with title \"Dock Snap\"'"
         return
     end try
+    if class of rawIds is not list then set rawIds to {rawIds}
+    set winIds to {}
+    repeat with rawId in rawIds
+        set v to contents of rawId
+        if v is not missing value then set end of winIds to v
+    end repeat
     set winCount to count of winIds
     if winCount = 0 then
         do shell script "/usr/bin/osascript -e 'display notification \"" & appName & ": no scriptable windows\" with title \"Dock Snap\"'"
@@ -333,6 +381,37 @@ on tileWithAppDict(appName, sx, sy, sw, sh)
 
     do shell script "/usr/bin/osascript -e 'display notification \"" & appName & ": " & (idx - 1) & "/" & winCount & " windows in app-native layout\" with title \"Dock Snap\"'"
 end tileWithAppDict
+
+
+-- Stack all visible windows of a dictionary-scriptable app into one cell (used by tileAllApps fallback).
+on stackAppDictInCell(appName, tx, ty, cellW, rowH)
+    set bx2 to tx + cellW
+    set by2 to ty + rowH
+    set s to "tell application \"" & appName & "\"" & linefeed & ¬
+        "  try" & linefeed & ¬
+        "    set rawIds to id of (every window whose visible is true)" & linefeed & ¬
+        "  on error" & linefeed & ¬
+        "    set rawIds to id of every window" & linefeed & ¬
+        "  end try" & linefeed & ¬
+        "  if class of rawIds is not list then set rawIds to {rawIds}" & linefeed & ¬
+        "  set n to 0" & linefeed & ¬
+        "  repeat with rawId in rawIds" & linefeed & ¬
+        "    set wid to contents of rawId" & linefeed & ¬
+        "    if wid is not missing value then" & linefeed & ¬
+        "      try" & linefeed & ¬
+        "        set bounds of (first window whose id is wid) to {" & tx & ", " & ty & ", " & bx2 & ", " & by2 & "}" & linefeed & ¬
+        "        set n to n + 1" & linefeed & ¬
+        "      end try" & linefeed & ¬
+        "    end if" & linefeed & ¬
+        "  end repeat" & linefeed & ¬
+        "  return n" & linefeed & ¬
+        "end tell"
+    try
+        return (run script s) as integer
+    on error
+        return 0
+    end try
+end stackAppDictInCell
 
 
 -- Distribute one app's windows across all available screens (round-robin),
