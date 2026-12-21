@@ -42,6 +42,7 @@ Regenerate: `python3 bin/gen-skill-indexes.py`
 `audio-snippets` — capture N short clips from every audio input device (or every — `bin/audio-snippets`
 `auto-gen.py` — (no description) — `bin/auto-gen.py`
 `avs-prefs-write.py` — (no description) — `bin/avs-prefs-write.py`
+`background` — tint the current Terminal.app / iTerm2 tab so sessions are visually distinct. — `bin/background`
 `backup-mailbox` — (no description) — `bin/backup-mailbox`
 `batch-import.sh` — Import all .shortcut files into Shortcuts.app — `bin/batch-import.sh`
 `bbs` — open the BBS Convey dashboard. — `bin/bbs`
