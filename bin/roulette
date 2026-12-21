@@ -28,12 +28,18 @@ LIST_T = '''
 set out to ""
 tell application "Terminal"
   repeat with w in windows
-    set wid to id of w
-    set i to 0
-    repeat with t in tabs of w
-      set i to i + 1
-      set out to out & "T" & (ASCII character 31) & wid & (ASCII character 31) & i & (ASCII character 31) & (tty of t) & linefeed
-    end repeat
+    try
+      set wid to id of w
+      if wid is not missing value then
+        set i to 0
+        repeat with t in tabs of w
+          set i to i + 1
+          try
+            set out to out & "T" & (ASCII character 31) & wid & (ASCII character 31) & i & (ASCII character 31) & (tty of t) & linefeed
+          end try
+        end repeat
+      end if
+    end try
   end repeat
 end tell
 return out'''
@@ -42,22 +48,28 @@ LIST_I = '''
 set out to ""
 tell application id "com.googlecode.iterm2"
   repeat with w in windows
-    set wid to id of w
-    set ti to 0
-    repeat with t in tabs of w
-      set ti to ti + 1
-      set si to 0
-      repeat with s in sessions of t
-        set si to si + 1
-        set out to out & "I" & (ASCII character 31) & wid & (ASCII character 31) & ti & "." & si & (ASCII character 31) & (tty of s) & linefeed
-      end repeat
-    end repeat
+    try
+      set wid to id of w
+      if wid is not missing value then
+        set ti to 0
+        repeat with t in tabs of w
+          set ti to ti + 1
+          set si to 0
+          repeat with s in sessions of t
+            set si to si + 1
+            try
+              set out to out & "I" & (ASCII character 31) & wid & (ASCII character 31) & ti & "." & si & (ASCII character 31) & (tty of s) & linefeed
+            end try
+          end repeat
+        end repeat
+      end if
+    end try
   end repeat
 end tell
 return out'''
 
 
-AGENTS = ("claude", "codex", "gemini", "copilot", "aider", "opencode")
+AGENTS = ("claude", "codex", "gemini", "antigravity", "agy", "copilot", "aider", "opencode")
 
 
 def agent_on(tty):
@@ -82,10 +94,13 @@ def tabs():
     me = ft.own_tty()
     raw = ft.osa_soft(LIST_T, "Terminal") + (ft.osa_soft(LIST_I, "iTerm2") if ft.iterm_running() else "")
     out = []
+    seen_ttys = set()
     for line in raw.splitlines():
         p = line.split(SEP)
-        if len(p) != 4 or p[3] == me:
+        if len(p) != 4 or p[3] == me or (p[3] and p[3] in seen_ttys):
             continue
+        if p[3]:
+            seen_ttys.add(p[3])
         app, wid, idx, tty = p
         out.append(dict(app=app, wid=wid, idx=idx, tty=tty, agent=agent_on(tty)))
     return out

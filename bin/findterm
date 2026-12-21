@@ -39,7 +39,7 @@ def tab_cwd(tty):
         cwd = next((l[1:] for l in r.splitlines() if l.startswith("n")), None)
         comm = next((l.split(None, 1)[1] for l in out if l.split()[:1] == [pid]), "")
         if cwd and cwd != "/":
-            if "claude" in comm:
+            if any(a in comm.lower() for a in ("claude", "antigravity", "agy", "codex", "gemini")):
                 return cwd
             best = best or cwd
     return best or "?"
@@ -108,19 +108,23 @@ set out to ""
 if application "Terminal" is running then
 tell application "Terminal"
   repeat with w in windows
-    set wid to id of w
-    set n to count of tabs of w
-    repeat with i from 1 to n
-      set t to tab i of w
-      try
-        set h to history of t
-        set p to processes of t
-        set AppleScript's text item delimiters to ","
-        set ps to p as text
-        set AppleScript's text item delimiters to ""
-        set out to out & "T{SEP_TAB}" & wid & "{SEP_TAB}" & i & "{SEP_TAB}" & (tty of t) & "{SEP_TAB}" & ps & "{SEP_TAB}" & (busy of t) & "{SEP_TAB}" & h & "{SEP_REC}"
-      end try
-    end repeat
+    try
+      set wid to id of w
+      if wid is not missing value then
+        set n to count of tabs of w
+        repeat with i from 1 to n
+          set t to tab i of w
+          try
+            set h to history of t
+            set p to processes of t
+            set AppleScript's text item delimiters to ","
+            set ps to p as text
+            set AppleScript's text item delimiters to ""
+            set out to out & "T{SEP_TAB}" & wid & "{SEP_TAB}" & i & "{SEP_TAB}" & (tty of t) & "{SEP_TAB}" & ps & "{SEP_TAB}" & (busy of t) & "{SEP_TAB}" & h & "{SEP_REC}"
+          end try
+        end repeat
+      end if
+    end try
   end repeat
 end tell
 end if
@@ -134,18 +138,22 @@ set out to ""
 if application id "com.googlecode.iterm2" is running then
 tell application id "com.googlecode.iterm2"
   repeat with w in windows
-    set wid to id of w
-    set nt to count of tabs of w
-    repeat with i from 1 to nt
-      set t to tab i of w
-      set ns to count of sessions of t
-      repeat with j from 1 to ns
-        set s to session j of t
-        try
-          set out to out & "I{SEP_TAB}" & wid & "{SEP_TAB}" & i & "." & j & "{SEP_TAB}" & (tty of s) & "{SEP_TAB}{SEP_TAB}" & (is processing of s) & "{SEP_TAB}" & (contents of s) & "{SEP_REC}"
-        end try
-      end repeat
-    end repeat
+    try
+      set wid to id of w
+      if wid is not missing value then
+        set nt to count of tabs of w
+        repeat with i from 1 to nt
+          set t to tab i of w
+          set ns to count of sessions of t
+          repeat with j from 1 to ns
+            set s to session j of t
+            try
+              set out to out & "I{SEP_TAB}" & wid & "{SEP_TAB}" & i & "." & j & "{SEP_TAB}" & (tty of s) & "{SEP_TAB}{SEP_TAB}" & (is processing of s) & "{SEP_TAB}" & (contents of s) & "{SEP_REC}"
+            end try
+          end repeat
+        end repeat
+      end if
+    end try
   end repeat
 end tell
 end if
@@ -244,6 +252,7 @@ def collect():
     """Every open Terminal/iTerm2 tab except ours, with its searchable text (slow: one osascript dump)."""
     me = own_tty()
     tabs = []
+    seen_ttys = set()
     WARNINGS.clear()
     for rec in (osa_soft(DUMP, "Terminal") + (osa_soft(DUMP_ITERM, "iTerm2") if iterm_running() else "")).split(SEP_REC):
         parts = rec.split(SEP_TAB, 6)
@@ -253,8 +262,10 @@ def collect():
         app = app.strip()
         if app == "I":
             procs = tty_procs(tty)
-        if tty == me:
+        if tty == me or (tty and tty in seen_ttys):
             continue
+        if tty:
+            seen_ttys.add(tty)
         name = ""
         if "claude" in procs.lower():
             hist = SYSREM.sub(" ", hist) + "\n" + claude_transcript(tty)
@@ -313,7 +324,7 @@ def main():
     home = os.path.expanduser("~")
     for n, (app, wid, idx, tty, procs, busy, cnt, last, cwd, in_cwd, name, in_name) in enumerate(hits, 1):
         state = "BUSY" if busy == "true" else "idle"
-        prog = next((p for p in ("claude", "vim", "nvim", "python", "ssh")
+        prog = next((p for p in ("antigravity", "agy", "claude", "codex", "gemini", "vim", "nvim", "python", "ssh")
                     if p in procs.lower().split(",")), procs.split(",")[-1])
         where = cwd.replace(home, "~", 1) + (f'  "{name}"' if name else "") \
             + ("  ◀ NAME match" if in_name else "") + ("  ◀ dir match" if in_cwd else "")
