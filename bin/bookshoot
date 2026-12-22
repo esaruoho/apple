@@ -144,7 +144,8 @@ def report_and_build(proj: Path, force_ocr: bool, state: dict):
     say(f"   Missing: {ranges(missing) if missing else 'none ✅'}")
     if unnamed:
         say(f"   Needs a name from you: {', '.join(unnamed)}")
-    order = front + [have[n] for n in sorted(have)]
+    back = [pages / "backcover.jpg"] if (pages / "backcover.jpg").exists() else []
+    order = front + [have[n] for n in sorted(have)] + back
     pdf = proj / f"{proj.name}.pdf"
     core("pdf", str(pdf), *map(str, order))
     say(f"   PDF: {pdf} ({len(order)} pages)")
