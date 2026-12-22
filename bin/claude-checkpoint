@@ -12,7 +12,8 @@ Usage:
   claude-checkpoint restore    reopen each saved session in the SAME app it was running in
                                (Terminal.app or iTerm2, recorded at save time as "app";
                                old snapshots without it fall back to Terminal)
-                               (cd <cwd> && claude --resume <id>)
+                               (cd <cwd> && claude --resume <id>),
+                               then run `sestit` to name the Terminal tabs
   claude-checkpoint restore --in Terminal|iTerm2   force every session into one app
   claude-checkpoint restore --dry-run
 
@@ -388,6 +389,34 @@ def terminal_open_osa(cmd, look):
     return "\n".join(lines)
 
 
+def title_tabs(restored):
+    """After a restore, run `sestit` (if installed) so Terminal's tabs and Window
+    menu show the session names. Never fatal: the sessions are already back."""
+    import shutil, subprocess
+    here = Path(__file__).resolve().parent / "sestit"
+    tool = str(here) if here.exists() else shutil.which("sestit")
+    if not tool:
+        print("sestit not found: tab titles left as they are")
+        return
+    # sestit would launch Terminal if it is closed (e.g. an iTerm2-only restore).
+    if _sh("osascript", "-e", 'application "Terminal" is running').strip() != "true":
+        print("Terminal is not running: no tabs to title")
+        return
+    # sestit finds sessions by their running process, so let them start first.
+    want = {r["sessionId"] for r in restored if r.get("agent", "claude") == "claude"}
+    end = time.time() + 60
+    while want and time.time() < end:
+        want &= {r["sessionId"] for r in pending()}
+        if want:
+            time.sleep(2)
+    if want:
+        print(f"{len(want)} session(s) not up after 60s; titling the rest (run `sestit` again later)")
+    print("naming Terminal tabs (sestit):", flush=True)
+    rc = subprocess.run([tool]).returncode
+    if rc:
+        print(f"sestit failed (exit {rc}); sessions are restored, run `sestit` by hand")
+
+
 def restore(dry, force_app=None):
     s = load(before_boot=True)
     todo, seen = [], set()
@@ -416,6 +445,10 @@ def restore(dry, force_app=None):
         )
         os.spawnlp(os.P_WAIT, "osascript", "osascript", "-e", osa)
         time.sleep(1.5)  # stagger so 14+ sessions don't all boot at once
+    if dry:
+        print("then: sestit (names the Terminal tabs)")
+    else:
+        title_tabs(todo)
 
 
 if __name__ == "__main__":

@@ -76,3 +76,5 @@ Escape, Mission Control and killing sidepulse did not release it. Force-quitting
 3. Only with Esa's OK: force-quit the stuck app (`kill`, then `kill -9`).
 4. `restore --dry-run`, restore **one**, `screencapture` + Read, then the rest.
 5. Done when `--dry-run` says 0 to restore AND the screenshot is clean.
+6. `restore` ends by running `sestit` (since 2026-12-22): it waits up to 60 s for the sessions to
+   start, then names each Terminal tab `folder · session · id`. Skipped if Terminal is not running.
