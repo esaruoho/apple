@@ -90,27 +90,51 @@ def status():
     if not h: print("  no history yet")
 
 
+def report(new, old, top=20):
+    prev = old.get("sizes", {})
+    if prev and new is not prev:
+        print("Grew since", time.strftime("%Y-%m-%d %H:%M", time.localtime(old["ts"])))
+        g = [x for x in sorted(((new[n] - prev.get(n, 0), n) for n in new), reverse=True) if x[0] > .5]
+        for d, n in g[:15]: print(f"  +{d:6.1f} GB  {n}")
+        if not g: print("  nothing over 0.5 GB")
+        print()
+    print("Largest")
+    for n, s in sorted(new.items(), key=lambda x: -x[1])[:top]: print(f"  {s:7.1f} GB  {n}")
+
+
 def why():
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+    try: old = json.loads(SIZES.read_text())
+    except (OSError, ValueError): old = {}
+    print(f"{free_gb():.0f} GB free", flush=True)
+    if old.get("sizes"):
+        print("\nLast measured", time.strftime("%Y-%m-%d %H:%M", time.localtime(old["ts"])))
+        report(old["sizes"], old, 10)
+    print("\nMeasuring again, about a minute. Ctrl-C to stop.", flush=True)
     # Each folder is read once: big parents are split into children, then summed.
-    from concurrent.futures import ThreadPoolExecutor
     split = [HOME, HOME / "Library", HOME / "work", HOME / "work/convey-packs", HOME / "work/merlib-dump", HOME / "work/comms"]
     jobs = [c for r in split if r.is_dir() for c in r.iterdir() if not c.is_symlink() and c not in split]
     def size(c):
         o = subprocess.run(["/usr/bin/du", "-xsk", str(c)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True).stdout
         return int(o.split("\t")[0]) * 1024 / 1e9 if o else 0.0
-    with ThreadPoolExecutor(6) as ex: new = dict(zip(map(str, jobs), ex.map(size, jobs)))
+    tty, new, t0, shown = sys.stdout.isatty(), {}, time.time(), 0.0
+    ex = ThreadPoolExecutor(6)
+    try:
+        todo = {ex.submit(size, c): str(c) for c in jobs}
+        for f in as_completed(todo):
+            new[todo[f]] = f.result()
+            now = time.time()
+            if now - shown > (.1 if tty else 10) or len(new) == len(jobs):
+                shown = now
+                line = f"  {len(new)}/{len(jobs)} folders, {sum(new.values()):.0f} GB counted, {now - t0:.0f} s"
+                print("\r\033[K" + line if tty else line, end="" if tty else "\n", flush=True)
+    except KeyboardInterrupt:
+        ex.shutdown(wait=False, cancel_futures=True)
+        print("\nStopped. Nothing saved."); os._exit(130)
+    print("\n")
     for r in reversed(split):      # deepest first, so parents include their split children
         new[str(r)] = sum(v for n, v in new.items() if os.path.dirname(n) == str(r))
-    try: old = json.loads(SIZES.read_text())
-    except (OSError, ValueError): old = {}
-    prev = old.get("sizes", {})
-    if prev:
-        print("Grew since", time.strftime("%Y-%m-%d %H:%M", time.localtime(old["ts"])))
-        g = sorted(((new[n] - prev.get(n, 0), n) for n in new), reverse=True)
-        for d, n in [x for x in g if x[0] > .5][:15] or []: print(f"  +{d:6.1f} GB  {n}")
-        if not any(x[0] > .5 for x in g): print("  nothing over 0.5 GB")
-    print("Largest")
-    for n, s in sorted(new.items(), key=lambda x: -x[1])[:20]: print(f"  {s:7.1f} GB  {n}")
+    report(new, old)
     STATE.mkdir(parents=True, exist_ok=True)
     SIZES.write_text(json.dumps({"ts": time.time(), "sizes": new}))
 

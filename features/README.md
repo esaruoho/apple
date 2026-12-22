@@ -471,7 +471,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - convey refuses a video download when the destination disk is low (60 GB on RayMac, 20 GB elsewhere) — `@built @sim-verified`
 - free space is logged every 5 minutes by LaunchAgent com.esaruoho.disk-valve — `@built @hw-verified`
 - alert below 100 GB, below 60 GB (also iPhone), or when 40 GB vanish in 24 h; repeats at most daily — `@built @sim-verified`
-- `disk-valve why` lists the largest folders and what grew since the last run — `@built @hw-verified`
+- `disk-valve why` shows the last result at once, a live count while measuring, then what grew — `@built @hw-verified`
 - merlib-dump and existing packs' clips have no limit of their own; only the alerts cover them — `@todo`
 
 **Grade:** @built ×7 · @hw-verified ×3 · @sim-verified ×2 · @todo ×1 · @untested ×2

@@ -18,6 +18,6 @@ Feature: Safety valve: "get all the balkanov videos" cannot fill the laptop
   @built @sim-verified
   Scenario: alert below 100 GB, below 60 GB (also iPhone), or when 40 GB vanish in 24 h; repeats at most daily
   @built @hw-verified
-  Scenario: `disk-valve why` lists the largest folders and what grew since the last run
+  Scenario: `disk-valve why` shows the last result at once, a live count while measuring, then what grew
   @todo
   Scenario: merlib-dump and existing packs' clips have no limit of their own; only the alerts cover them
