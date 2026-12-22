@@ -22,4 +22,5 @@ metal-purge delete all    # or one build: metal-purge delete 17C48
   `xcodebuild -downloadComponent MetalToolchain`.
 
 First use, 2026-12-22, Xcode 26.3: removed 17B54 and 17C48, 1.37 GB. Related:
-[simulator-runtime-purging](simulator-runtime-purging.md), `bin/disk-valve why`.
+[simulator-runtime-purging](simulator-runtime-purging.md), `bin/disk-valve why`. Step-by-step lesson:
+[reclaim-space-from-metal-toolchains](../lessons/reclaim-space-from-metal-toolchains.md).
