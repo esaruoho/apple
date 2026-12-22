@@ -26,6 +26,7 @@
 | converse-to-obsidian | 7 | ✓ | ✓ | — | @build-verified @built @code-verified @runtime-verified |
 | dictation-button | 10 | ✗ | — | — | @built @note @todo @untested @verified |
 | directions-home | 6 | ✗ | — | — | @built @note @verified |
+| disk-valve | 8 | ✗ | — | ✓ | @built @hw-verified @sim-verified @todo @untested |
 | dualcam | 6 | ✗ | — | ✓ | @built @hw-verified @note |
 | email-math-renderer | 3 | ✗ | — | — | @built @sim-verified |
 | filechat | 7 | ✗ | — | ✓ | @built @hw-verified @untested |
@@ -96,8 +97,8 @@
 | ws-snapshot | 4 | ✗ | — | ✓ | @built @hw-verified @todo @untested |
 
 ## Tally (computed)
-- Cards: 84
+- Cards: 85
 - Build-verified: 9
 - Runtime-verified: 10 full + 5 partial
-- **Hardware-verified: 42**  ·  hardware-untested: 0
+- **Hardware-verified: 43**  ·  hardware-untested: 0
 

@@ -22,6 +22,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - [converse-to-obsidian — linked Markdown views of Converse sessions](#converse-to-obsidian) — `converse-to-obsidian.feature`
 - [On-device dictation button](#dictation-button) — `dictation-button.feature`
 - [Directions home via Apple Maps](#directions-home) — `directions-home.feature`
+- [Safety valve: "get all the balkanov videos" cannot fill the laptop](#disk-valve) — `disk-valve.feature`
 - [Front and rear iPhone cameras in one picture](#dualcam) — `dualcam.feature`
 - [Research emails share one renderer and retain equation source](#email-math-renderer) — `email-math-renderer.feature`
 - [FileChat: one named live Claude session, talked to through a file](#filechat) — `filechat.feature`
@@ -455,6 +456,25 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - The Maps URL pattern is reused from ray-graph, not re-invented
 
 **Grade:** @built ×3
+
+
+<a id="disk-valve"></a>
+## Safety valve: "get all the balkanov videos" cannot fill the laptop
+
+`features/disk-valve.feature` · [session](disk-valve.session.md)
+
+**Behaviour (8 scenarios):**
+
+- doug-konzen/clips lives on the Mini only — `@built @hw-verified`
+- a NEW pack's clips stay on the Mini (last rule /*/clips in .stignore; existing packs are listed with "!") — `@built @untested`
+- Syncthing stops pulling convey-packs below 80 GB free; comms keeps its 1% limit — `@built @untested`
+- convey refuses a video download when the destination disk is low (60 GB on RayMac, 20 GB elsewhere) — `@built @sim-verified`
+- free space is logged every 5 minutes by LaunchAgent com.esaruoho.disk-valve — `@built @hw-verified`
+- alert below 100 GB, below 60 GB (also iPhone), or when 40 GB vanish in 24 h; repeats at most daily — `@built @sim-verified`
+- `disk-valve why` lists the largest folders and what grew since the last run — `@built @hw-verified`
+- merlib-dump and existing packs' clips have no limit of their own; only the alerts cover them — `@todo`
+
+**Grade:** @built ×7 · @hw-verified ×3 · @sim-verified ×2 · @todo ×1 · @untested ×2
 
 
 <a id="dualcam"></a>

@@ -1,0 +1,135 @@
+#!/usr/bin/env python3
+"""disk-valve — warn before this laptop's disk fills, and show what is filling it.
+
+    disk-valve            free space now, limits, recent history
+    disk-valve check      one reading: log it, alert if needed (LaunchAgent, every 5 min)
+    disk-valve why        folder sizes and what grew since the last `why` (~1 min)
+    disk-valve test       run the built-in tests
+
+Never deletes anything. The other layers of the valve:
+  - ~/work/convey-packs/.stignore: a NEW pack's clips/ stay on the Mini
+  - Syncthing convey-packs minDiskFree 80 GB: stops pulling; comms keeps 1% so the bridge lives
+  - convey videolib: refuses a video download below 60 GB free
+FEATURE-CARD >> features/disk-valve.feature
+"""
+import json, os, shutil, subprocess, sys, time
+from pathlib import Path
+
+HOME = Path.home()
+STATE = HOME / ".local/share/disk-valve"
+LOG, ALERT, SIZES = STATE / "free.tsv", STATE / "alert.json", STATE / "sizes.json"
+WARN, RED = 100, 60          # GB free (decimal, same as Finder)
+FAST = 40                    # GB lost within 24 h
+RANK = {"ok": 0, "fast": 1, "warn": 2, "red": 3}
+
+
+def free_gb():
+    return shutil.disk_usage("/System/Volumes/Data").free / 1e9
+
+
+def level(free, day_ago):
+    if free < RED: return "red"
+    if free < WARN: return "warn"
+    if day_ago is not None and day_ago - free > FAST: return "fast"
+    return "ok"
+
+
+def should_alert(lv, last, now):
+    """Alert when it gets worse, else at most once a day."""
+    if lv == "ok": return False
+    return RANK[lv] > RANK.get(last.get("level", "ok"), 0) or now - last.get("ts", 0) > 86400
+
+
+def history():
+    out = []
+    try:
+        for l in LOG.read_text().splitlines():
+            p = l.split("\t")
+            if len(p) >= 2: out.append((int(p[0]), float(p[1])))
+    except (OSError, ValueError): pass
+    return out
+
+
+def peak_24h(h, now):
+    v = [g for t, g in h if now - 86400 <= t <= now]
+    return max(v) if v else None
+
+
+def message(lv, free, peak):
+    if lv == "red": return "Laptop disk almost full", f"{free:.0f} GB free. Video downloads are refused below {RED} GB. Run: disk-valve why"
+    if lv == "warn": return "Laptop disk getting low", f"{free:.0f} GB free. Run: disk-valve why"
+    return "Laptop disk filling fast", f"{peak - free:.0f} GB gone in 24 h, {free:.0f} GB free. Run: disk-valve why"
+
+
+def check():
+    STATE.mkdir(parents=True, exist_ok=True)
+    now, free = int(time.time()), free_gb()
+    h = history(); peak = peak_24h(h, now); lv = level(free, peak)
+    with LOG.open("a") as f: f.write(f"{now}\t{free:.1f}\t{lv}\n")
+    if len(h) > 30000:       # keep about 3 months of 5-minute readings
+        LOG.write_text("\n".join(LOG.read_text().splitlines()[-26000:]) + "\n")
+    try: last = json.loads(ALERT.read_text())
+    except (OSError, ValueError): last = {}
+    if should_alert(lv, last, now):
+        title, body = message(lv, free, peak)
+        subprocess.run(["osascript", "-e", "on run a", "-e", "display notification (item 2 of a) with title (item 1 of a) sound name \"Basso\"", "-e", "end run", title, body], timeout=20)
+        if lv == "red":
+            subprocess.run([str(Path(__file__).resolve().parent / "notify-iphone"), "--title", title, "--body", body], timeout=60)
+        ALERT.write_text(json.dumps({"level": lv, "ts": now}))
+    elif lv == "ok" and last:
+        ALERT.unlink(missing_ok=True)
+    print(f"{free:.0f} GB free: {lv}")
+
+
+def status():
+    now, free, h = time.time(), free_gb(), history()
+    print(f"{free:.0f} GB free: {level(free, peak_24h(h, now))}   (low < {WARN}, almost full < {RED}, fast = {FAST} GB in 24 h)")
+    seen = {}
+    for t, g in h: seen[time.strftime("%Y-%m-%d", time.localtime(t))] = g
+    for d in sorted(seen)[-14:]: print(f"  {d}  {seen[d]:.0f} GB")
+    if not h: print("  no history yet")
+
+
+def why():
+    # Each folder is read once: big parents are split into children, then summed.
+    from concurrent.futures import ThreadPoolExecutor
+    split = [HOME, HOME / "Library", HOME / "work", HOME / "work/convey-packs", HOME / "work/merlib-dump", HOME / "work/comms"]
+    jobs = [c for r in split if r.is_dir() for c in r.iterdir() if not c.is_symlink() and c not in split]
+    def size(c):
+        o = subprocess.run(["/usr/bin/du", "-xsk", str(c)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True).stdout
+        return int(o.split("\t")[0]) * 1024 / 1e9 if o else 0.0
+    with ThreadPoolExecutor(6) as ex: new = dict(zip(map(str, jobs), ex.map(size, jobs)))
+    for r in reversed(split):      # deepest first, so parents include their split children
+        new[str(r)] = sum(v for n, v in new.items() if os.path.dirname(n) == str(r))
+    try: old = json.loads(SIZES.read_text())
+    except (OSError, ValueError): old = {}
+    prev = old.get("sizes", {})
+    if prev:
+        print("Grew since", time.strftime("%Y-%m-%d %H:%M", time.localtime(old["ts"])))
+        g = sorted(((new[n] - prev.get(n, 0), n) for n in new), reverse=True)
+        for d, n in [x for x in g if x[0] > .5][:15] or []: print(f"  +{d:6.1f} GB  {n}")
+        if not any(x[0] > .5 for x in g): print("  nothing over 0.5 GB")
+    print("Largest")
+    for n, s in sorted(new.items(), key=lambda x: -x[1])[:20]: print(f"  {s:7.1f} GB  {n}")
+    STATE.mkdir(parents=True, exist_ok=True)
+    SIZES.write_text(json.dumps({"ts": time.time(), "sizes": new}))
+
+
+def test():
+    assert level(170, None) == "ok" and level(170, 171) == "ok"
+    assert level(170, 215) == "fast" and level(99, 300) == "warn" and level(59, 60) == "red"
+    n = 1_000_000
+    assert should_alert("warn", {}, n) and not should_alert("warn", {"level": "warn", "ts": n - 300}, n)
+    assert should_alert("red", {"level": "warn", "ts": n - 300}, n)
+    assert should_alert("warn", {"level": "red", "ts": n - 90000}, n)
+    assert not should_alert("warn", {"level": "red", "ts": n - 300}, n) and not should_alert("ok", {}, n)
+    assert peak_24h([(n - 90000, 500.0), (n - 100, 200.0)], n) == 200.0 and peak_24h([], n) is None
+    assert "45 GB gone" in message("fast", 170, 215)[1]
+    print("disk-valve tests: all passed")
+
+
+if __name__ == "__main__":
+    cmds = {"check": check, "why": why, "test": test, "status": status}
+    a = sys.argv[1] if len(sys.argv) > 1 else "status"
+    if a not in cmds: sys.exit(__doc__)
+    cmds[a]()

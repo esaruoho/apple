@@ -35,6 +35,7 @@
 #
 # RESULT-LOG >> (auto-maintained by the report-card hooks — newest below)
 #   2026-12-22  direct-commit  touched: resolve
+#   2026-12-22  direct-commit  touched: resolve
 #   2026-12-21  direct-merge  merge adfe490a  touched: extract resolve
 #   2026-12-20  direct-commit  touched: resolve
 #   2026-12-19  direct-commit  touched: resolve
