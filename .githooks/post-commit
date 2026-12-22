@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# post-commit — tidy up after `git commit -- <paths>`: the pre-commit hook adds rebuilt indexes to THAT
+# commit only, which leaves the old version staged. Re-stage a file only when it already equals HEAD.
+cd "$(git rev-parse --show-toplevel)" || exit 0
+for f in wiki/INDEX.md bin/INDEX.md scripts/workflows/INDEX.md dictionaries/INDEX.md wiki/compiled/EXPORTERS.md \
+         features/STATUS.md features/README.md features/SESSIONS.generated.md; do
+  if git diff --quiet HEAD -- "$f" 2>/dev/null && ! git diff --cached --quiet -- "$f" 2>/dev/null; then git add -- "$f"; fi
+done
+exit 0

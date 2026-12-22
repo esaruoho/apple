@@ -185,9 +185,9 @@ Source: `bin/imessage`, `bin/icloud-drop`, `bin/notify-iphone`. Wiki: [`wiki/con
 
 **iOS Simulator Runtime & Cache Purging (added 2026-11-08):** When multi-gigabyte DMGs in `/System/Library/AssetsV2/com_apple_MobileAsset_iOSSimulatorRuntime/` or dyld caches in `/Library/Developer/CoreSimulator/Caches/dyld/` consume disk space → use [`bin/sim-purge`](bin/sim-purge) / `/sim-purge` (list · dry-run [id|all] · delete <id|all> · prune · cache-remove). **Hard rule:** Never `rm` mounted cryptex DMGs directly; always let `xcrun simctl runtime delete` safely unmount and unregister them. Full runbook + architecture: [`wiki/concepts/simulator-runtime-purging.md`](wiki/concepts/simulator-runtime-purging.md).
 
-**Metal Toolchain purging (added 2026-12-22):** When the user says "metal toolchain", `com_apple_MobileAsset_MetalToolchain`, or Xcode leftovers eat disk → [`bin/metal-purge`](bin/metal-purge) / `/metal-purge` (list · dry-run · delete <build|all>). Never `rm`. Plain `-deleteComponent` misses old builds; `-buildVersion` reaches them. Page: [`wiki/concepts/metal-toolchain-purging.md`](wiki/concepts/metal-toolchain-purging.md).
+**Metal Toolchain purging (added 2026-12-22):** When the user says "metal toolchain", `com_apple_MobileAsset_MetalToolchain`, or Xcode leftovers eat disk → [`bin/metal-purge`](bin/metal-purge) / `/metal-purge` (list · dry-run · delete <build|all>). Never `rm`. Plain `-deleteComponent` misses old builds; `-buildVersion` reaches them. Page: [`wiki/concepts/metal-toolchain-purging.md`](wiki/concepts/metal-toolchain-purging.md); teaching version: [`wiki/lessons/reclaim-space-from-metal-toolchains.md`](wiki/lessons/reclaim-space-from-metal-toolchains.md).
 
-**Disk filling up (added 2026-12-22):** "what is eating my drive", "disk full" → `disk-valve why` (sizes + what grew), `disk-valve` (free space history). New `convey-packs` people keep their clips on the Mini (`.stignore`, last rule). Card: [`features/disk-valve.feature`](features/disk-valve.feature).
+**Disk filling up (added 2026-12-22):** "what is eating my drive", "disk full" → `disk-valve why` (sizes + what grew), `disk-valve` (free space history). New `convey-packs` people keep their clips on the Mini (`.stignore`, last rule). Card: [`features/disk-valve.feature`](features/disk-valve.feature). **Offloading to the Mini, in this order:** (1) compare every file's size with the Mini's real disk, not just Syncthing's index; (2) in a two-way synced folder, add the `.stignore` rule and confirm Syncthing shows the files as ignored, because deleting first deletes them on the Mini too; (3) delete here; (4) count on the Mini again. A file outside a synced folder: `scp`, compare SHA-256, then delete. `.stversions` can hold the only copy, so check before clearing it. Workspace timelapses live on the Mini in `/Volumes/CLOUDCITY4TB/webcam/timelapses/`.
 
 ## Repo layout
 
@@ -199,10 +199,10 @@ Private reports: `exported/imessage-counts/` (gitignored). See
 
 `/Users/esaruoho/work/apple/`:
 
-- `bin/` — 65+ CLI tools; slashes in `commands/`
-- `commands/` — 30+ zero-roundtrip slash command pointers (install via `commands/install.sh`)
-- `scripts/` — 301 launcher + workflow AppleScripts
-- `dictionaries/` — 68 scripting-dictionary probe files
+- `bin/` — 490+ CLI tools and helpers (list: `bin/INDEX.md`); slashes in `commands/`
+- `commands/` — 80+ zero-roundtrip slash command pointers (install via `commands/install.sh`)
+- `scripts/` — about 1,700 launcher + workflow AppleScripts
+- `dictionaries/` — about 270 scripting-dictionary probe files
 - `topbar/`, `homepod/`, `github-watcher/` — entity sub-packages
 - `painpoints/`, `patents/` — Apple UX evaluations + automation patents
 - `sources/sal/`, `analysis/sal/` — Sal Soghoian primary-source archive + working docs
@@ -225,7 +225,7 @@ Each page: one H1, optional `description:` frontmatter, ≤250 lines, cross-link
 
 When you learn something new and durable, write it to the right subdir, then `/wiki-index`. The catalog is the source of truth for the LLM — keep it fresh.
 
-**Auto-regen on commit (added 2026-05-26):** the indexes (`wiki/INDEX.md`, `bin/INDEX.md`, `scripts/workflows/INDEX.md`, `dictionaries/INDEX.md`, `wiki/compiled/EXPORTERS.md`) rebuild themselves on every `git commit` via `hooks/pre-commit` (installed via `bin/install-git-hooks` after clone). Zero Claude tokens. If you add a wiki page or bin script and forget to run `/wiki-index`, the commit will regen + restage the index automatically — atomic with the source change. Don't fight it; trust the hook.
+**Auto-regen on commit (reconnected 2026-12-23):** every `git commit` rebuilds `wiki/INDEX.md`, `bin/INDEX.md`, `scripts/workflows/INDEX.md`, `dictionaries/INDEX.md` and `wiki/compiled/EXPORTERS.md`, and stops if `bin/secret-scan` finds a key, token or card number (this repo is public). It runs from `.githooks/pre-commit.local`, because `git config core.hooksPath` is `.githooks`. **`hooks/pre-commit` is NOT run**, so add new steps to `.githooks/pre-commit.local`. After a fresh clone: `git config core.hooksPath .githooks`. `features/INDEX.md` and the atlas still need their own commands.
 
 
 ## Rule: LaTeX is formatted exactly like Markdown, on EVERY surface that shows model text

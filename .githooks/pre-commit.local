@@ -35,3 +35,23 @@ if git diff --cached --name-only 2>/dev/null | grep -q "^${CARDS_DIR}/.*\.featur
       && git add -- "$C/SESSIONS.generated.md" 2>/dev/null || true
   fi
 fi
+
+# -----------------------------------------------------------------------------
+# Secret check + wiki/tool indexes (reconnected 2026-12-23). hooks/pre-commit used to do this, but
+# core.hooksPath=.githooks means git never runs that file. Under a second in total.
+# The secret check is the ONE deliberate `exit` in this file: this repo is public, so a commit
+# holding a key must stop. Override on purpose: git commit --no-verify
+# -----------------------------------------------------------------------------
+REPO="$(git rev-parse --show-toplevel 2>/dev/null)"
+if [ -n "$REPO" ] && command -v python3 >/dev/null 2>&1; then
+  if [ -x "$REPO/bin/secret-scan" ]; then
+    "$REPO/bin/secret-scan"
+    [ $? -eq 1 ] && { echo "pre-commit: commit stopped by bin/secret-scan" >&2; exit 1; }
+  fi
+  for gen in wiki-index.py gen-skill-indexes.py; do
+    ( cd "$REPO" && python3 "bin/$gen" >/dev/null 2>&1 ) || echo "pre-commit: bin/$gen failed, index not updated" >&2
+  done
+  for idx in wiki/INDEX.md bin/INDEX.md scripts/workflows/INDEX.md dictionaries/INDEX.md wiki/compiled/EXPORTERS.md; do
+    ( cd "$REPO" && git ls-files --error-unmatch "$idx" >/dev/null 2>&1 && git add -- "$idx" ) || true
+  done
+fi
