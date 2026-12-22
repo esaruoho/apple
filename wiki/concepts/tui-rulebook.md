@@ -71,7 +71,7 @@ full-bright flashes (Esa, 2026-12-10).
 If the TUI freezes and even plain `ps` hangs, the Mac is stalling
 ([windowserver-watchdog-logout](windowserver-watchdog-logout.md)), not your code. Run the
 plain-list mode (`findterm -l word`): if it hangs too, it's the machine. Snapshot with
-`bin/claude-checkpoint stalled`. When something breaks right after *your* change, suspect your
+`bin/session-checkpoint stalled`. When something breaks right after *your* change, suspect your
 change first — but prove it.
 
 ## Audit

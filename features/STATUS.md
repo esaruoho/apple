@@ -85,6 +85,7 @@
 | screen-audio-record | 20 | ✗ | — | ✓ | @built @hw-verified @note @untested |
 | secret-scan | 5 | ✗ | — | ✓ | @hw-verified @note |
 | sesh | 11 | ✗ | — | ✓ | @built @hw-verified @todo @untested |
+| session-checkpoint | 8 | ✗ | — | ✓ | @built @hw-verified @sim-verified @todo @untested |
 | sessions-mouse | 5 | ✗ | — | ✓ | @built @hw-verified @sim-verified @untested |
 | shell-toggles | 3 | ✗ | — | — | @built @verified |
 | spotlight-suggestions | 5 | ✗ | — | — | @built @note @verified |
@@ -98,8 +99,8 @@
 | ws-snapshot | 4 | ✗ | — | ✓ | @built @hw-verified @todo @untested |
 
 ## Tally (computed)
-- Cards: 86
+- Cards: 87
 - Build-verified: 9
 - Runtime-verified: 10 full + 5 partial
-- **Hardware-verified: 44**  ·  hardware-untested: 0
+- **Hardware-verified: 45**  ·  hardware-untested: 0
 

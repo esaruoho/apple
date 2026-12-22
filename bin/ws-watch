@@ -7,7 +7,7 @@
 #   - keeps bin/ws-ping alive (the 1/s WindowServer timer; restarted if it dies)
 #   - every 300 s runs bin/ws-snapshot once (memory/ports/swap context)
 #   - reads new ws-ping.tsv rows; on a SLOW row >= THRESH ms (default 2000) it
-#       * saves sessions with `claude-checkpoint stalled` (at most once per 10 min)
+#       * saves sessions with `session-checkpoint stalled` (at most once per 10 min)
 #       * appends top/swap/pressure to ~/Library/Logs/ws-stall-captures.log
 #       * shows a macOS notification and prints a STALL line
 # Usage: ws-watch [THRESH_MS]
@@ -36,7 +36,7 @@ while true; do
     while IFS=$'\t' read -r ts ms; do
       ck="sessions saved <10 min ago"
       if [ $((now - last_ck)) -ge 600 ]; then
-        "$BIN/claude-checkpoint" stalled >/dev/null 2>&1 && ck="sessions saved" || ck="session save FAILED"
+        "$BIN/session-checkpoint" stalled >/dev/null 2>&1 && ck="sessions saved" || ck="session save FAILED"
         last_ck=$now
       fi
       { echo "=== STALL $ts  ${ms} ms  ($ck)"; sysctl -n vm.swapusage

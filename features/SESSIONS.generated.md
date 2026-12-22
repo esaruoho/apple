@@ -246,11 +246,11 @@
 ### `6b258250-4dac-41a9-8514-457e5ad77e6c`  (2026-12-22)
 - Resume: `claude --resume 6b258250-4dac-41a9-8514-457e5ad77e6c`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/6b258250-4dac-41a9-8514-457e5ad77e6c.jsonl
-- Tooling touched: INDEX.md
-- Cards touched (7): aimeat-roundtable.feature, apple-harness.feature, filechat.feature, lens.feature, notes-process.feature, obsidian-process.feature, transcript-vault-email-analysis.feature
+- Tooling touched: INDEX.md, STATUS.md
+- Cards touched (11): aimeat-roundtable.feature, apple-harness.feature, background.feature, disk-valve.feature, filechat.feature, lens.feature, metal-purge.feature, notes-process.feature, obsidian-process.feature, session-checkpoint.feature, transcript-vault-email-analysis.feature
 
 ### `f8d316fd-b18e-478f-853a-c32c4cc0b55b`  (2026-12-22)
 - Resume: `claude --resume f8d316fd-b18e-478f-853a-c32c4cc0b55b`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/f8d316fd-b18e-478f-853a-c32c4cc0b55b.jsonl
 - Tooling touched: INDEX.md, STATUS.md, cards.conf, gen-sessions.py, gen-status.py, print-card.py
-- Cards touched (25): aimeat-email-pdf.feature, aimeat-roundtable.feature, aimeat-whiteboard.feature, app-audio-record.feature, apple-energy.feature, apple-harness.feature, applebar-karaoke.feature, applebar-session.feature, archof.feature, arm-apple-skill.feature, background.feature, ccfm-rename.feature, cloud-source-markdown.feature, converse-to-obsidian.feature … (+11)
+- Cards touched (31): aimeat-email-pdf.feature, aimeat-roundtable.feature, aimeat-whiteboard.feature, app-audio-record.feature, apple-energy.feature, apple-harness.feature, applebar-karaoke.feature, applebar-session.feature, archof.feature, arm-apple-skill.feature, background.feature, ccfm-rename.feature, cloud-source-markdown.feature, converse-to-obsidian.feature … (+17)

@@ -1951,3 +1951,12 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 
 **Grade:** @built ×2 · @hw-verified ×2 · @todo ×1 · @untested ×1
 
+
+---
+
+## Meta / session cards
+
+These document the report-card *process* itself, not a product behaviour.
+
+- **Every AI CLI session comes back after a restart, Antigravity (agy) included** — `features/session-checkpoint.feature` · [session](session-checkpoint.session.md)
+

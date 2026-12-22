@@ -1,9 +1,9 @@
 ---
-description: Long-uptime Cmd-Tab cursor freezes and black-screen logouts are one WindowServer failure (HID queue behind a stalled main thread, killed by watchdogd at 40 s). Evidence, Apple's public record, mitigations, claude-checkpoint recovery.
+description: Long-uptime Cmd-Tab cursor freezes and black-screen logouts are one WindowServer failure (HID queue behind a stalled main thread, killed by watchdogd at 40 s). Evidence, Apple's public record, mitigations, session-checkpoint recovery.
 ---
 # The HID Stall — WindowServer watchdog logout (cursor freeze → black screen → login window)
 
-**Name:** call it **"the HID Stall"** (from the `com.apple.WindowServer.HIDEvents` queue that the watchdog names). Early warning: **HID wobble** (10 s Cmd-Tab freeze). Fatal: **HID Stall** (40 s → kill). Recovery: `claude-checkpoint restore`. Feedback draft: ~/Desktop/WindowServer-Feedback-2026-12-02/.
+**Name:** call it **"the HID Stall"** (from the `com.apple.WindowServer.HIDEvents` queue that the watchdog names). Early warning: **HID wobble** (10 s Cmd-Tab freeze). Fatal: **HID Stall** (40 s → kill). Recovery: `session-checkpoint restore`. Feedback draft: ~/Desktop/WindowServer-Feedback-2026-12-02/.
 
 Esa has experienced this pattern **since about 2009**, across Mac hardware and macOS releases
 (Esa's own account). On RayMac (Mac15,6, 18 GB, macOS 15.6.1) it is documented with system reports:
@@ -42,10 +42,10 @@ check-in hangs has no answer. One public report (an openai/codex GitHub issue) t
 - Keep memory below the line: Sublime Text (5.5 GB), Safari tabs, idle Claude sessions.
 - When the 10 s freezes begin, log out and back in yourself. It does the same thing as the
   watchdog kill, but at a moment you choose.
-- **`bin/claude-checkpoint`** saves every live session (pid → sessionId → cwd) to
+- **`bin/session-checkpoint`** saves every live session (pid → sessionId → cwd) to
   `~/.claude/checkpoints/latest.json`, including which app hosts it (`app`: Terminal / iTerm2 /
   tmux) and, for Terminal, each window's bounds, colours, profile and title (`look`). After a
-  crash, `claude-checkpoint restore` reopens each one **in the app it came from**, puts the window
+  crash, `session-checkpoint restore` reopens each one **in the app it came from**, puts the window
   back, and launches it with `unset COLORTERM COLORFGBG; export TERM=xterm-256color` (`--in <app>`
   forces one app). 1.5 s apart.
 
@@ -71,7 +71,7 @@ Escape, Mission Control and killing sidepulse did not release it. Force-quitting
    back. They are saved now.
 
 **Correct stall procedure:**
-1. `bin/claude-checkpoint stalled` (snapshot first, always).
+1. `bin/session-checkpoint stalled` (snapshot first, always).
 2. Diagnose read-only: `ps -o stat,%cpu -p <pid>`, `sample <pid> 2`. Stuck menu = menu tracking loop.
 3. Only with Esa's OK: force-quit the stuck app (`kill`, then `kill -9`).
 4. `restore --dry-run`, restore **one**, `screencapture` + Read, then the rest.

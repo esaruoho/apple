@@ -7,7 +7,7 @@ Written 2026-12-09 after watching WindowServer on macOS 15.8.3 for three days (l
 `analysis/windowserver-15.8.3-watch.md`). For two days the monitor reported
 "healthy, no build-up" while WindowServer was really at 5.4 GB and the Mac was 17.9 of 18 GB
 into swap. The first stall then arrived with no useful data about its lead-up.
-Related: [`windowserver-watchdog-logout`](../concepts/windowserver-watchdog-logout.md) (the HID Stall), `bin/claude-checkpoint`.
+Related: [`windowserver-watchdog-logout`](../concepts/windowserver-watchdog-logout.md) (the HID Stall), `bin/session-checkpoint`.
 
 ## The mistakes
 
@@ -18,7 +18,7 @@ Related: [`windowserver-watchdog-logout`](../concepts/windowserver-watchdog-logo
 | 3 | Grepped the log for `"hang"` | It matched `observedProcessStatesDidChange` ("...C**hang**e"), which is pure noise. | Use `" hang"` / `"watchdog timeout"`, and above all the **files** in `/Library/Logs/DiagnosticReports/` (`*.spin`, `*.shutdownStall`). |
 | 4 | Checked every 1–2 hours | A stall builds up over minutes, and a 2-hour snapshot shows nothing about its lead-up. | Sample **every 5 minutes** into a file that survives a restart. The 2-hourly report is only the summary. |
 | 5 | Read a 15-minute log gap as "the stall" | It was **system sleep** (`pmset -g log`: 20:39 sleep → 20:55 DarkWake → 20:58 FullWake). | Check `pmset -g log` before calling a log gap a freeze. The 5-minute sampler's rows also go missing during sleep. |
-| 6 | When Esa said "the stall happened", started investigating | Esa needed the 17 live chats saved **first** so the Mac could be restarted. Forensics can wait, because the data is on disk. | **Stall = `bin/claude-checkpoint stalled` FIRST**, then report, then analyse. |
+| 6 | When Esa said "the stall happened", started investigating | Esa needed the 17 live chats saved **first** so the Mac could be restarted. Forensics can wait, because the data is on disk. | **Stall = `bin/session-checkpoint stalled` FIRST**, then report, then analyse. |
 | 8 | Monitored only **build-up** (memory/ports) | The Dec 8 stall left no mark in any ws-snapshot column, which all stayed flat until it was over. A stall is WindowServer **not answering**, not WindowServer being big. | Measure responsiveness: **`bin/ws-ping`** (1/s window-list round-trip → `~/Library/Logs/ws-ping.tsv`, SLOW rows >250 ms, per-minute max_gap_ms). `ws-snapshot` is context only. |
 | 9 | Two sessions worked the same monitor in parallel | Doubled work and two write-ups of one finding | One owner per monitor. Before starting, `git log -- analysis/windowserver-15.8.3-watch.md` and read the newest section. |
 | 7 | Assumed WindowServer grows with uptime ("restart buys days") | After a restart and restore it went 2.07 → 5.0 GB in about 2 h and then held flat for 10 h. Its size follows **what's open on screen** (windows, surfaces, displays), not uptime. | Read growth against window/app count. The leak signal is growth while idle and port counts that never come back down. |
@@ -58,7 +58,7 @@ Also worth a look when there's an incident: the top memory users (`top -l1 -o me
 
 ## When a stall happens
 
-1. `bin/claude-checkpoint stalled` — save every session. **Nothing else first.**
+1. `bin/session-checkpoint stalled` — save every session. **Nothing else first.**
 2. Restart if Esa asks (`osascript -e 'tell application "System Events" to restart'`). Afterwards: "restore".
 3. Then the forensics, from disk:
    - `ls -lt /Library/Logs/DiagnosticReports` — a `WindowServer_*.spin` / `userspace_watchdog_timeout` report means a real WindowServer hang, while a `shutdown_stall_*` around the reboot time is just the restart.
@@ -82,13 +82,13 @@ check came before them, so Esa hit stalls on app switching and nothing reacted. 
 (main thread blocked), and loginwindow showed an osascript launch every ~20 s.
 
 Fix (superseded same day by `bin/ws-watch`, ONE process doing ping + snapshot + guard + notification): ws-stall-guard tailed ws-ping.tsv; on any SLOW ≥ 2 s it runs
-`claude-checkpoint stalled` (≤ once / 10 min), appends top/swap/pressure to
+`session-checkpoint stalled` (≤ once / 10 min), appends top/swap/pressure to
 `~/Library/Logs/ws-stall-captures.log`, and prints a STALL line to `ws-stall-guard.out`, which a
 Claude Monitor turned into an alert. **Rearm now = start `bin/ws-watch` only.** No cron, no Monitor.
 
 ## The "stall" → restart → "restore" contract (as run 2026-12-11 10:15)
 
-- **"stall"** → `bin/claude-checkpoint stalled`. All running → records every Claude/Codex/Gemini/etc.
+- **"stall"** → `bin/session-checkpoint stalled`. All running → records every Claude/Codex/Gemini/etc.
   session in Terminal.app, iTerm2 and tmux (session id, name, folder, app) to
   `~/.claude/checkpoints/latest.json` (10:15: 25 saved — 22 Terminal, 1 iTerm2, 2 tmux).
   Report the count + list. Then Esa restarts.

@@ -31,13 +31,13 @@ Project-specific instructions for sessions in `/Users/esaruoho/work/apple/`. **S
 ## 🔴 "restore" = bring back the Claude sessions after a restart (HID Stall)
 
 When Esa boots the apple skill in this repo after a restart / freeze and says **"restore"**:
-run `bin/claude-checkpoint restore --dry-run`, then `bin/claude-checkpoint restore`, then verify with
+run `bin/session-checkpoint restore --dry-run`, then `bin/session-checkpoint restore`, then verify with
 `--dry-run` that it says "0 to restore". `restore` finishes by running `sestit` itself (names the
-Terminal tabs after their sessions); if its output says some sessions weren't up yet, run `bin/sestit` again. It reopens every session (Claude, Codex, Gemini, Copilot, aider, opencode) from the last snapshot taken BEFORE this
+Terminal tabs after their sessions); if its output says some sessions weren't up yet, run `bin/sestit` again. It reopens every session (Claude, Antigravity/agy, Codex, Gemini, Copilot, aider, opencode) from the last snapshot taken BEFORE this
 boot (Terminal.app or iTerm2). Snapshots are saved automatically by a Stop hook in `~/.claude/settings.json`
 after every Claude reply. Background: `wiki/concepts/windowserver-watchdog-logout.md` ("the HID Stall").
 
-**"mac stalled again" / "stalled again"** → run `bin/claude-checkpoint stalled`. It decides for itself:
+**"mac stalled again" / "stalled again"** → run `bin/session-checkpoint stalled`. It decides for itself:
 sessions from before the restart are missing → it restores them (same as "restore"); everything is still
 running (the 10 s wobble, before a crash) → it records all terminals right now. Report which branch ran.
 
