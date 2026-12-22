@@ -60,6 +60,7 @@
 | me-address | 6 | ✗ | — | — | @built @note @verified |
 | me-location | 9 | ✗ | — | — | @built @note @verified |
 | messages-counts | 2 | ✗ | ✓ | — | @built @runtime-verified |
+| metal-purge | 3 | ✗ | — | ✓ | @built @hw-verified @sim-verified @untested |
 | mlx-agent-tool-loop | 10 | ✗ | — | ✓ | @built @hw-verified @sim-verified |
 | notes-append-images | 3 | ✗ | — | ✓ | @built @designed @hw-verified @untested |
 | notes-dispatch | 6 | ✗ | — | ✓ | @built @hw-verified @sim-verified @untested |
@@ -97,8 +98,8 @@
 | ws-snapshot | 4 | ✗ | — | ✓ | @built @hw-verified @todo @untested |
 
 ## Tally (computed)
-- Cards: 85
+- Cards: 86
 - Build-verified: 9
 - Runtime-verified: 10 full + 5 partial
-- **Hardware-verified: 43**  ·  hardware-untested: 0
+- **Hardware-verified: 44**  ·  hardware-untested: 0
 

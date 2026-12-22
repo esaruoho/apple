@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# metal-purge — list, dry-run and delete Xcode's downloaded Metal Toolchains (~700 MB each).
+#
+#   metal-purge                  list installed toolchains, and which one Xcode wants now
+#   metal-purge dry-run [build]  show what would go (default: all). Changes nothing.
+#   metal-purge delete <build|all>
+#   metal-purge test             tests on a fake folder
+#
+# They live in /System/Library/AssetsV2/com_apple_MobileAsset_MetalToolchain and are marked
+# NeverCollected, so every Xcode update leaves the old one behind. That folder is SIP-protected:
+# never rm it. Plain `xcodebuild -deleteComponent MetalToolchain` only tries the build the CURRENT
+# Xcode wants and fails with "Asset not downloaded"; adding -buildVersion <old build> works.
+# No sudo. Undo: xcodebuild -downloadComponent MetalToolchain
+# FEATURE-CARD >> features/metal-purge.feature
+set -uo pipefail
+DIR="${METAL_PURGE_DIR:-/System/Library/AssetsV2/com_apple_MobileAsset_MetalToolchain}"
+XB="${METAL_PURGE_XCODEBUILD:-xcodebuild}"
+
+installed() {  # build <tab> MB <tab> path
+  local a b
+  for a in "$DIR"/*.asset; do
+    [ -d "$a" ] || continue
+    b=$(/usr/libexec/PlistBuddy -c 'Print :MobileAssetProperties:Build' "$a/Info.plist" 2>/dev/null) || b="unknown"
+    printf '%s\t%s\t%s\n' "$b" "$(du -xsm "$a" | cut -f1)" "$a"
+  done
+}
+pick() { installed | awk -F'\t' -v t="$1" 't=="all" || $1==t'; }
+show() { awk -F'\t' '{printf "  %-10s %5d MB  %s\n",$1,$2,$3; s+=$2} END{printf "  total %d MB\n",s}'; }
+
+cmd="${1:-list}"; target="${2:-}"
+case "$cmd" in
+  list)
+    r=$(installed); if [ -n "$r" ]; then echo "Installed Metal Toolchains:"; echo "$r" | show; else echo "No Metal Toolchains installed."; fi
+    echo "Xcode now: $("$XB" -showComponent MetalToolchain 2>/dev/null | paste -sd' ' -)" ;;
+  dry-run|delete)
+    if [ "$cmd" = delete ] && [ -z "$target" ]; then echo "Say which: metal-purge delete <build|all>" >&2; exit 2; fi
+    r=$(pick "${target:-all}")
+    if [ -z "$r" ]; then
+      echo "Nothing to delete: no installed toolchain matches '${target:-all}'."
+      if [ "${target:-all}" = all ]; then exit 0; else exit 1; fi
+    fi
+    if [ "$cmd" = dry-run ]; then
+      echo "Would delete (nothing changed):"; echo "$r" | show
+      echo "$r" | cut -f1 | sed 's/^/  xcodebuild -deleteComponent MetalToolchain -buildVersion /'; exit 0
+    fi
+    fail=0
+    while IFS=$'\t' read -r b mb path; do
+      out=$("$XB" -deleteComponent MetalToolchain -buildVersion "$b" 2>&1 </dev/null)
+      for _ in 1 2 3 4 5; do [ -d "$path" ] || break; sleep 1; done
+      if [ -d "$path" ]; then echo "FAILED  $b: $(echo "$out" | grep -i error | tail -1)"; fail=1
+      else echo "Deleted $b (${mb} MB)"; fi
+    done <<< "$r"
+    exit $fail ;;
+  test)
+    T=$(mktemp -d); trap 'rm -r "$T"' EXIT; export METAL_PURGE_DIR="$T/a" METAL_PURGE_XCODEBUILD="$T/xb"
+    for b in 17X1 17X2; do mkdir -p "$T/a/$b.asset"; /usr/libexec/PlistBuddy -c 'Add :MobileAssetProperties dict' -c "Add :MobileAssetProperties:Build string $b" "$T/a/$b.asset/Info.plist" >/dev/null; done
+    printf '#!/bin/bash\n[ "$1" = -deleteComponent ] && [ "$4" != "$REFUSE" ] && rm -r "%s/$4.asset"\nexit 0\n' "$T/a" > "$T/xb"; chmod +x "$T/xb"
+    ok() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; exit 1; fi; }
+    ok "dry-run names both, deletes none" '[ "$("$0" dry-run | grep -c buildVersion)" = 2 ] && [ "$(ls "$T/a" | wc -l)" -eq 2 ]'
+    ok "delete needs a target"            '! "$0" delete 2>/dev/null && [ "$(ls "$T/a" | wc -l)" -eq 2 ]'
+    ok "unknown build is refused"         '! "$0" delete 99Z >/dev/null'
+    ok "a failed delete is reported"      '! REFUSE=17X1 "$0" delete 17X1 >/dev/null && [ -d "$T/a/17X1.asset" ]'
+    ok "delete one leaves the other"      '"$0" delete 17X1 >/dev/null && [ ! -d "$T/a/17X1.asset" ] && [ -d "$T/a/17X2.asset" ]'
+    ok "delete all empties it"            '"$0" delete all >/dev/null && [ -z "$(ls "$T/a")" ]' ;;
+  *) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac

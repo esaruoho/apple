@@ -23,3 +23,8 @@ only brake was 1% free (about 20 GB).
   tests/test_disk_floor.py (convey).
 - Laptop settings, not in git: convey-packs/.stignore, Syncthing convey-packs minDiskFree 80 GB.
 - direct-push, no PR. Commits: `git log -- features/disk-valve.feature` here, `git log -- tests/test_disk_floor.py` in convey.
+
+## Same session: metal-purge
+Esa: "figure out how to get rid of these with a dry-run and with accomplishment. we no longer need the metal
+toolchain. i think apple skill should know how to do it." Card: [metal-purge.feature](metal-purge.feature).
+Files: bin/metal-purge, commands/metal-purge.md, wiki/concepts/metal-toolchain-purging.md, skill.md. direct-push, no PR.

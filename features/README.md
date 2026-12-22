@@ -56,6 +56,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - [Home address from the Contacts me-card](#me-address) — `me-address.feature`
 - [Where am I right now — device-presence geolocation for a desktop Mac](#me-location) — `me-location.feature`
 - [Local message counts per contact](#messages-counts) — `messages-counts.feature`
+- [Remove leftover Xcode Metal Toolchains safely](#metal-purge) — `metal-purge.feature`
 - [The on-device agentic tool-calling loop on the Mini's MLX brain](#mlx-agent-tool-loop) — `mlx-agent-tool-loop.feature`
 - [notes-append-images — append images to an Apple Note, rendered once each](#notes-append-images) — `notes-append-images.feature`
 - [notes-dispatch](#notes-dispatch) — `notes-dispatch.feature`
@@ -1202,6 +1203,20 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 **How it does it:** **Key procs:** `connect_readonly`, `load_contacts`, `count_messages`, `write_reports`
 
 **Grade:** @built ×2 · @runtime-verified ×2
+
+
+<a id="metal-purge"></a>
+## Remove leftover Xcode Metal Toolchains safely
+
+`features/metal-purge.feature`
+
+**Behaviour (3 scenarios):**
+
+- `xcodebuild -deleteComponent MetalToolchain -buildVersion <build>` removed 17B54 and 17C48 without sudo — `@built @hw-verified`
+- the script's dry-run changes nothing; delete needs a target, reports failures, removes one or all (`metal-purge test`) — `@built @sim-verified`
+- the script itself deleting a real toolchain (both were already removed by hand with the same command) — `@untested`
+
+**Grade:** @built ×2 · @hw-verified ×1 · @sim-verified ×1 · @untested ×1
 
 
 <a id="mlx-agent-tool-loop"></a>

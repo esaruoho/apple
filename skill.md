@@ -183,6 +183,10 @@ Source: `bin/imessage`, `bin/icloud-drop`, `bin/notify-iphone`. Wiki: [`wiki/con
 
 **iOS Simulator Runtime & Cache Purging (added 2026-11-08):** When multi-gigabyte DMGs in `/System/Library/AssetsV2/com_apple_MobileAsset_iOSSimulatorRuntime/` or dyld caches in `/Library/Developer/CoreSimulator/Caches/dyld/` consume disk space → use [`bin/sim-purge`](bin/sim-purge) / `/sim-purge` (list · dry-run [id|all] · delete <id|all> · prune · cache-remove). **Hard rule:** Never `rm` mounted cryptex DMGs directly; always let `xcrun simctl runtime delete` safely unmount and unregister them. Full runbook + architecture: [`wiki/concepts/simulator-runtime-purging.md`](wiki/concepts/simulator-runtime-purging.md).
 
+**Metal Toolchain purging (added 2026-12-22):** When the user says "metal toolchain", `com_apple_MobileAsset_MetalToolchain`, or Xcode leftovers eat disk → [`bin/metal-purge`](bin/metal-purge) / `/metal-purge` (list · dry-run · delete <build|all>). Never `rm`. Plain `-deleteComponent` misses old builds; `-buildVersion` reaches them. Page: [`wiki/concepts/metal-toolchain-purging.md`](wiki/concepts/metal-toolchain-purging.md).
+
+**Disk filling up (added 2026-12-22):** "what is eating my drive", "disk full" → `disk-valve why` (sizes + what grew), `disk-valve` (free space history). New `convey-packs` people keep their clips on the Mini (`.stignore`, last rule). Card: [`features/disk-valve.feature`](features/disk-valve.feature).
+
 ## Repo layout
 
 **Messages statistics:** For "how many iMessages per person/contact", run
