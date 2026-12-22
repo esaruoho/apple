@@ -52,6 +52,9 @@ final class Importer: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate,
     var refreshing = false            // a poll-triggered close→reopen is in flight
     var pollTicks = 0                 // 2s poll ticks since we started watching
     var retries = 0
+    var lastNewest = ""
+    var staleSince = Date()
+    var lastStaleWarn = Date.distantPast
     var cycles = 0
     var pending: ICCameraFile?        // newer photo that streamed in mid-download
     var lastAdd = Date()              // --latest: when the last item streamed in
@@ -199,6 +202,10 @@ final class Importer: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate,
         guard Date().timeIntervalSince(lastAdd) >= 2.5 || Date().timeIntervalSince(r) >= 25 else { return }
         let files = mediaFiles(cam)
         if !catalogReady {
+            // An empty catalog right after a (re)plug is still loading: a baseline
+            // taken now makes every old photo look "new" a cycle later (2026-12-22:
+            // old camera-roll photos poured in after a replug, one landed as page 10).
+            if files.isEmpty { latestReadyAt = nil; refreshing = true; cam.requestCloseSession(); return }
             // --since <epoch>: photos taken after that time count as unseen (backfill).
             baseline = Set(files.filter { f in since.map { (f.creationDate ?? .distantPast) < $0 } ?? true }.map { $0.name ?? "" })
             catalogReady = true
@@ -210,12 +217,24 @@ final class Importer: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate,
         } else {
             // Take the OLDEST unseen photo, one per cycle, so a burst of shots all
             // arrive in order (taking only the newest silently dropped the rest).
-            let fresh = files.filter { !baseline.contains($0.name ?? "") && isPhoto($0) }
+            // With --since, a photo must ALSO be dated after it: a late-loading
+            // catalog can never smuggle old photos in as "unseen".
+            let fresh = files.filter { f in !baseline.contains(f.name ?? "") && isPhoto(f)
+                && (since.map { s in (f.creationDate ?? .distantPast) >= s } ?? true) }
             if let f = fresh.min(by: { ($0.creationDate ?? .distantPast) < ($1.creationDate ?? .distantPast) }) {
                 baseline.insert(f.name ?? "")
                 err("[iphone-import] new photo detected: \(f.name ?? "?")")
                 downloading = true; download(cam, f); return
             }
+        }
+        // Frozen-list alarm: iOS sometimes keeps handing back the same cached
+        // photo list (only a cable replug refreshes it). Say so instead of
+        // sitting silent while the user keeps shooting.
+        let newestName = files.max(by: { ($0.creationDate ?? .distantPast) < ($1.creationDate ?? .distantPast) })?.name ?? "?"
+        if newestName != lastNewest { lastNewest = newestName; staleSince = Date() }
+        else if Date().timeIntervalSince(staleSince) > 120, Date().timeIntervalSince(lastStaleWarn) > 120 {
+            lastStaleWarn = Date()
+            print("STALE newest still \(newestName) for \(Int(Date().timeIntervalSince(staleSince)))s — if you shot more, replug the cable + unlock"); fflush(stdout)
         }
         cycles += 1; if true { err("[iphone-import] cycle \(cycles): \(files.count) items, newest \(files.max(by: { ($0.creationDate ?? .distantPast) < ($1.creationDate ?? .distantPast) })?.name ?? "?")") }
         latestReadyAt = nil; refreshing = true

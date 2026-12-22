@@ -80,6 +80,15 @@ def pull(proj: Path, state: dict) -> list:
     return [Path(g) for g in got if Path(g).exists()]
 
 
+def blank_pages(proj: Path) -> set:
+    pm = proj / "PAGES.md"
+    if pm.exists():
+        m = re.search(r"Blank pages[^:\n]*:\s*([0-9 ,]+)", pm.read_text())
+        if m:
+            return {int(x) for x in re.findall(r"\d+", m.group(1))}
+    return set()
+
+
 def place(proj: Path, photos: list):
     pages = proj / "originals"
     for d in ("not-pages", "replaced"):
@@ -100,6 +109,11 @@ def place(proj: Path, photos: list):
             say(f"  ❓ {jpg.name}: couldn't read a page number — please name it")
             continue
         dest = pages / f"page{int(num):03d}.jpg"
+        if int(num) in blank_pages(proj):   # a blank page has no number to read — this is some other photo
+            (proj / "review").mkdir(exist_ok=True)
+            shutil.move(jpg, proj / "review" / f"blank{int(num):03d}-suspect-{src.stem}.jpg")
+            say(f"  ⚠️ {src.stem}: reads as page {int(num)}, which is a blank page → review/, not the book")
+            continue
         if dest.exists():   # never overwrite a page you already have — you decide
             (proj / "review").mkdir(exist_ok=True)
             shutil.move(jpg, proj / "review" / f"{dest.stem}-retake-{src.stem}.jpg")
