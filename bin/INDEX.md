@@ -1,4 +1,4 @@
-# CLI Tools Index — 437 tools in bin/
+# CLI Tools Index — 438 tools in bin/
 
 **Grep this file to find the right tool. Each is callable from PATH if bin/ is on it.**
 
@@ -53,6 +53,7 @@ Regenerate: `python3 bin/gen-skill-indexes.py`
 `bbs` — open the BBS Convey dashboard. — `bin/bbs`
 `bbs-to-eml` — (no description) — `bin/bbs-to-eml`
 `bedini-batch-status` — Bedini isolate batch progress: done vs queued vs in-flight — `bin/bedini-batch-status`
+`bookloop` — (no description) — `bin/bookloop`
 `bookscan` — wave the iPhone at book pages; each steady new page is captured, — `bin/bookscan`
 `bookshoot` — (no description) — `bin/bookshoot`
 `bootstrap-hey-sal.sh` — ONE-COMMAND install of the Hey Sal × Paketti stack. — `bin/bootstrap-hey-sal.sh`

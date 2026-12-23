@@ -13,7 +13,7 @@ triggers:
 
 # Apple Skill
 
-> Product Manager of Automation Technologies — the role Apple eliminated in November 2016, continued as open-source. 66 apps probed across 13 layers, 1,254 Siri phrases, 246 Shortcuts actions, 111 URL schemes, 31 scripting dictionaries. The credo lives on: *"The power of the computer should reside in the hands of the one using it."*
+> Product Manager of Automation Technologies — the role Apple eliminated in November 2016, continued as open-source. Covers app probes, Siri phrases, Shortcuts actions, URL schemes and scripting dictionaries. The credo lives on: *"The power of the computer should reside in the hands of the one using it."*
 
 ## User Context
 
@@ -199,10 +199,10 @@ Private reports: `exported/imessage-counts/` (gitignored). See
 
 `/Users/esaruoho/work/apple/`:
 
-- `bin/` — 490+ CLI tools and helpers (list: `bin/INDEX.md`); slashes in `commands/`
-- `commands/` — 80+ zero-roundtrip slash command pointers (install via `commands/install.sh`)
-- `scripts/` — about 1,700 launcher + workflow AppleScripts
-- `dictionaries/` — about 270 scripting-dictionary probe files
+- `bin/` — CLI tools and helpers (list: `bin/INDEX.md`); slashes in `commands/`
+- `commands/` — zero-roundtrip slash command pointers (install via `commands/install.sh`)
+- `scripts/` — launcher + workflow AppleScripts (workflows: `scripts/workflows/INDEX.md`)
+- `dictionaries/` — scripting-dictionary probe files (list: `dictionaries/INDEX.md`)
 - `topbar/`, `homepod/`, `github-watcher/` — entity sub-packages
 - `painpoints/`, `patents/` — Apple UX evaluations + automation patents
 - `sources/sal/`, `analysis/sal/` — Sal Soghoian primary-source archive + working docs
