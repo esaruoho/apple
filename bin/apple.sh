@@ -1,5 +1,5 @@
 #!/bin/bash
-# apple.sh — zero-roundtrip launcher for the 304 workflows under scripts/workflows/.
+# apple.sh — zero-roundtrip launcher for the workflows under scripts/workflows/.
 #
 # Usage:
 #   applelist                       — interactive picker: Apple-native

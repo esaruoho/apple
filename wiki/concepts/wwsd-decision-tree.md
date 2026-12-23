@@ -204,7 +204,7 @@ path to all three surfaces. Shortcuts is the most direct path to Siri.
   - `workflow-gen.py` (Python) generates `.applescript` files
   - `spotlight-export.sh` (bash) compiles them to `.app` bundles via `osacompile`
   - `shortcut-gen.py` (Python) wraps them in signed `.shortcut` files
-  - Result: 288 workflows accessible via Spotlight, Siri, and hardware buttons
+  - Result: the workflows are accessible via Spotlight, Siri, and hardware buttons
 - The best automation uses whatever tool is strongest for each layer:
   Python for generation, shell for compilation, AppleScript for app control,
   Shortcuts for Siri/HomeKit, launchd for scheduling.

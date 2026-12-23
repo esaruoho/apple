@@ -25,7 +25,7 @@ This repo picks up where that role left off.
 
 Apple did not preserve this material institutionally. This repo does: the scripts, the site corpus, the lesson structure, the downloads, the demo media, and the philosophy behind them.
 
-**304 workflow scripts** across 34 apps. A four-stage pipeline that extracts what apps can do, writes scripts, makes them Spotlight-searchable, and creates Siri-speakable Shortcuts — all from a single Python run. Plus 121 auto-generated scripts from YAML dictionaries, **105 CLI tools** in `bin/`, **35 slash commands** under `commands/`, **20 bulk exporters** (Mail, Notes, Safari, Voice Memos, iMessage, etc.), **68 scripting dictionaries** probed, a HomePod climate sensor bridge, the full [11-tier automation atlas](wiki/concepts/automation-tiers.md) mapping every layer from AppleScript through ASObjC to IOKit, and the [AppleToolbox menu-bar app](topbar/) as the unified LaunchAgent surface.
+**Workflow scripts** for apps across the Mac. A four-stage pipeline that extracts what apps can do, writes scripts, makes them Spotlight-searchable, and creates Siri-speakable Shortcuts — all from a single Python run. Plus auto-generated scripts from YAML dictionaries, **CLI tools** in `bin/`, **slash commands** under `commands/`, **bulk exporters** (Mail, Notes, Safari, Voice Memos, iMessage, etc.), **scripting dictionaries** probed, a HomePod climate sensor bridge, the full [11-tier automation atlas](wiki/concepts/automation-tiers.md) mapping every layer from AppleScript through ASObjC to IOKit, and the [AppleToolbox menu-bar app](topbar/) as the unified LaunchAgent surface.
 
 **Finder-tag bootstrap.** Fresh-Mac install? `/tag-app` walks every Spotlight-tagged file under `~`, reads each `_kMDItemUserTags` xattr for its name + color, and generates one colored `Tag <Name>.app` per tag into `/Applications/AppleToolbox/Apple-Tag-Apps/`. ⌘-drag any of them onto a Finder window's toolbar for true one-click tagging of the current selection. The .app route is the only thing Finder's Customize Toolbar palette accepts — see [`wiki/concepts/finder-toolbar-locked.md`](wiki/concepts/finder-toolbar-locked.md).
 
@@ -1210,7 +1210,7 @@ Tools in this repo that follow [Sal Soghoian's automation philosophy](wiki/entit
 | [`ghc`](bin/ghc) | `ghc owner/repo` | Clone a GitHub repo + launch Claude Code + generate a permanent project skill. 7 steps -> 1. |
 | [`ask`](bin/ask) | `ask` | Launch Claude Code + trigger macOS dictation simultaneously. AppleScript + CLI fusion. |
 | [`app-probe`](bin/app-probe.py) | `python3 bin/app-probe.py` | Extract 13 automation layers from 66 apps in 60 seconds. The census Sal never had. |
-| [`workflow-gen`](bin/workflow-gen.py) | `python3 bin/workflow-gen.py` | Generate 304 workflow scripts from curated recipes with teaching comments. |
+| [`workflow-gen`](bin/workflow-gen.py) | `python3 bin/workflow-gen.py` | Generate the workflow scripts from curated recipes with teaching comments. |
 | [`spotlight-export`](bin/spotlight-export.sh) | `bin/spotlight-export.sh` | Compile all workflows to Spotlight-searchable `.app` bundles. |
 | [`shortcut-gen`](bin/shortcut-gen.py) | `python3 bin/shortcut-gen.py` | Generate signed Siri Shortcuts from AppleScript workflows. |
 | [`auto-gen`](bin/auto-gen.py) | `python3 bin/auto-gen.py` | Auto-generate 121 scripts from YAML dictionaries. Fill the gaps. |
@@ -1335,7 +1335,7 @@ Claude: runs `defaults write com.apple.finder CreateDesktop -bool true && killal
 → Desktop icons reappear.
 ```
 
-This works because the skill knows the `defaults` commands, `osascript` patterns, and CLI equivalents for dark apps. Every recipe in this repo — the 304 workflow scripts, the bash aliases, the CLI equivalents table — becomes something Claude can execute on demand, in natural language.
+This works because the skill knows the `defaults` commands, `osascript` patterns, and CLI equivalents for dark apps. Every recipe in this repo — the workflow scripts, the bash aliases, the CLI equivalents table — becomes something Claude can execute on demand, in natural language.
 
 **What this unlocks:**
 - No need to remember command syntax — just describe what you want

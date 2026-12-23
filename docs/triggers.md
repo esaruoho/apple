@@ -33,7 +33,7 @@ After Claude reads the slash command's body once, every subsequent invocation is
 
 `bin/spotlight-export.sh` compiles every workflow script under `scripts/workflows/` into a `.app` bundle under `/Applications/AppleToolbox/Apple-Workflows/`. Spotlight indexes the whole folder automatically. ⌘-Space, type the app's name, ⏎.
 
-304 workflow scripts → 304 spotlight-launchable verbs. See [`wiki/concepts/spotlight-automation.md`](https://github.com/esaruoho/apple/blob/main/wiki/concepts/spotlight-automation.md) for the 5 paths, APFS bug, and TCC fix.
+Every workflow script is a Spotlight-launchable verb. See [`wiki/concepts/spotlight-automation.md`](https://github.com/esaruoho/apple/blob/main/wiki/concepts/spotlight-automation.md) for the 5 paths, APFS bug, and TCC fix.
 
 ## 3. AppleToolbox
 

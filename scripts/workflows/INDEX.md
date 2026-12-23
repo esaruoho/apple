@@ -1,4 +1,4 @@
-# Workflows Index — 305 scripts across 34 apps
+# Workflows Index
 
 **Grep this file to find the right script without scanning every app.**
 Grep by trigger keyword (`grep airdrop`), by app name (`^## finder`), or by description token.
@@ -7,7 +7,7 @@ Format: `script-name` — description — triggers: a, b, c — `path`
 Regenerate: `python3 bin/gen-skill-indexes.py`
 Re-seed trigger headers after adding scripts: `python3 bin/seed-script-triggers.py`
 
-## accessibility (9)
+## accessibility
 
 `ax-system-settings-battery` — Open System Settings Battery pane via Accessibility API — triggers: ax, system, settings, battery, open, pane, accessibility, api — `scripts/workflows/accessibility/ax-system-settings-battery.applescript`
 `ax-system-settings-bluetooth` — Open System Settings Bluetooth pane via Accessibility API — triggers: ax, system, settings, bluetooth, open, pane, accessibility, api — `scripts/workflows/accessibility/ax-system-settings-bluetooth.applescript`
@@ -19,11 +19,11 @@ Re-seed trigger headers after adding scripts: `python3 bin/seed-script-triggers.
 `ax-system-settings-sound` — Open System Settings Sound pane via Accessibility API — triggers: ax, system, settings, sound, open, pane, accessibility, api — `scripts/workflows/accessibility/ax-system-settings-sound.applescript`
 `ax-system-settings-wifi` — Open System Settings Wi-Fi pane via Accessibility API — triggers: ax, system, settings, wifi, open, pane, accessibility, api — `scripts/workflows/accessibility/ax-system-settings-wifi.applescript`
 
-## appletoolbox (1)
+## appletoolbox
 
 `hey-apple` — Activate AppleToolbox — bring the live panel to the front (or launch it). — triggers: hey apple, activate appletoolbox, apple toolbox, toolbox on, wake apple — `scripts/workflows/appletoolbox/hey-apple.applescript`
 
-## automator (5)
+## automator
 
 `automator-get-result` — Get the execution result of the front workflow — triggers: get, result, execution, front, workflow — `scripts/workflows/automator/automator-get-result.applescript`
 `automator-list-actions` — List available Automator actions and copy to clipboard — triggers: list, actions, available, automator, copy, clipboard — `scripts/workflows/automator/automator-list-actions.applescript`
@@ -31,7 +31,7 @@ Re-seed trigger headers after adding scripts: `python3 bin/seed-script-triggers.
 `automator-run-workflow` — Run an Automator workflow file by path — triggers: run, workflow, automator, file, path — `scripts/workflows/automator/automator-run-workflow.applescript`
 `automator-save-as-app` — Save the front Automator workflow as an application — triggers: save, app, front, automator, workflow, application — `scripts/workflows/automator/automator-save-as-app.applescript`
 
-## calendar (9)
+## calendar
 
 `calendar-count-events-today` — Count events happening today — triggers: count, events, today, happening — `scripts/workflows/calendar/calendar-count-events-today.applescript`
 `calendar-event-at-time` — Create an event at a specific time today — triggers: event, time, create, specific, today — `scripts/workflows/calendar/calendar-event-at-time.applescript`
@@ -43,26 +43,26 @@ Re-seed trigger headers after adding scripts: `python3 bin/seed-script-triggers.
 `calendar-show-today` — Switch Calendar to today view — triggers: show, today, switch, calendar, view — `scripts/workflows/calendar/calendar-show-today.applescript`
 `calendar-show-week` — Switch Calendar to week view — triggers: show, week, switch, calendar, view — `scripts/workflows/calendar/calendar-show-week.applescript`
 
-## console (3)
+## console
 
 `console-app-log` — Show recent log entries for a specific app — triggers: app, log, show, recent, entries, specific — `scripts/workflows/console/console-app-log.applescript`
 `console-recent-errors` — Show recent system errors from last 5 minutes — triggers: recent, errors, show, system, last, minutes — `scripts/workflows/console/console-recent-errors.applescript`
 `console-system-log` — Show recent system messages — triggers: system, log, show, recent, messages — `scripts/workflows/console/console-system-log.applescript`
 
-## contacts (4)
+## contacts
 
 `contacts-count-contacts` — Show total number of contacts — triggers: count, show, total, number, contacts — `scripts/workflows/contacts/contacts-count-contacts.applescript`
 `contacts-list-groups` — List all contact groups — triggers: list, groups, contact — `scripts/workflows/contacts/contacts-list-groups.applescript`
 `contacts-new-contact` — Create a new contact — triggers: new, contact, create — `scripts/workflows/contacts/contacts-new-contact.applescript`
 `contacts-search-contact` — Search for a contact and show their info — triggers: search, contact, show, info — `scripts/workflows/contacts/contacts-search-contact.applescript`
 
-## disk-utility (3)
+## disk-utility
 
 `disk-utility-apfs-list` — List APFS containers via diskutil — triggers: apfs, list, containers, diskutil — `scripts/workflows/disk-utility/disk-utility-apfs-list.applescript`
 `disk-utility-disk-info` — Show info for main disk via diskutil — triggers: info, show, main, disk, diskutil — `scripts/workflows/disk-utility/disk-utility-disk-info.applescript`
 `disk-utility-list-disks` — List all disks via diskutil — triggers: list, disks, diskutil — `scripts/workflows/disk-utility/disk-utility-list-disks.applescript`
 
-## finder (28)
+## finder
 
 `finder-airdrop-reveal` — Reveal a file in Finder for AirDrop sharing — triggers: airdrop, reveal, file, finder, sharing — `scripts/workflows/finder/finder-airdrop-reveal.applescript`
 `finder-close-all-windows` — Close all Finder windows — triggers: close, windows, finder — `scripts/workflows/finder/finder-close-all-windows.applescript`
@@ -93,7 +93,7 @@ Re-seed trigger headers after adding scripts: `python3 bin/seed-script-triggers.
 `finder-tag-red` — Tag selected Finder items red — triggers: tag, red, selected, finder, items — `scripts/workflows/finder/finder-tag-red.applescript`
 `finder-toggle-hidden-files` — Toggle visibility of hidden files in Finder — triggers: toggle, hidden, files, visibility, finder — `scripts/workflows/finder/finder-toggle-hidden-files.applescript`
 
-## hardware (8)
+## hardware
 
 `hardware-audio-devices` — List audio input and output devices — triggers: audio, devices, list, input, output — `scripts/workflows/hardware/hardware-audio-devices.applescript`
 `hardware-battery-status` — Full battery status via IOKit (ioreg) — triggers: battery, status, full, iokit, ioreg — `scripts/workflows/hardware/hardware-battery-status.applescript`
@@ -104,7 +104,7 @@ Re-seed trigger headers after adding scripts: `python3 bin/seed-script-triggers.
 `hardware-memory-pressure` — Show memory pressure and usage statistics — triggers: memory, pressure, show, usage, statistics — `scripts/workflows/hardware/hardware-memory-pressure.applescript`
 `hardware-usb-devices` — List connected USB devices — triggers: usb, devices, list, connected — `scripts/workflows/hardware/hardware-usb-devices.applescript`
 
-## homepod (11)
+## homepod
 
 `homepod-climate-dashboard` — Open the HomePod climate dashboard — triggers: climate, dashboard, open, homepod — `scripts/workflows/homepod/homepod-climate-dashboard.applescript`
 `homepod-climate-log` — Take a climate reading and log it — triggers: climate, log, take, reading — `scripts/workflows/homepod/homepod-climate-log.applescript`
@@ -118,7 +118,7 @@ Re-seed trigger headers after adding scripts: `python3 bin/seed-script-triggers.
 `homepod-play-music` — Play music on HomePod via Shortcuts — triggers: play, music, homepod, shortcuts — `scripts/workflows/homepod/homepod-play-music.applescript`
 `homepod-set-volume` — Set HomePod volume via dialog and Shortcuts — triggers: set, volume, homepod, dialog, shortcuts — `scripts/workflows/homepod/homepod-set-volume.applescript`
 
-## image-events (5)
+## image-events
 
 `image-events-convert-format` — Convert an image to JPEG, PNG, or TIFF — triggers: convert, format, image, jpeg, png, tiff — `scripts/workflows/image-events/image-events-convert-format.applescript`
 `image-events-flip` — Flip an image horizontally — triggers: flip, image, horizontally — `scripts/workflows/image-events/image-events-flip.applescript`
@@ -126,12 +126,12 @@ Re-seed trigger headers after adding scripts: `python3 bin/seed-script-triggers.
 `image-events-resize` — Resize an image file to specified dimensions — triggers: resize, image, file, specified, dimensions — `scripts/workflows/image-events/image-events-resize.applescript`
 `image-events-rotate` — Rotate an image 90 degrees clockwise — triggers: rotate, image, degrees, clockwise — `scripts/workflows/image-events/image-events-rotate.applescript`
 
-## imovie (2)
+## imovie
 
 `imovie-list-projects` — List open iMovie projects — triggers: list, projects, open, imovie — `scripts/workflows/imovie/imovie-list-projects.applescript`
 `imovie-new-project` — Create a new iMovie document — triggers: new, project, create, imovie, document — `scripts/workflows/imovie/imovie-new-project.applescript`
 
-## keynote (11)
+## keynote
 
 `bbs-keynote-build` — Build BBS keynote deck from RBI waterdrop distillation — triggers: bbs, keynote, build, deck, waterdrop — `scripts/workflows/keynote/bbs-keynote-build.applescript`
 `keynote-current-slide` — Show current slide number — triggers: slide, show, number — `scripts/workflows/keynote/keynote-current-slide.applescript`
@@ -145,7 +145,7 @@ Re-seed trigger headers after adding scripts: `python3 bin/seed-script-triggers.
 `keynote-start-slideshow` — Start slideshow from the beginning — triggers: start, slideshow, beginning — `scripts/workflows/keynote/keynote-start-slideshow.applescript`
 `keynote-stop-slideshow` — Stop the current slideshow — triggers: stop, slideshow — `scripts/workflows/keynote/keynote-stop-slideshow.applescript`
 
-## mail (13)
+## mail
 
 `mail-archive-selected` — Move selected messages to Archive — triggers: archive, selected, move, messages — `scripts/workflows/mail/mail-archive-selected.applescript`
 `mail-check-mail` — Check for new mail — triggers: check, new, mail — `scripts/workflows/mail/mail-check-mail.applescript`
@@ -161,13 +161,13 @@ Re-seed trigger headers after adding scripts: `python3 bin/seed-script-triggers.
 `mail-send-quick` — Send a quick email (dialog prompts for to/subject/body) — triggers: send, quick, email, dialog, prompts, subject, body — `scripts/workflows/mail/mail-send-quick.applescript`
 `mail-unread-count` — Show unread mail count as notification — triggers: unread, count, show, mail, notification — `scripts/workflows/mail/mail-unread-count.applescript`
 
-## messages (3)
+## messages
 
 `messages-list-chats` — List recent chat names — triggers: list, chats, recent, chat, names — `scripts/workflows/messages/messages-list-chats.applescript`
 `messages-send-clipboard` — Send clipboard contents as an iMessage — triggers: send, clipboard, contents, imessage — `scripts/workflows/messages/messages-send-clipboard.applescript`
 `messages-send-message` — Send an iMessage to a contact — triggers: send, message, imessage, contact — `scripts/workflows/messages/messages-send-message.applescript`
 
-## music (37)
+## music
 
 `music-add-to-playlist` — Add current track to a playlist by name — triggers: add, playlist, track, name — `scripts/workflows/music/music-add-to-playlist.applescript`
 `music-airplay-list` — Show available AirPlay devices — triggers: airplay, list, show, available, devices — `scripts/workflows/music/music-airplay-list.applescript`
@@ -207,7 +207,7 @@ Re-seed trigger headers after adding scripts: `python3 bin/seed-script-triggers.
 `music-volume-down` — Decrease Music volume by 10 — triggers: volume, down, decrease, music — `scripts/workflows/music/music-volume-down.applescript`
 `music-volume-up` — Increase Music volume by 10 — triggers: volume, increase, music — `scripts/workflows/music/music-volume-up.applescript`
 
-## notes (8)
+## notes
 
 `notes-append-to-note` — Append text to an existing note — triggers: append, note, text, existing — `scripts/workflows/notes/notes-append-to-note.applescript`
 `notes-count-notes` — Show total note count — triggers: count, show, total, note — `scripts/workflows/notes/notes-count-notes.applescript`
@@ -218,7 +218,7 @@ Re-seed trigger headers after adding scripts: `python3 bin/seed-script-triggers.
 `notes-search-notes` — Search notes by name — triggers: search, notes, name — `scripts/workflows/notes/notes-search-notes.applescript`
 `notes-show-recent-note` — Open the most recently modified note — triggers: show, recent, note, open, most, recently, modified — `scripts/workflows/notes/notes-show-recent-note.applescript`
 
-## numbers (6)
+## numbers
 
 `numbers-export-csv` — Export front document as CSV to Desktop — triggers: export, csv, front, document, desktop — `scripts/workflows/numbers/numbers-export-csv.applescript`
 `numbers-export-pdf` — Export front document as PDF to Desktop — triggers: export, pdf, front, document, desktop — `scripts/workflows/numbers/numbers-export-pdf.applescript`
@@ -227,7 +227,7 @@ Re-seed trigger headers after adding scripts: `python3 bin/seed-script-triggers.
 `numbers-sheet-count` — Show sheet count of front document — triggers: sheet, count, show, front, document — `scripts/workflows/numbers/numbers-sheet-count.applescript`
 `numbers-table-count` — Show table count in active sheet — triggers: table, count, show, active, sheet — `scripts/workflows/numbers/numbers-table-count.applescript`
 
-## pages (6)
+## pages
 
 `pages-character-count` — Show character count of front document — triggers: character, count, show, front, document — `scripts/workflows/pages/pages-character-count.applescript`
 `pages-export-pdf` — Export front document as PDF to Desktop — triggers: export, pdf, front, document, desktop — `scripts/workflows/pages/pages-export-pdf.applescript`
@@ -236,7 +236,7 @@ Re-seed trigger headers after adding scripts: `python3 bin/seed-script-triggers.
 `pages-page-count` — Show page count of front document — triggers: page, count, show, front, document — `scripts/workflows/pages/pages-page-count.applescript`
 `pages-word-count` — Show word count of front document — triggers: word, count, show, front, document — `scripts/workflows/pages/pages-word-count.applescript`
 
-## photos (9)
+## photos
 
 `photos-count-photos` — Show total photo count in library — triggers: count, show, total, photo, library — `scripts/workflows/photos/photos-count-photos.applescript`
 `photos-create-album` — Create a new empty album — triggers: create, album, new, empty — `scripts/workflows/photos/photos-create-album.applescript`
@@ -248,14 +248,14 @@ Re-seed trigger headers after adding scripts: `python3 bin/seed-script-triggers.
 `photos-start-slideshow` — Start a slideshow of selected photos — triggers: start, slideshow, selected, photos — `scripts/workflows/photos/photos-start-slideshow.applescript`
 `photos-stop-slideshow` — Stop the currently playing slideshow — triggers: stop, slideshow, currently, playing — `scripts/workflows/photos/photos-stop-slideshow.applescript`
 
-## preview (4)
+## preview
 
 `preview-open-file` — Open a file in Preview via choose dialog — triggers: open, file, preview, choose, dialog — `scripts/workflows/preview/preview-open-file.applescript`
 `preview-rotate-left` — Rotate current Preview document left — triggers: rotate, left, preview, document — `scripts/workflows/preview/preview-rotate-left.applescript`
 `preview-zoom-in` — Zoom in on current Preview document — triggers: zoom, preview, document — `scripts/workflows/preview/preview-zoom-in.applescript`
 `preview-zoom-out` — Zoom out on current Preview document — triggers: zoom, out, preview, document — `scripts/workflows/preview/preview-zoom-out.applescript`
 
-## quicktime (6)
+## quicktime
 
 `quicktime-new-audio-recording` — Start a new audio recording — triggers: new, audio, recording, start — `scripts/workflows/quicktime/quicktime-new-audio-recording.applescript`
 `quicktime-new-movie-recording` — Start a new movie recording — triggers: new, movie, recording, start — `scripts/workflows/quicktime/quicktime-new-movie-recording.applescript`
@@ -264,7 +264,7 @@ Re-seed trigger headers after adding scripts: `python3 bin/seed-script-triggers.
 `quicktime-play-frontmost` — Play the frontmost QuickTime document — triggers: play, frontmost, quicktime, document — `scripts/workflows/quicktime/quicktime-play-frontmost.applescript`
 `quicktime-present-fullscreen` — Present the frontmost document in fullscreen — triggers: present, fullscreen, frontmost, document — `scripts/workflows/quicktime/quicktime-present-fullscreen.applescript`
 
-## reminders (9)
+## reminders
 
 `reminders-complete-latest` — Mark the most recent incomplete reminder as done — triggers: complete, latest, mark, most, recent, incomplete, reminder, done — `scripts/workflows/reminders/reminders-complete-latest.applescript`
 `reminders-count-incomplete` — Count incomplete reminders — triggers: count, incomplete, reminders — `scripts/workflows/reminders/reminders-count-incomplete.applescript`
@@ -276,7 +276,7 @@ Re-seed trigger headers after adding scripts: `python3 bin/seed-script-triggers.
 `reminders-reminder-with-priority` — Create a high-priority reminder — triggers: reminder, priority, create, high — `scripts/workflows/reminders/reminders-reminder-with-priority.applescript`
 `reminders-show-today` — Show reminders due today — triggers: show, today, reminders, due — `scripts/workflows/reminders/reminders-show-today.applescript`
 
-## safari (15)
+## safari
 
 `safari-add-reading-list` — Add the current page to Reading List — triggers: add, reading, list, page — `scripts/workflows/safari/safari-add-reading-list.applescript`
 `safari-close-all-tabs` — Close all tabs in the front Safari window — triggers: close, tabs, front, safari, window — `scripts/workflows/safari/safari-close-all-tabs.applescript`
@@ -294,14 +294,14 @@ Re-seed trigger headers after adding scripts: `python3 bin/seed-script-triggers.
 `safari-show-privacy-report` — Show Safari Privacy Report — triggers: show, privacy, report, safari — `scripts/workflows/safari/safari-show-privacy-report.applescript`
 `safari-tab-count` — Show number of open tabs across all windows — triggers: tab, count, show, number, open, tabs, across, windows — `scripts/workflows/safari/safari-tab-count.applescript`
 
-## screenshot (4)
+## screenshot
 
 `screenshot-area` — Capture selected area to Desktop — triggers: area, capture, selected, desktop — `scripts/workflows/screenshot/screenshot-area.applescript`
 `screenshot-clipboard` — Capture selected area to clipboard — triggers: clipboard, capture, selected, area — `scripts/workflows/screenshot/screenshot-clipboard.applescript`
 `screenshot-fullscreen` — Capture full screen to Desktop — triggers: fullscreen, capture, full, screen, desktop — `scripts/workflows/screenshot/screenshot-fullscreen.applescript`
 `screenshot-window` — Capture front window to Desktop — triggers: window, capture, front, desktop — `scripts/workflows/screenshot/screenshot-window.applescript`
 
-## script-editor (5)
+## script-editor
 
 `script-editor-compile` — Compile the front Script Editor document — triggers: compile, front, script, editor, document — `scripts/workflows/script-editor/script-editor-compile.applescript`
 `script-editor-get-result` — Get the result of the last script run — triggers: get, result, last, script, run — `scripts/workflows/script-editor/script-editor-get-result.applescript`
@@ -309,14 +309,14 @@ Re-seed trigger headers after adding scripts: `python3 bin/seed-script-triggers.
 `script-editor-open-dictionary` — Open the scripting dictionary browser — triggers: open, dictionary, scripting, browser — `scripts/workflows/script-editor/script-editor-open-dictionary.applescript`
 `script-editor-run` — Run the front Script Editor document — triggers: run, front, script, editor, document — `scripts/workflows/script-editor/script-editor-run.applescript`
 
-## shortcuts (4)
+## shortcuts
 
 `shortcuts-list-shortcuts` — List all available Shortcuts — triggers: list, available, shortcuts — `scripts/workflows/shortcuts/shortcuts-list-shortcuts.applescript`
 `shortcuts-run-shortcut-with-input` — Run a Shortcut with text input — triggers: run, shortcut, input, text — `scripts/workflows/shortcuts/shortcuts-run-shortcut-with-input.applescript`
 `shortcuts-run-shortcut` — Run a named Shortcut — triggers: run, shortcut, named — `scripts/workflows/shortcuts/shortcuts-run-shortcut.applescript`
 `shortcuts-search-shortcuts` — Search for a Shortcut by name and run it — triggers: search, shortcut, name, run — `scripts/workflows/shortcuts/shortcuts-search-shortcuts.applescript`
 
-## system-events (40)
+## system-events
 
 `System-Events-HideAllOthers` — Hide All Others (native, no keystroke simulation) — triggers: hideallothers, hide, others, native, keystroke, simulation — `scripts/workflows/system-events/System-Events-HideAllOthers.applescript`
 `System-Events-WhiteboardBrowse` — WhiteboardBrowse: Button press — pick project → topic, show first board. — triggers: whiteboardbrowse, button, press, pick, project, topic, show, first — `scripts/workflows/system-events/System-Events-WhiteboardBrowse.applescript`
@@ -359,14 +359,14 @@ Re-seed trigger headers after adding scripts: `python3 bin/seed-script-triggers.
 `tile-thirds` — tile-thirds.applescript — triggers: thirds, applescript — `scripts/workflows/system-events/tile-thirds.applescript`
 `tile-top-bottom` — tile-top-bottom.applescript — triggers: topbottom, applescript — `scripts/workflows/system-events/tile-top-bottom.applescript`
 
-## system-information (4)
+## system-information
 
 `system-information-hardware` — Show hardware overview — triggers: hardware, show, overview — `scripts/workflows/system-information/system-information-hardware.applescript`
 `system-information-network` — Show network configuration info — triggers: network, show, configuration, info — `scripts/workflows/system-information/system-information-network.applescript`
 `system-information-software` — Show software overview — triggers: software, show, overview — `scripts/workflows/system-information/system-information-software.applescript`
 `system-information-storage` — Show storage and disk info — triggers: storage, show, disk, info — `scripts/workflows/system-information/system-information-storage.applescript`
 
-## system-settings (8)
+## system-settings
 
 `system-settings-battery` — Open Battery settings pane — triggers: battery, open, settings, pane — `scripts/workflows/system-settings/system-settings-battery.applescript`
 `system-settings-bluetooth` — Open Bluetooth settings pane — triggers: bluetooth, open, settings, pane — `scripts/workflows/system-settings/system-settings-bluetooth.applescript`
@@ -377,7 +377,7 @@ Re-seed trigger headers after adding scripts: `python3 bin/seed-script-triggers.
 `system-settings-sound` — Open Sound settings pane — triggers: sound, open, settings, pane — `scripts/workflows/system-settings/system-settings-sound.applescript`
 `system-settings-wifi` — Open Wi-Fi settings pane — triggers: wifi, open, settings, pane — `scripts/workflows/system-settings/system-settings-wifi.applescript`
 
-## terminal (6)
+## terminal
 
 `terminal-clear-scrollback` — Clear scrollback in the front Terminal tab — triggers: clear, scrollback, front, terminal, tab — `scripts/workflows/terminal/terminal-clear-scrollback.applescript`
 `terminal-new-tab-at-path` — Open Terminal tab at a specific directory — triggers: new, tab, path, open, terminal, specific, directory — `scripts/workflows/terminal/terminal-new-tab-at-path.applescript`
@@ -386,7 +386,7 @@ Re-seed trigger headers after adding scripts: `python3 bin/seed-script-triggers.
 `terminal-set-title` — Set a custom title for the front Terminal tab — triggers: set, title, custom, front, terminal, tab — `scripts/workflows/terminal/terminal-set-title.applescript`
 `terminal-ssh-connect` — Open an SSH connection in a new tab — triggers: ssh, connect, open, connection, new, tab — `scripts/workflows/terminal/terminal-ssh-connect.applescript`
 
-## textedit (5)
+## textedit
 
 `textedit-char-count` — Count characters in frontmost TextEdit document — triggers: char, count, characters, frontmost, textedit, document — `scripts/workflows/textedit/textedit-char-count.applescript`
 `textedit-new-document` — Create a new blank TextEdit document — triggers: new, document, create, blank, textedit — `scripts/workflows/textedit/textedit-new-document.applescript`
@@ -394,14 +394,14 @@ Re-seed trigger headers after adding scripts: `python3 bin/seed-script-triggers.
 `textedit-save-as-txt` — Save frontmost TextEdit document as plain text to Desktop — triggers: save, txt, frontmost, textedit, document, plain, text, desktop — `scripts/workflows/textedit/textedit-save-as-txt.applescript`
 `textedit-word-count` — Count words in frontmost TextEdit document — triggers: word, count, words, frontmost, textedit, document — `scripts/workflows/textedit/textedit-word-count.applescript`
 
-## time-machine (4)
+## time-machine
 
 `time-machine-latest-backup` — Show latest Time Machine backup timestamp — triggers: latest, backup, show, time, machine, timestamp — `scripts/workflows/time-machine/time-machine-latest-backup.applescript`
 `time-machine-list-backups` — List recent Time Machine backups — triggers: list, backups, recent, time, machine — `scripts/workflows/time-machine/time-machine-list-backups.applescript`
 `time-machine-start-backup` — Start a Time Machine backup — triggers: start, backup, time, machine — `scripts/workflows/time-machine/time-machine-start-backup.applescript`
 `time-machine-status` — Show Time Machine backup status — triggers: status, show, time, machine, backup — `scripts/workflows/time-machine/time-machine-status.applescript`
 
-## tv (10)
+## tv
 
 `tv-list-playlists` — List playlists in a dialog — triggers: list, playlists, dialog — `scripts/workflows/tv/tv-list-playlists.applescript`
 `tv-mute-toggle` — Toggle TV mute — triggers: mute, toggle, tv — `scripts/workflows/tv/tv-mute-toggle.applescript`

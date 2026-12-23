@@ -8,24 +8,13 @@
 > Metadata only -- no conversation content is copied into the repo. The list
 > reflects the machine it was generated on (transcripts are local).
 
-**42 card conversations** plugged in:
-
-### `8a4100f8-db99-4dda-a2bf-6e8c13fb4c92`  (2026-11-21 → 2026-11-22)
-- Resume: `claude --resume 8a4100f8-db99-4dda-a2bf-6e8c13fb4c92`
-- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/8a4100f8-db99-4dda-a2bf-6e8c13fb4c92.jsonl
-- Tooling touched: INDEX.md, STATUS.md, cards.conf, gen-sessions.py, gen-status.py, print-card.py
-- Cards touched (15): aimeat-email-pdf.feature, aimeat-roundtable.feature, aimeat-whiteboard.feature, app-audio-record.feature, apple-energy.feature, apple-harness.feature, applebar-karaoke.feature, converse-to-obsidian.feature, fm-converse.feature, image-playground.feature, iphone-clip.feature, iphone-compass.feature, iphone-latest.feature, iphonemirror-rotated-live-mirror.feature … (+1)
+**40 card conversations** plugged in:
 
 ### `9a69d3b7-1c27-4d4d-9410-fa3d79b62aa4`  (2026-11-21 → 2026-11-23)
 - Resume: `claude --resume 9a69d3b7-1c27-4d4d-9410-fa3d79b62aa4`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/9a69d3b7-1c27-4d4d-9410-fa3d79b62aa4.jsonl
 - Tooling touched: INDEX.md, STATUS.md, cards.conf, gen-sessions.py, gen-status.py, print-card.py
 - Cards touched (15): aimeat-email-pdf.feature, aimeat-roundtable.feature, aimeat-whiteboard.feature, app-audio-record.feature, apple-energy.feature, apple-harness.feature, applebar-karaoke.feature, converse-to-obsidian.feature, fm-converse.feature, image-playground.feature, iphone-clip.feature, iphone-compass.feature, iphone-latest.feature, iphonemirror-rotated-live-mirror.feature … (+1)
-
-### `dfff2796-bdc4-4f28-b4d5-de24105500a9`  (2026-11-22)
-- Resume: `claude --resume dfff2796-bdc4-4f28-b4d5-de24105500a9`
-- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/dfff2796-bdc4-4f28-b4d5-de24105500a9.jsonl
-- Tooling touched: INDEX.md
 
 ### `8e489c04-0f53-4c8c-877a-b36fc1407f95`  (2026-11-24 → 2026-11-27)
 - Resume: `claude --resume 8e489c04-0f53-4c8c-877a-b36fc1407f95`
@@ -135,7 +124,7 @@
 - Tooling touched: INDEX.md
 - Cards touched (3): filechat.feature, obsidian-process.feature, transcript-vault-email-analysis.feature
 
-### `8c16d475-52f0-4541-90bf-17b647960906`  (2026-12-11 → 2026-12-22)
+### `8c16d475-52f0-4541-90bf-17b647960906`  (2026-12-11 → 2026-12-23)
 - Resume: `claude --resume 8c16d475-52f0-4541-90bf-17b647960906`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/8c16d475-52f0-4541-90bf-17b647960906.jsonl
 - Tooling touched: INDEX.md, STATUS.md
@@ -213,7 +202,7 @@
 - Tooling touched: INDEX.md
 - Cards touched (4): filechat.feature, iphonemirror-rotated-live-mirror.feature, lens.feature, obsidian-process.feature
 
-### `dc5c63d8-e236-4e2f-b021-3efd9a8c7331`  (2026-12-19 → 2026-12-22)
+### `dc5c63d8-e236-4e2f-b021-3efd9a8c7331`  (2026-12-19 → 2026-12-23)
 - Resume: `claude --resume dc5c63d8-e236-4e2f-b021-3efd9a8c7331`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/dc5c63d8-e236-4e2f-b021-3efd9a8c7331.jsonl
 - Tooling touched: INDEX.md, STATUS.md, cards.conf, gen-sessions.py, gen-status.py, print-card.py
@@ -249,7 +238,7 @@
 - Tooling touched: INDEX.md, STATUS.md
 - Cards touched (11): aimeat-roundtable.feature, apple-harness.feature, background.feature, disk-valve.feature, filechat.feature, lens.feature, metal-purge.feature, notes-process.feature, obsidian-process.feature, session-checkpoint.feature, transcript-vault-email-analysis.feature
 
-### `f8d316fd-b18e-478f-853a-c32c4cc0b55b`  (2026-12-22)
+### `f8d316fd-b18e-478f-853a-c32c4cc0b55b`  (2026-12-22 → 2026-12-23)
 - Resume: `claude --resume f8d316fd-b18e-478f-853a-c32c4cc0b55b`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/f8d316fd-b18e-478f-853a-c32c4cc0b55b.jsonl
 - Tooling touched: .githooks/pre-commit, INDEX.md, STATUS.md, cards.conf, gen-sessions.py, gen-status.py, print-card.py, report-card-stamp.sh

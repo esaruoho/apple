@@ -1,4 +1,4 @@
-# Bulk Exporters Index — 20 exporters
+# Bulk Exporters Index
 
 **The agent should ONLY read a specific exporter's directory when the user's question is about that data source.**
 An AppleScript question never needs to touch any exporter. A 'where are my safari bookmarks' question reads ONLY `safari-exporter/`.

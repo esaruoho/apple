@@ -2,10 +2,10 @@
 """Regenerate the four INDEX.md files for the Apple skill router.
 
 Produces:
-  scripts/workflows/INDEX.md  — 301 workflow scripts, one line each
-  bin/INDEX.md                — 72 CLI tools, one line each
-  dictionaries/INDEX.md       — 68 scripting dictionaries, one line each
-  EXPORTERS.md                — 19 bulk exporters, one line each
+  scripts/workflows/INDEX.md  — workflow scripts, one line each
+  bin/INDEX.md                — CLI tools, one line each
+  dictionaries/INDEX.md       — scripting dictionaries, one line each
+  EXPORTERS.md                — bulk exporters, one line each
 
 Grep-friendly format: each entry is one line. `grep image INDEX.md` finds
 image-related entries across all apps without scanning unrelated content.
@@ -83,7 +83,6 @@ def gen_workflows_index() -> str:
     """One line per workflow script, grouped by app."""
     wf_root = ROOT / "scripts" / "workflows"
     apps = sorted(d for d in wf_root.iterdir() if d.is_dir())
-    total = 0
     lines: list[str] = []
     for app_dir in apps:
         scripts = sorted(
@@ -92,17 +91,16 @@ def gen_workflows_index() -> str:
         )
         if not scripts:
             continue
-        lines.append(f"\n## {app_dir.name} ({len(scripts)})\n")
+        lines.append(f"\n## {app_dir.name}\n")
         for s in scripts:
             desc = first_comment(s) or "(no description)"
             triggers = extract_triggers(s)
             rel = s.relative_to(ROOT)
             trig_part = f" — triggers: {triggers}" if triggers else ""
             lines.append(f"`{s.stem}` — {desc}{trig_part} — `{rel}`")
-            total += 1
 
     header = [
-        f"# Workflows Index — {total} scripts across {len(apps)} apps",
+        "# Workflows Index",
         "",
         "**Grep this file to find the right script without scanning every app.**",
         "Grep by trigger keyword (`grep airdrop`), by app name (`^## finder`), or by description token.",
@@ -133,7 +131,7 @@ def gen_bin_index() -> str:
         lines.append(f"`{t.name}` — {desc} — `{rel}`")
 
     header = [
-        f"# CLI Tools Index — {len(tools)} tools in bin/",
+        "# CLI Tools Index",
         "",
         "**Grep this file to find the right tool. Each is callable from PATH if bin/ is on it.**",
         "",
@@ -186,7 +184,7 @@ def gen_dictionaries_index() -> str:
         lines.append(f"`{name}` — [{flag_str}] — {desc or '(no summary)'} — `{rel}/`")
 
     header = [
-        f"# Scripting Dictionaries Index — {len(apps)} apps probed",
+        "# Scripting Dictionaries Index",
         "",
         "**Grep this file to find which apps have sdef coverage.**",
         "",
@@ -227,7 +225,7 @@ def gen_exporters_index() -> str:
         lines.append(f"`{name}` — {desc or '(no README summary)'} — `{rel}/`")
 
     header = [
-        f"# Bulk Exporters Index — {len(exporters)} exporters",
+        "# Bulk Exporters Index",
         "",
         "**The agent should ONLY read a specific exporter's directory when the user's question is about that data source.**",
         "An AppleScript question never needs to touch any exporter. A 'where are my safari bookmarks' question reads ONLY `safari-exporter/`.",

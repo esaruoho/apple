@@ -22,7 +22,7 @@ The canonical source is [`wiki/concepts/automation-tiers.md`](https://github.com
 | 3 | NSUserScriptTask | Sandboxed app dispatching a script | Swift / ObjC |
 | 4 | XPC services | Per-service entitlement | [2,359 services mapped](https://github.com/esaruoho/apple/blob/main/wiki/concepts/xpc-atlas.md) |
 | 5 | Tier-5-dark apps | No public scripting interface | [3 backdoors](https://github.com/esaruoho/apple/blob/main/wiki/concepts/tier-5-backdoor.md) |
-| 6 | sdef parsing | Read app's own scripting dictionary | YAML extraction → [68 dictionaries](https://github.com/esaruoho/apple/blob/main/dictionaries/INDEX.md) |
+| 6 | sdef parsing | Read app's own scripting dictionary | YAML extraction → [dictionaries](https://github.com/esaruoho/apple/blob/main/dictionaries/INDEX.md) |
 | 7 | Accessibility (AX) | Accessibility TCC | `AXUIElement`, System Events |
 | 8 | Carbon Event Manager | None for global hotkeys | `RegisterEventHotKey` |
 | 9 | IOKit | Kernel | C |

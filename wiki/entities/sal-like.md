@@ -18,7 +18,7 @@ A tool is "Sal-like" when it:
 | `ask` | `ask` | Launch Claude Code + trigger macOS dictation simultaneously. AppleScript + CLI fusion. |
 | `app-probe` | `python3 bin/app-probe.py` | Extract 13 automation layers from 66 apps in 60 seconds. |
 | `sdef-extract` | `python3 bin/sdef-extract.py` | Extract scripting dictionaries for 31 apps. |
-| `workflow-gen` | `python3 bin/workflow-gen.py` | Generate 301 workflow scripts from curated recipes. |
+| `workflow-gen` | `python3 bin/workflow-gen.py` | Generate the workflow scripts from curated recipes. |
 | `spotlight-export` | `./bin/spotlight-export.sh` | Compile workflows to `.app` bundles in `/Applications/` — Spotlight-reachable. |
 | `shortcut-gen` | `python3 bin/shortcut-gen.py` | Generate signed `.shortcut` files for Siri / Spotlight / Shortcuts.app. |
 | `auto-gen` | `python3 bin/auto-gen.py` | Auto-generate 121 scripts from YAML dictionaries. |

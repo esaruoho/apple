@@ -166,7 +166,7 @@ Add new ones here when you wire them.
 
 Before this: every script in `~/bin/` lived behind a click — Spotlight (3 keystrokes + return), Loupedeck button, menu-bar dropdown. Each one ~1 second of friction. Sal's WWDC point about *"reducing 50 keystrokes to one click"* — Carbon hotkeys reduce one click to **zero clicks**.
 
-And it's the same dispatcher for everything. The 65 CLI tools in `~/work/apple/bin/`, the 301 workflow scripts, the 588 Siri phrases, the entire grand-search/grand-export family — any of them can hang off a global keyboard shortcut now. Pick the keystroke, edit `registerGlobalHotKey()`, rebuild, done.
+And it's the same dispatcher for everything. The CLI tools in `~/work/apple/bin/`, the workflow scripts, the Siri phrases, the entire grand-search/grand-export family — any of them can hang off a global keyboard shortcut now. Pick the keystroke, edit `registerGlobalHotKey()`, rebuild, done.
 
 This is the **fourth zero-roundtrip channel**, alongside slash commands, AppleToolbox menu rows, and Vocal Shortcuts:
 

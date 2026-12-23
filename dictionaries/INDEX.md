@@ -1,4 +1,4 @@
-# Scripting Dictionaries Index — 68 apps probed
+# Scripting Dictionaries Index
 
 **Grep this file to find which apps have sdef coverage.**
 

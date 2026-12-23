@@ -6,7 +6,7 @@
 - **Architecture**: Apple Silicon (M3)
 - **Shell**: bash / zsh
 
-All 288 workflows in this repo were developed and tested on this configuration.
+The workflows in this repo were developed and tested on this configuration.
 
 ## macOS Version Requirements
 

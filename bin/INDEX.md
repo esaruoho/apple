@@ -1,4 +1,4 @@
-# CLI Tools Index — 438 tools in bin/
+# CLI Tools Index
 
 **Grep this file to find the right tool. Each is callable from PATH if bin/ is on it.**
 
@@ -38,8 +38,8 @@ Regenerate: `python3 bin/gen-skill-indexes.py`
 `apple-sentiment-cache` — (no description) — `bin/apple-sentiment-cache`
 `apple-summarize` — text summarizer (LLM stub). — `bin/apple-summarize`
 `apple-translate` — Apple Translation framework via a hidden SwiftUI host. — `bin/apple-translate`
-`apple.sh` — zero-roundtrip launcher for the 304 workflows under scripts/workflows/. — `bin/apple.sh`
-`applelist` — apple.sh — zero-roundtrip launcher for the 304 workflows under scripts/workflows/. — `bin/applelist`
+`apple.sh` — zero-roundtrip launcher for the workflows under scripts/workflows/. — `bin/apple.sh`
+`applelist` — apple.sh — zero-roundtrip launcher for the workflows under scripts/workflows/. — `bin/applelist`
 `appstore-unstick` — unwedge a stuck Mac App Store update (endless spinner). — `bin/appstore-unstick`
 `archof` — the architecture of ANY git repo, whitelabeled. — `bin/archof`
 `ask` — Voice Dictation + Claude — `bin/ask`
