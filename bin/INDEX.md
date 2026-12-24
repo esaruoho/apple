@@ -251,6 +251,7 @@ Regenerate: `python3 bin/gen-skill-indexes.py`
 `mlx-relay` — (no description) — `bin/mlx-relay`
 `mono` — switch macOS accessibility audio to play stereo audio as mono — `bin/mono`
 `morning-digest` — (no description) — `bin/morning-digest`
+`mp3` — turn any audio file into a 320 kbps MP3 with the same name, beside it. — `bin/mp3`
 `multi-brain` — (no description) — `bin/multi-brain`
 `musicmouse` — launch Laurie Spiegel's 1989 Music Mouse inside Mini vMac — `bin/musicmouse`
 `myphone` — find-device — the ONE body behind every find<key> command. The key comes from the name it — `bin/myphone`

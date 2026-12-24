@@ -58,6 +58,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - [Local message counts per contact](#messages-counts) — `messages-counts.feature`
 - [Remove leftover Xcode Metal Toolchains safely](#metal-purge) — `metal-purge.feature`
 - [The on-device agentic tool-calling loop on the Mini's MLX brain](#mlx-agent-tool-loop) — `mlx-agent-tool-loop.feature`
+- [mp3 <file> makes a high-quality MP3 with the same name](#mp3) — `mp3.feature`
 - [notes-append-images — append images to an Apple Note, rendered once each](#notes-append-images) — `notes-append-images.feature`
 - [notes-dispatch](#notes-dispatch) — `notes-dispatch.feature`
 - [The Mini keeps Notes and Shortcuts alive so a #tag note is answered in real time](#notes-liveness) — `notes-liveness.feature`
@@ -1240,6 +1241,25 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - the final answer is shown via the ONE shared presenter (DRY) — `@built @sim-verified`
 
 **Grade:** @built ×10 · @hw-verified ×7 · @sim-verified ×3
+
+
+<a id="mp3"></a>
+## mp3 <file> makes a high-quality MP3 with the same name
+
+`features/mp3.feature` · [session](mp3.session.md)
+
+**What it does:** As Esa, I want one word that converts any audio file, So that FLACs stop erroring.
+
+**Behaviour (4 scenarios):**
+
+- a FLAC becomes a 320 kbps MP3 — `@runtime-verified`
+- the Finder Quick Actions accept FLAC — `@runtime-verified`
+- an existing MP3 is not replaced by accident — `@runtime-verified`
+- one bad file does not stop the rest — `@runtime-verified`
+
+**How it does it:** **Key procs:** `libmp3lame`, `attached_pic`, `compression_level`
+
+**Grade:** @runtime-verified ×4
 
 
 <a id="notes-append-images"></a>

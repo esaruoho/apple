@@ -1,0 +1,73 @@
+#!/bin/bash
+# mp3 — turn any audio file into a 320 kbps MP3 with the same name, beside it.
+#
+#   mp3 song.flac              -> song.mp3
+#   mp3 *.flac                 -> one .mp3 each
+#   mp3 -f song.flac           replace an existing song.mp3
+#
+# Reads whatever ffmpeg reads (flac, wav, aiff, m4a, ogg, opus, video...).
+# Tags and cover art carry over. The original is never touched, and an existing
+# .mp3 is never replaced without -f. The Finder Quick Actions
+# "Convert to 320k MP3" and "Convert to 320k MP3_2" call this script.
+#
+# ffmpeg is needed because macOS ships no MP3 encoder.
+# FEATURE-CARD >> features/mp3.feature
+
+# Finder's Quick Actions start with a minimal PATH.
+export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
+
+usage() { echo "usage: mp3 [-f] <audio file> [more files...]   (-f replaces an existing .mp3)"; }
+
+force=0
+case "$1" in
+  -h|--help) usage; exit 0 ;;
+  -f|--force) force=1; shift ;;
+esac
+[ "$1" = "--" ] && shift
+[ $# -eq 0 ] && { usage >&2; exit 2; }
+for tool in ffmpeg ffprobe; do
+  command -v "$tool" >/dev/null || { echo "mp3: $tool not found (brew install ffmpeg)" >&2; exit 1; }
+done
+
+tmp=""
+trap '[ -n "$tmp" ] && /bin/rm -f "$tmp"' EXIT
+trap 'exit 130' INT TERM
+
+failed=0
+fail() { echo "mp3: $1" >&2; failed=1; }
+
+for src in "$@"; do
+  [ -f "$src" ] || { fail "no such file: $src"; continue; }
+  case "$src" in /*) ;; *) src="$PWD/$src" ;; esac
+  name="${src##*/}"
+  dir="${src%/*}"
+  case "$name" in
+    *.[mM][pP]3) fail "already an mp3: $name"; continue ;;
+  esac
+  out="$dir/${name%.*}.mp3"
+  if [ -e "$out" ] && [ $force -eq 0 ]; then
+    fail "already exists, left alone: ${out##*/} (mp3 -f replaces it)"; continue
+  fi
+
+  args=(-map 0:a:0)
+  # Cover art only: the first attached picture, never a real video track.
+  pic=$(ffprobe -v error -select_streams v -show_entries stream=index:stream_disposition=attached_pic \
+        -of csv=p=0 "file:$src" 2>/dev/null | awk -F, '$2 == 1 {print $1; exit}')
+  [ -n "$pic" ] && args+=(-map "0:$pic" -c:v copy -disposition:v:0 attached_pic)
+  # Ogg and Opus keep their tags on the audio stream, not the file.
+  case "$name" in
+    *.[oO][gG][gG]|*.[oO][gG][aA]|*.[oO][pP][uU][sS]) args+=(-map_metadata 0:s:a:0) ;;
+  esac
+
+  # Write to a temp file first, so a failure never leaves half an mp3.
+  tmp=$(mktemp "$dir/.mp3-XXXXXX") || { fail "cannot write in $dir"; tmp=""; continue; }
+  if err=$(ffmpeg -nostdin -v error -y -i "file:$src" "${args[@]}" \
+        -c:a libmp3lame -b:a 320k -compression_level 0 -id3v2_version 3 -f mp3 "file:$tmp" 2>&1); then
+    chmod 644 "$tmp"
+    if /bin/mv -f "$tmp" "$out"; then echo "$out"; else fail "could not write $out"; fi
+  else
+    fail "could not convert $name: $err"
+  fi
+  /bin/rm -f "$tmp"; tmp=""
+done
+exit $failed

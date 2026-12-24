@@ -62,6 +62,7 @@
 | messages-counts | 2 | ✗ | ✓ | — | @built @runtime-verified |
 | metal-purge | 3 | ✗ | — | ✓ | @built @hw-verified @sim-verified @untested |
 | mlx-agent-tool-loop | 10 | ✗ | — | ✓ | @built @hw-verified @sim-verified |
+| mp3 | 4 | ✗ | ✓ | — | @runtime-verified |
 | notes-append-images | 3 | ✗ | — | ✓ | @built @designed @hw-verified @untested |
 | notes-dispatch | 6 | ✗ | — | ✓ | @built @hw-verified @sim-verified @untested |
 | notes-liveness | 7 | ✗ | — | ✓ | @built @hw-verified @todo @untested |
@@ -99,8 +100,8 @@
 | ws-snapshot | 4 | ✗ | — | ✓ | @built @hw-verified @todo @untested |
 
 ## Tally (computed)
-- Cards: 87
+- Cards: 88
 - Build-verified: 9
-- Runtime-verified: 10 full + 5 partial
+- Runtime-verified: 11 full + 5 partial
 - **Hardware-verified: 45**  ·  hardware-untested: 0
 
