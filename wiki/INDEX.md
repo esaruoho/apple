@@ -70,6 +70,7 @@
 - `concepts/companion-mac-fabric.md` — **Companion-Mac Fabric** — Whitelabeled, Apple-native comms fabric for talking to a second Mac — public mechanism, private instance. The open-source skeleton of Cloudcity.
 - `concepts/compatibility.md` — **Compatibility Notes** — The workflows in this repo were developed and tested on this configuration.
 - `concepts/converse-obsidian-graph.md` — **Converse Obsidian Graph** — How Converse and fm-converse should publish discussions as Obsidian-readable linked notes without making Markdown the source of truth.
+- `concepts/convert-to-mp3-quick-action.md` — **Convert to 320k MP3: a Finder Quick Action** — Right-click any audio file in Finder → 320 kbps MP3 beside it. How the "Convert to 320k MP3" Quick Action works, why it failed on FLAC, how to build your own and test it from the terminal.
 - `concepts/coreml-sentence-transformer-upgrade.md` — **CoreML sentence-transformer upgrade — the sharpness lift above NLEmbedding** — Status: plan + runnable conversion scaffold, 2026-06-01. Not yet executed.
 - `concepts/data-type-chaining.md` — **Data Type Chaining on macOS** — How AppleScript data flows between apps — and where the chain breaks.
 - `concepts/dock-management.md` — **Dock Management — Apple-Native Add/Remove/List** — Built 2026-05-21, replacing the dead LSSharedFileList sidebar path.

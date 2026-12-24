@@ -90,3 +90,6 @@ Documented the safe, canonical Apple tooling for discovering, dry-running, unmou
 
 ## 2026-12-16 — seed idea: Shake-to-Window
 Logged undeveloped idea `apple-could-do-it/shake-to-window.md` (hub: `apple-could-do-it/README.md`) (webcam sees where the iPhone is shaken → content lands in that window). Working notes: `analysis/iphone-shake-to-terminal-feasibility.md`.
+
+## 2026-12-24 — Convert to 320k MP3 Quick Action
+Added `wiki/concepts/convert-to-mp3-quick-action.md`: why the Quick Action failed on FLAC, how it works now through `bin/mp3`, and how to build and test one.
