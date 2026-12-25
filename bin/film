@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+"""film — show any archive film in VLC, streamed from the Mini (no copy on this laptop).
+
+The full films live on CloudcityMacMini; host/film-serve (:8796, Cloudcity-Boot pane "Film Serve")
+serves them with byte ranges over Tailscale, so VLC can seek anywhere instantly.
+
+  film list [words]          films whose title / pack / YouTube id matches (all if no words)
+  film <words> [time]        open the best match in VLC, optionally at time (90, 1:30, 1:02:03)
+  film now                   where VLC is: film, second, and the words being said right then
+  film say <words>           seconds where those words are spoken in the film now playing
+
+`film now` is how Claude follows along: it asks VLC's local web interface (127.0.0.1:8798,
+started by this tool) for the position, and reads the film's word-timed transcript from the Mini.
+Card: features/film.feature
+"""
+import json, os, re, subprocess, sys, time, urllib.request, urllib.parse, base64
+from pathlib import Path
+
+MINI = os.environ.get("FILM_SERVE", "http://cloudcitymacmini:8796")
+VLC = "/Applications/VLC.app/Contents/MacOS/VLC"
+PORT, PW = 8798, "film"
+STATE = Path.home() / ".cache" / "film-now.json"
+
+
+def get(path, timeout=10):
+    with urllib.request.urlopen(MINI + path, timeout=timeout) as r:
+        return json.load(r)
+
+
+def norm(s):
+    return re.sub(r"[^a-z0-9]+", " ", s.lower()).strip()
+
+
+def films():
+    out = []
+    for f in get("/list/"):
+        st = f["stem"]
+        hay = norm(f"{f.get('title','')} {f.get('pack','')} {st.replace('-', ' ').replace('_', ' ')} {st.rsplit('__',1)[-1]}")
+        out.append({**f, "hay": hay, "id": st.rsplit("__", 1)[-1]})
+    return out
+
+
+def match(words):
+    q = norm(" ".join(words))
+    fs = films()
+    exact = [f for f in fs if q in (f["stem"].lower(), f["id"].lower())]
+    if exact:
+        return exact
+    toks = q.split()
+    # number tokens must match a whole word ("2" = part 2, not part 22)
+    hits = [f for f in fs if all((re.search(rf"(^| )0*{t}( |$)", f["hay"]) if t.isdigit() else t in f["hay"]) for t in toks)]
+    return sorted(hits, key=lambda f: (not f["pack"].startswith("eftv-"), len(f["hay"])))
+
+
+def secs(t):
+    p = [float(x) for x in t.split(":")]
+    s = 0.0
+    for x in p:
+        s = s * 60 + x
+    return s
+
+
+def hms(s):
+    s = int(s)
+    return f"{s//3600}:{s//60%60:02d}:{s%60:02d}" if s >= 3600 else f"{s//60}:{s%60:02d}"
+
+
+def vlc_status():
+    req = urllib.request.Request(f"http://127.0.0.1:{PORT}/requests/status.json")
+    req.add_header("Authorization", "Basic " + base64.b64encode(f":{PW}".encode()).decode())
+    with urllib.request.urlopen(req, timeout=3) as r:
+        return json.load(r)
+
+
+def words_at(stem, t, before=8, after=12):
+    W = get("/words/" + urllib.parse.quote(stem), timeout=20).get("words", [])
+    near = [w for w in W if t - before <= w["start"] <= t + after]
+    return " ".join(w["word"] for w in near)
+
+
+def cmd_list(words):
+    for f in (match(words) if words else films()):
+        print(f"{f['id']:<14} {f['pack'][:44]:<44} {f['title'][:60]}")
+
+
+def cmd_open(words):
+    at = None
+    if words and re.fullmatch(r"[\d:.]+", words[-1]) and len(words) > 1:
+        at, words = secs(words[-1]), words[:-1]
+    hits = match(words)
+    if not hits:
+        sys.exit(f"no film matches {' '.join(words)!r} — try: film list {' '.join(words)}")
+    f = hits[0]
+    url = MINI + "/film/" + urllib.parse.quote(f["stem"])
+    args = [VLC, "--extraintf", "http", "--http-host", "127.0.0.1", "--http-port", str(PORT),
+            "--http-password", PW, "--no-video-title-show", "--meta-title", f["title"] or f["stem"]]
+    if at:
+        args += ["--start-time", str(at)]
+    subprocess.run(["pkill", "-x", "VLC"], capture_output=True)
+    time.sleep(0.5)
+    subprocess.Popen(args + [url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    STATE.parent.mkdir(parents=True, exist_ok=True)
+    STATE.write_text(json.dumps(f))
+    print(f"▶ {f['title']}  ({f['pack']}, {f['id']})" + (f" from {hms(at)}" if at else ""))
+    print(f"  streaming {url}")
+    if len(hits) > 1:
+        print("  also matched: " + "; ".join(h["title"] for h in hits[1:6]))
+
+
+def cmd_now():
+    f = json.loads(STATE.read_text()) if STATE.exists() else None
+    try:
+        st = vlc_status()
+    except Exception:
+        sys.exit("VLC isn't playing a film opened by `film` (its web interface doesn't answer)")
+    t = float(st.get("time", 0))
+    # status.json `time` is whole seconds; position × length is finer
+    if st.get("length"):
+        t = float(st.get("position", 0)) * float(st["length"]) or t
+    print(f"{(f or {}).get('title','?')}  at {hms(t)} / {hms(st.get('length', 0))}  [{st.get('state')}]")
+    if f:
+        txt = words_at(f["stem"], t)
+        print("  said around now: " + (txt or "(no transcript words here)"))
+
+
+def cmd_say(words):
+    f = json.loads(STATE.read_text())
+    q = norm(" ".join(words)).split()
+    W = get("/words/" + urllib.parse.quote(f["stem"]), timeout=20).get("words", [])
+    ws = [norm(w["word"]) for w in W]
+    for i in range(len(ws) - len(q) + 1):
+        if ws[i:i + len(q)] == q:
+            print(f"{hms(W[i]['start'])}  …{' '.join(w['word'] for w in W[max(0,i-6):i+14])}…")
+
+
+def main(a):
+    if not a or a[0] in ("-h", "--help"):
+        print(__doc__); return
+    {"list": lambda: cmd_list(a[1:]), "now": cmd_now, "say": lambda: cmd_say(a[1:])}.get(a[0], lambda: cmd_open(a))()
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

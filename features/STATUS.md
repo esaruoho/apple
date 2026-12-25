@@ -30,6 +30,7 @@
 | dualcam | 6 | ✗ | — | ✓ | @built @hw-verified @note |
 | email-math-renderer | 3 | ✗ | — | — | @built @sim-verified |
 | filechat | 7 | ✗ | — | ✓ | @built @hw-verified @untested |
+| film | 4 | ✗ | — | ✓ | @built @hw-verified @untested |
 | find-my | 10 | ✗ | — | ✓ | @built @dry-run-verified @hw-verified @note @verified |
 | finder-settings | 7 | ✗ | — | — | @built @note |
 | findterm-tui | 5 | ✗ | — | ✓ | @built @hw-verified @sim-verified @untested |
@@ -100,8 +101,8 @@
 | ws-snapshot | 4 | ✗ | — | ✓ | @built @hw-verified @todo @untested |
 
 ## Tally (computed)
-- Cards: 88
+- Cards: 89
 - Build-verified: 9
 - Runtime-verified: 11 full + 5 partial
-- **Hardware-verified: 45**  ·  hardware-untested: 0
+- **Hardware-verified: 46**  ·  hardware-untested: 0
 

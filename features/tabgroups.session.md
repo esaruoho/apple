@@ -1,0 +1,19 @@
+# Session: tabgroups
+
+## How to get back
+- Transcript: `~/.claude/projects/-Users-esaruoho-work-apple/7a3b0e8b-524d-4821-a9db-6227a2c937b3.jsonl`
+- Session ID: `7a3b0e8b-524d-4821-a9db-6227a2c937b3`
+- Resume: `claude --resume 7a3b0e8b-524d-4821-a9db-6227a2c937b3`
+- Verified: 2026-12-25 23:38 EET
+
+## Ask
+Esa: hundreds of Safari tabs open; "imagine up a new way of organizing tabgroups and cleaning tabgroups", find
+duplicates, and give information as "create a tab in a tabgroup, remove a tab from a tabgroup".
+Then, mid-work: "you can't be messing around with my safari window while i'm watching netflix!! do dry-run
+figuring out of how the process should work".
+
+## What happened
+- Claude opened a test window and did one add/remove round trip while a film was playing. That was the mistake.
+- After the message: no contact with Safari. Work continued on database snapshots and a fake Safari.
+- The first version of the playing check would have missed Netflix; fixed against the real pmset output.
+- Repeats turned out to be a small part. Search result pages are the largest removable kind.

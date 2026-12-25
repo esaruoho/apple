@@ -26,6 +26,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - [Front and rear iPhone cameras in one picture](#dualcam) — `dualcam.feature`
 - [Research emails share one renderer and retain equation source](#email-math-renderer) — `email-math-renderer.feature`
 - [FileChat: one named live Claude session, talked to through a file](#filechat) — `filechat.feature`
+- [film — "show me this video" without the film on the laptop](#film) — `film.feature`
 - [Find My — open the right tab and surface the right person/device](#find-my) — `find-my.feature`
 - [Read & control Finder Settings from the command line](#finder-settings) — `finder-settings.feature`
 - [findterm (TUI by default) — click a terminal tab to jump to it](#findterm-tui) — `findterm-tui.feature`
@@ -528,6 +529,21 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - #applefm on a Mac below macOS 26 → bin/fm hands the question to fmremote (Apple FM on cloudcitymacmini) — `@built @hw-verified`
 
 **Grade:** @built ×5 · @hw-verified ×4 · @untested ×3
+
+
+<a id="film"></a>
+## film — "show me this video" without the film on the laptop
+
+`features/film.feature`
+
+**Behaviour (4 scenarios):**
+
+- Open a film by words, at a time, streamed from the Mini — `@built @hw-verified`
+- Claude follows along — `@built @hw-verified`
+- Find where words are said — `@built @untested`
+- EFTV video lives only on the Mini — `@built @hw-verified`
+
+**Grade:** @built ×4 · @hw-verified ×3 · @untested ×1
 
 
 <a id="find-my"></a>

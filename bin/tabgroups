@@ -1,0 +1,664 @@
+#!/usr/bin/env python3
+"""tabgroups: see, untangle and edit Safari's Tab Groups from the terminal.
+
+Report card: features/tabgroups.feature     Wiki: wiki/concepts/safari-tabgroups.md
+
+LOOK (reads a snapshot of Safari's own database, touches nothing)
+  tabgroups                      every group: tabs, repeats, last used
+  tabgroups show <group>         the tabs in one group
+  tabgroups find <words>         which group is that tab in?
+  tabgroups dupes [group]        repeated tabs, and which copy would stay
+  tabgroups plan [--open]        a numbered list: REMOVE this tab from X, CREATE it in Y
+
+CHANGE (drives Safari itself, never its database; shows what it would do unless --yes)
+  tabgroups add <group> <url>... --yes
+  tabgroups remove <group> <url>... --yes
+  tabgroups move <from> <to> <url>... --yes
+  tabgroups apply <numbers|safe> [--max 25] --yes     carry out lines of the last plan
+  tabgroups log                  everything this tool has added or removed
+  tabgroups undo [N] --yes       reopen the last N removed tabs in their groups (default 1)
+
+<group> is a name, or a number from `tabgroups` (needed for loose windows).
+--yes opens a Safari window for a moment, so it refuses to run while a video is playing.
+Loose windows are tabs that are in no Tab Group. Pinned tabs are never removed.
+"""
+import collections, datetime, html, json, math, os, plistlib, re, subprocess, sys, time
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "safari-exporter" / "scripts"))
+from safari_exporter import SAFARI_TABS_DB, canonicalize_url, open_ro  # noqa: E402
+
+OUT = HERE.parent / "exported" / "tabgroups"          # gitignored: tabs are private
+LOG = Path.home() / ".local/state/tabgroups/log.jsonl"
+PILE = re.compile(r"^(\d+\s*t[aä]bs|untitled( \d+)?)$", re.I)  # named by size, not by subject
+STUCK = ("ddos-guard", "just a moment", "checking your browser", "attention required")
+FEEDS = {"linkedin.com/feed", "facebook.com/home.php", "x.com/home", "forum.renoise.com/latest",
+         "claude.ai/new", "youtube.com/feed/subscriptions", "github.com/notifications"}
+
+
+# ---------- reading ----------
+def host(url):
+    try:
+        return re.sub(r"^(www|m)\.", "", urlsplit(url).netloc.lower())
+    except ValueError:
+        return ""
+
+
+def key(url):
+    """Same page? Tracking junk is ignored but the #part counts: in Gmail and many web
+    apps it names the message or view, so dropping it would call different pages equal."""
+    frag = url.split("#", 1)[1] if "#" in url else ""
+    if frag.startswith(":~:"):
+        frag = ""
+    s = urlsplit(url) if host(url) == "youtube.com" else None
+    if s and s.path == "/watch" and "v" in parse_qs(s.query):      # same video, other start time
+        return "https://www.youtube.com/watch?v=" + parse_qs(s.query)["v"][0]
+    return canonicalize_url(url) + ("#" + frag if frag else "")
+
+
+def kind(t):
+    u, h = t["url"], host(t["url"])
+    if not u or u.startswith(("favorites:", "topsites:", "about:blank")):
+        return "empty"
+    s = urlsplit(u)
+    path = s.path.rstrip("/")
+    if any(x in t["title"].lower() for x in STUCK) or "/oauth/code/success" in path:
+        return "deadend"
+    q = parse_qs(s.query)
+    if (re.match(r"(.+\.)?google\.[a-z.]+$", h) and path == "/search") or \
+       (h in ("duckduckgo.com", "bing.com", "youtube.com") and ("q" in q or "search_query" in q)):
+        return "search"
+    if s.scheme in ("http", "https") and not s.fragment and not s.query and \
+       (not path or h + path in FEEDS or (h == "mail.google.com" and re.match(r"/mail/u/\d+$", path))):
+        return "door"
+    return "page"
+
+
+def last_visit(blob):
+    try:
+        d = plistlib.loads(blob).get("LastVisitTime")
+        return d.strftime("%Y-%m-%d") if d and d.year > 2001 else ""
+    except Exception:
+        return ""
+
+
+def load():
+    con = open_ro(SAFARI_TABS_DB)
+    groups, tabs = {}, []
+    for gid, title in con.execute("select id,title from bookmarks where type=1 and subtype=0 and deleted=0 "
+                                  "and id not in (0,1,3,4) order by id"):
+        groups[gid] = dict(id=gid, title=title or "", tabs=[])
+    for i, p, title, url, attrs in con.execute(
+            "select id,parent,title,url,local_attributes from bookmarks "
+            "where type=0 and subtype=0 and deleted=0 order by parent,order_index"):
+        if p in groups:
+            t = dict(id=i, gid=p, title=title or "", url=url or "", seen=last_visit(attrs))
+            t["kind"], t["key"] = kind(t), key(t["url"])
+            groups[p]["tabs"].append(t)
+            tabs.append(t)
+    con.close()
+    for g in groups.values():
+        g["loose"] = g["title"] == "Local"
+        g["pinned"] = g["title"] == "pinned"
+        g["pile"] = g["loose"] or bool(PILE.match(g["title"]))
+        g["name"] = f"loose window {g['id']}" if g["loose"] else "pinned tabs" if g["pinned"] else g["title"]
+    groups = {k: g for k, g in groups.items()
+              if g["tabs"] or g["title"] not in ("Local", "Private", "pinned")}
+    return groups, tabs
+
+
+def pick_group(groups, want):
+    hit = [g for g in groups.values() if str(g["id"]) == want] or \
+          [g for g in groups.values() if g["name"].lower() == want.lower()] or \
+          [g for g in groups.values() if want.lower() in g["name"].lower()]
+    if len(hit) != 1:
+        sys.exit(f"{'No group matches' if not hit else 'More than one group matches'} '{want}'."
+                 + "".join(f"\n  {g['id']}  {g['name']}" for g in hit))
+    return hit[0]
+
+
+def surplus(groups, tabs):
+    """[(tab to drop, tab that stays)]. Pinned beats subject group beats pile; then newest visit.
+    Copies in two different subject groups are both kept: that is filing, not clutter."""
+    by = collections.defaultdict(list)
+    for t in tabs:
+        if t["kind"] != "empty":
+            by[t["key"]].append(t)
+
+    def rank(t):
+        g = groups[t["gid"]]
+        return 0 if g["pinned"] else 2 if g["pile"] else 1
+    out = []
+    for ts in by.values():
+        if len(ts) < 2:
+            continue
+        ts = sorted(sorted(ts, key=lambda t: t["seen"], reverse=True), key=rank)
+        kept = {}
+        for t in ts:
+            r = rank(t)
+            if r == 0 or not kept or (r == 1 and t["gid"] not in kept):
+                kept[t["gid"]] = t
+            else:
+                out.append((t, kept.get(t["gid"]) or next(iter(kept.values()))))
+    return out
+
+
+# ---------- where does a page belong? (learned from the groups already named by subject) ----------
+STOP = set("the and for with from that this you your are how what why not can all new get http https www com "
+           "youtube google search org net html watch index page home".split())
+
+
+def words(t):
+    h = host(t["url"])
+    w = {x for x in re.findall(r"[^\W\d_]{3,}", t["title"].lower()) if x not in STOP}
+    if h and h not in ("youtube.com", "google.com"):
+        w.add("@" + h)
+    return w
+
+
+class Filing:
+    def __init__(self, groups):
+        self.docs = [(g["id"], words(t)) for g in groups.values() if not (g["pile"] or g["pinned"])
+                     and len(g["tabs"]) >= 15 for t in g["tabs"] if t["kind"] == "page"]
+        self.n = collections.Counter(g for g, _ in self.docs)
+        self.c = collections.defaultdict(collections.Counter)
+        for g, w in self.docs:
+            self.c[g].update(w)
+
+    def guess(self, w, own=None):
+        """(group, margin). Margin is the log-odds lead over the runner-up. `own` leaves that
+        group's copy of the tab out, so the self-test cannot mark its own homework."""
+        s = []
+        for g, n in self.n.items():
+            k = 1 if g == own else 0
+            s.append((sum(math.log((self.c[g][x] - k + .1) / (n - k + 2)) for x in w
+                          if any(self.c[o][x] - (o == own) > 0 for o in self.n)), g))
+        s.sort(reverse=True)
+        return (s[0][1], s[0][0] - s[1][0]) if len(s) > 1 else (None, 0)
+
+    def cutoff(self, target=.9):
+        """Lowest margin at which guesses on already-filed tabs are right `target` of the time."""
+        r = sorted(((m, g == own) for own, w in self.docs for g, m in [self.guess(w, own)]), reverse=True)
+        ok, best = 0, (None, 0, 0)
+        for i, (m, good) in enumerate(r, 1):
+            ok += good
+            if i >= 20 and ok / i >= target and m > 0:
+                best = (m, ok / i, i / len(r))
+        return best
+
+
+def make_plan(groups, tabs):
+    lines, done = [], set()
+
+    def add(t, why, note, safe=False, to=None):
+        if t["id"] in done or groups[t["gid"]]["pinned"]:
+            return
+        done.add(t["id"])
+        lines.append(dict(id=t["id"], gid=t["gid"], url=t["url"], title=t["title"], seen=t["seen"],
+                          why=why, note=note, safe=safe, to=to))
+    for t, keep in surplus(groups, tabs):
+        add(t, "repeat", f"same page stays in {groups[keep['gid']]['name']}", safe=True)
+    for t in tabs:
+        if t["kind"] == "empty":
+            add(t, "empty", "start page, nothing in it", safe=True)
+        elif t["kind"] == "deadend":
+            add(t, "deadend", "bot check or finished login")
+    # a front page is only a "door" on a site used a lot; a small site's home page may be the thing saved
+    hosts = collections.Counter(host(t["url"]) for t in tabs)
+    for t in tabs:
+        if groups[t["gid"]]["pile"]:
+            if t["kind"] == "search":
+                add(t, "search", "a search you can run again")
+            elif t["kind"] == "door" and (hosts[host(t["url"])] >= 5 or host(t["url"]).startswith("localhost")):
+                add(t, "door", "a site's front page or inbox")
+    f = Filing(groups)
+    cut, acc, cover = f.cutoff()
+    if cut is not None:
+        for t in tabs:
+            if groups[t["gid"]]["pile"] and t["kind"] == "page":
+                g, m = f.guess(words(t))
+                if g and m >= cut:
+                    add(t, "file", "looks like " + groups[g]["name"], to=g)
+    order = ["repeat", "empty", "deadend", "search", "door", "file"]
+    lines.sort(key=lambda x: (order.index(x["why"]), x["to"] or 0, x["gid"]))
+    for n, x in enumerate(lines, 1):
+        x["n"] = n
+    return dict(made=time.strftime("%Y-%m-%d %H:%M"), lines=lines, accuracy=acc,
+                groups={g["id"]: g["name"] for g in groups.values()})
+
+
+HEAD = {"repeat": ("Repeats", "The same page is open elsewhere. One copy stays."),
+        "empty": ("Empty tabs", "Start pages with nothing in them."),
+        "deadend": ("Dead ends", "Bot checks that never finished, and login pages that did their job."),
+        "search": ("Old questions", "Search result pages. The search can be run again."),
+        "door": ("Front doors", "Home pages and inboxes of sites you use a lot. A bookmark does this job."),
+        "file": ("Ready to file", "Pages in a pile that look like one of your subject groups.")}
+
+
+def sentence(x, names):
+    label = x["title"] or x["url"] or "(empty)"
+    if x["to"]:
+        return f"CREATE in {names[x['to']]}, REMOVE from {names[x['gid']]}: {label}"
+    return f"REMOVE from {names[x['gid']]}: {label}"
+
+
+def page(plan):
+    e, names, out = html.escape, plan["groups"], []
+    for why, (h, sub) in HEAD.items():
+        L = [x for x in plan["lines"] if x["why"] == why]
+        if not L:
+            continue
+        rows = "".join(
+            f'<label><input type=checkbox value={x["n"]}{" checked" if x["safe"] else ""}><b>{x["n"]}</b>'
+            f'<span class=v>{"MOVE" if x["to"] else "REMOVE"}</span><span class=t>'
+            + (f'<a href="{e(x["url"], True)}" target=_blank rel=noreferrer>{e(x["title"] or x["url"])}</a>'
+               if x["url"].startswith(("http://", "https://")) else e(x["title"] or x["url"] or "(empty)"))
+            + f'<small>{e(host(x["url"]))}{" · " + x["seen"] if x["seen"] else ""} · {e(x["note"])}</small></span>'
+            f'<span class=g>{e(names[x["gid"]])}{" → <i>" + e(names[x["to"]]) + "</i>" if x["to"] else ""}</span></label>'
+            for x in L)
+        out.append(f'<details{" open" if len(L) < 60 else ""}><summary><h2>{h}</h2><em>{len(L)}</em>'
+                   f'<p>{sub}</p><button type=button>tick all / none</button></summary>{rows}</details>')
+    return f"""<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width">
+<title>Tab plan</title><style>:root{{color-scheme:dark}}*{{box-sizing:border-box}}
+body{{margin:0 auto;max-width:1100px;padding:28px 20px 120px;background:#14161a;color:#e4e6ea;font:15px/1.45 -apple-system,sans-serif}}
+h1{{font-size:26px;margin:0 0 4px}}h2{{font-size:18px;margin:0;display:inline}}p{{color:#9aa3af;margin:2px 0 0}}
+details{{background:#1c1f25;border-radius:10px;margin:16px 0;overflow:hidden}}summary{{padding:14px 16px;cursor:pointer;position:relative}}
+summary em{{font-style:normal;color:#7cc4ff;margin-left:10px}}summary button{{position:absolute;right:14px;top:14px}}
+label{{display:grid;grid-template-columns:20px 46px 72px 1fr 240px;gap:10px;padding:8px 16px;border-top:1px solid #272b33;align-items:start}}
+label:hover{{background:#22262e}}b{{color:#7d8694;font-weight:500}}.v{{font-size:12px;color:#ffb27a;padding-top:2px}}
+a{{color:#e4e6ea;text-decoration:none;overflow-wrap:anywhere}}a:hover{{text-decoration:underline}}small{{display:block;color:#8b94a1}}
+.g{{color:#9aa3af;font-size:13px}}.g i{{color:#8fe0a8;font-style:normal}}
+button{{background:#2b3039;color:#e4e6ea;border:0;border-radius:6px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}}
+footer{{position:fixed;left:0;right:0;bottom:0;background:#0e1013;padding:12px 20px;display:flex;gap:14px;align-items:center;justify-content:center}}
+code{{color:#8fe0a8;max-width:60vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+@media(max-width:760px){{label{{grid-template-columns:20px 40px 1fr}}.v{{display:none}}.g{{grid-column:3}}}}</style>
+<h1>Tab plan</h1><p>Made {plan["made"]}. Nothing has been changed. Tick what you agree with, copy the command, paste it in a terminal.</p>
+{"".join(out)}<footer><span id=c></span><code id=m></code><button id=k type=button>Copy command</button></footer><script>
+const q=s=>[...document.querySelectorAll(s)];function cmd(){{let a=q('input:checked').map(i=>+i.value),r=[];
+for(let i=0;i<a.length;i++){{let s=a[i];while(a[i+1]===a[i]+1)i++;r.push(s===a[i]?s:s+'-'+a[i])}}
+c.textContent=a.length+' ticked';return m.textContent=a.length?'tabgroups apply '+r.join(',')+' --max '+a.length+' --yes':'nothing ticked'}}
+document.onchange=cmd;q('summary button').forEach(b=>b.onclick=e=>{{e.preventDefault();let i=[...b.closest('details').querySelectorAll('input')],
+v=!i.every(x=>x.checked);i.forEach(x=>x.checked=v);cmd()}});k.onclick=async()=>{{await navigator.clipboard.writeText(cmd());k.textContent='Copied';
+setTimeout(()=>k.textContent='Copy command',1500)}};cmd()</script></html>"""
+
+
+# ---------- changing (Safari does the work) ----------
+def osa(script, *args, timeout=90):
+    r = subprocess.run(["osascript", "-", *map(str, args)], input=script, capture_output=True, text=True, timeout=timeout)
+    if r.returncode:
+        raise RuntimeError(r.stderr.strip())
+    return r.stdout.rstrip("\n")
+
+
+def busy():
+    """Is something playing? Asks macOS power management, so Safari itself is not touched."""
+    return playing(subprocess.run(["pmset", "-g", "assertions"], capture_output=True, text=True).stdout)
+
+
+def playing(report):
+    """Safari's player shows up as 'WebKit Media Playback'; other players hold the display awake."""
+    for line in report.splitlines():
+        if "named:" in line and ("Media Playback" in line or "audio-out" in line or
+                                 re.search(r"\) ?: .*(NoDisplaySleepAssertion|PreventUserIdleDisplaySleep) ", line)):
+            return True
+    return False
+
+
+def ax(*args):
+    src = HERE / "tabgroup-ax.swift"
+    exe = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "apple/tabgroup-ax"
+    if not exe.exists() or src.stat().st_mtime > exe.stat().st_mtime:
+        exe.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["xcrun", "swiftc", "-O", str(src), "-o", str(exe)], check=True)
+    r = subprocess.run([str(exe), *args], capture_output=True, text=True, timeout=30)
+    if r.returncode:
+        raise RuntimeError(r.stderr.strip())
+    return r.stdout.rstrip("\n")
+
+
+def ax_windows():
+    return [line.split("\t", 2) for line in ax("windows").splitlines()]
+
+
+def win_ids():
+    return [int(x) for x in re.findall(r"\d+", osa('tell application "Safari" to get id of windows'))]
+
+
+def win_urls(wid):
+    s = osa("""on run a
+tell application "Safari" to set us to URL of every tab of window id ((item 1 of a) as integer)
+set o to ""
+repeat with u in us
+  set v to contents of u
+  if v is missing value then set v to ""
+  set o to o & v & linefeed
+end repeat
+return o
+end run""", wid)
+    # osa() strips trailing newlines, so empty tabs at the end must be counted back in
+    n = int(osa('on run a\ntell application "Safari" to count tabs of window id ((item 1 of a) as integer)\nend run', wid))
+    u = s.split("\n")
+    return (u + [""] * n)[:n]
+
+
+class Showing:
+    """A Safari window that shows `group`: one already open, or a temporary one closed afterwards."""
+    def __init__(self, group):
+        self.g, self.temp = group, False
+
+    def __enter__(self):
+        g = self.g
+        if g["pinned"]:
+            raise RuntimeError("pinned tabs are left alone")
+        if g["loose"]:
+            want = collections.Counter(t["url"] for t in g["tabs"])
+            best = max(((sum((want & collections.Counter(win_urls(w))).values()), w) for w in win_ids()), default=(0, 0))
+            if best[0] < .8 * sum(want.values()):
+                raise RuntimeError(f"{g['name']} is not open right now")
+            self.wid = best[1]
+            return self.wid
+        for _, active, title in ax_windows():
+            if active == g["title"]:
+                ids = osa("""on run a
+tell application "Safari" to get id of every window whose name is (item 1 of a)
+end run""", title)
+                if ids.isdigit():
+                    self.wid = int(ids)
+                    return self.wid
+                raise RuntimeError(f"{g['name']} is on screen but its window could not be told apart")
+        old, oldu = set(win_ids()), {w[0] for w in ax_windows()}
+        osa('tell application "Safari" to make new document')
+        end = time.time() + 8
+        while time.time() < end:
+            new, newu = set(win_ids()) - old, {w[0] for w in ax_windows()} - oldu
+            if len(new) == 1 and len(newu) == 1:
+                break
+            time.sleep(.2)
+        else:
+            raise RuntimeError("could not open a temporary Safari window")
+        self.wid, self.temp = new.pop(), True
+        try:
+            ax("open", newu.pop(), g["title"])
+            self.settle()
+        except BaseException:
+            self.__exit__()
+            raise
+        return self.wid
+
+    def settle(self):
+        """The picker flips before the tabs are swapped in, so check the contents too."""
+        want = collections.Counter(t["url"] for t in self.g["tabs"])
+        end = time.time() + 15
+        while time.time() < end:
+            have = collections.Counter(win_urls(self.wid))
+            if sum((want & have).values()) >= .8 * sum(want.values()):
+                return
+            time.sleep(.3)
+        raise RuntimeError(f"{self.g['name']} opened, but its tabs did not match; nothing was changed")
+
+    def __exit__(self, *_):
+        if self.temp:
+            time.sleep(1)      # let Safari save the group before its window goes
+            osa('on run a\ntell application "Safari" to close window id ((item 1 of a) as integer)\nend run', self.wid)
+
+
+def note(action, group, url, title=""):
+    LOG.parent.mkdir(parents=True, exist_ok=True)
+    with LOG.open("a") as f:
+        f.write(json.dumps(dict(at=datetime.datetime.now().isoformat(timespec="seconds"), action=action,
+                                gid=group["id"], group=group["title"], url=url, title=title), ensure_ascii=False) + "\n")
+
+
+def add_tabs(group, items):
+    """items: [(url, title)] -> the ones Safari confirms are there."""
+    ok = []
+    with Showing(group) as wid:
+        for url, title in items:
+            before = len(win_urls(wid))
+            # `make new tab` also selects the new tab; put the selection back where it was
+            osa("""on run a
+tell application "Safari"
+  set w to window id ((item 1 of a) as integer)
+  set c to index of current tab of w
+  make new tab at end of tabs of w with properties {URL:(item 2 of a)}
+  set current tab of w to tab c of w
+end tell
+end run""", wid, url)
+            if len(win_urls(wid)) == before + 1:
+                note("add", group, url, title)
+                ok.append((url, title))
+                print(f"  + {group['name']}: {title or url}")
+            else:
+                print(f"  ! not confirmed in {group['name']}: {url}")
+    return ok
+
+
+CLOSE_AS = """on run a
+tell application "Safari"
+  set w to window id ((item 1 of a) as integer)
+  set k to (item 2 of a) as integer
+  if (count tabs of w) < 2 then return "last"
+  if index of current tab of w is k then return "front"
+  set v to URL of tab k of w
+  if v is missing value then set v to ""
+  if v is not (item 3 of a) then return "moved"
+  close tab k of w
+  return "ok"
+end tell
+end run"""
+
+
+def remove_tabs(group, items):
+    """Close one copy per item, taking the LAST copy first: pinned tabs sit at the front."""
+    n = 0
+    with Showing(group) as wid:
+        pinned = collections.Counter(group.get("pins", []))
+        for url, title in items:
+            us = win_urls(wid)
+            at = [i for i, u in enumerate(us, 1) if u == url]
+            if group["loose"]:
+                at = at[pinned[url]:]
+            why = "no longer there"
+            for i in reversed(at):
+                r = osa(CLOSE_AS, wid, i, url)
+                if r == "ok":
+                    note("remove", group, url, title)
+                    n += 1
+                    why = None
+                    print(f"  - {group['name']}: {title or url or '(empty)'}")
+                    break
+                why = {"front": "it is the tab in front", "last": "it is the group's only tab",
+                       "moved": "the tabs shifted"}[r]
+            if why:
+                print(f"  = left in {group['name']} ({why}): {title or url or '(empty)'}")
+    return n
+
+
+def with_pins(groups):
+    pins = [t["url"] for g in groups.values() if g["pinned"] for t in g["tabs"]]
+    for g in groups.values():
+        g["pins"] = pins
+    return groups
+
+
+def carry_out(groups, lines):
+    """Create first; remove the original only once the new one is confirmed."""
+    drop = collections.defaultdict(list)
+    for x in lines:
+        if not x["to"]:
+            drop[x["gid"]].append((x["url"], x["title"]))
+    for to in dict.fromkeys(x["to"] for x in lines if x["to"]):
+        want = [x for x in lines if x["to"] == to]
+        try:
+            ok = collections.Counter(add_tabs(groups[to], [(x["url"], x["title"]) for x in want]))
+        except RuntimeError as e:
+            print(f"  ! {groups[to]['name']}: {e}")
+            continue
+        for x in want:
+            it = (x["url"], x["title"])
+            if ok[it]:
+                ok[it] -= 1
+                drop[x["gid"]].append(it)
+    n = 0
+    for gid, items in drop.items():
+        try:
+            n += remove_tabs(groups[gid], items)
+        except RuntimeError as e:
+            print(f"  ! {groups[gid]['name']}: {e}")
+    print(f"Removed {n} of {sum(map(len, drop.values()))}. `tabgroups undo N --yes` brings the last N back.")
+
+
+def numbers(spec, lines):
+    if spec == "safe":
+        return [x for x in lines if x["safe"]]
+    want = set()
+    for p in spec.split(","):
+        m = re.fullmatch(r"(\d+)(?:-(\d+))?", p.strip())
+        if not m:
+            sys.exit(f"'{p}' is not a line number. Use 3,7,10-15 or safe.")
+        want |= set(range(int(m[1]), int(m[2] or m[1]) + 1))
+    return [x for x in lines if x["n"] in want]
+
+
+# ---------- commands ----------
+def main():
+    a = sys.argv[1:]
+    if a and a[0] in ("-h", "--help", "help"):
+        return print(__doc__)
+    yes = "--yes" in a
+    show_page = "--open" in a
+    cap = 25
+    if "--max" in a:
+        i = a.index("--max")
+        cap = int(a[i + 1])
+        del a[i:i + 2]
+    a = [x for x in a if x not in ("--yes", "--open")]
+    cmd, rest = (a[0], a[1:]) if a else ("list", [])
+    if cmd == "log":
+        return print(LOG.read_text() if LOG.exists() else "Nothing has been changed yet.")
+    groups, tabs = load()
+    with_pins(groups)
+    short = lambda s, n: s if len(s) <= n else s[:n - 1] + "…"
+
+    if cmd == "list":
+        extra = collections.Counter(t["gid"] for t, _ in surplus(groups, tabs))
+        for head, test in (("SUBJECTS", lambda g: not g["pile"] and not g["pinned"]),
+                           ("PILES (no subject)", lambda g: g["pile"]), ("PINNED", lambda g: g["pinned"])):
+            print(f"\n{head}\n{'number':>7}  {'group':<22}{'tabs':>5}{'repeats':>9}  last used")
+            for g in sorted((g for g in groups.values() if test(g)), key=lambda g: -len(g["tabs"])):
+                print(f"{g['id']:>7}  {short(g['name'], 21):<22}{len(g['tabs']):>5}{extra[g['id']] or '':>9}  "
+                      f"{max((t['seen'] for t in g['tabs']), default='')}")
+        pile = sum(len(g["tabs"]) for g in groups.values() if g["pile"])
+        print(f"\n{len(tabs)} tabs. {pile} are in piles. {sum(extra.values())} are repeats.")
+    elif cmd == "show" and rest:
+        g = pick_group(groups, " ".join(rest))
+        print(f"{g['name']}: {len(g['tabs'])} tabs")
+        for t in g["tabs"]:
+            print(f"  {t['seen'] or '          '}  {short(t['title'] or '(empty)', 70):<70}  {t['url'][:120]}")
+    elif cmd == "find" and rest:
+        w = [x.lower() for x in rest]
+        for t in tabs:
+            if all(x in (t["title"] + " " + t["url"]).lower() for x in w):
+                print(f"{groups[t['gid']]['name']:<22} {short(t['title'], 70):<70}  {t['url'][:120]}")
+    elif cmd == "dupes":
+        only = pick_group(groups, " ".join(rest))["id"] if rest else None
+        S = [(t, k) for t, k in surplus(groups, tabs) if only in (None, t["gid"])]
+        by = collections.defaultdict(list)
+        for t, k in S:
+            by[k["id"]].append((t, k))
+        for v in sorted(by.values(), key=len, reverse=True):
+            k = v[0][1]
+            print(f"\n{short(k['title'] or k['url'], 90)}\n  {k['url'][:120]}\n  stays in {groups[k['gid']]['name']}")
+            for g, n in collections.Counter(t["gid"] for t, _ in v).most_common():
+                print(f"  remove {n} from {groups[g]['name']}")
+        print(f"\n{len(S)} repeats of {len(by)} pages.")
+    elif cmd == "plan":
+        plan = make_plan(groups, tabs)
+        OUT.mkdir(parents=True, exist_ok=True)
+        (OUT / "plan.json").write_text(json.dumps(plan, ensure_ascii=False, indent=1))
+        (OUT / "plan.html").write_text(page(plan))
+        (OUT / "plan.md").write_text(f"# Tab plan {plan['made']}\n" + "".join(
+            f"\n## {h}\n{s}\n\n" + "".join(f"- {x['n']}. {sentence(x, plan['groups'])}\n"
+                                           for x in plan["lines"] if x["why"] == w)
+            for w, (h, s) in HEAD.items()))
+        for w, (h, s) in HEAD.items():
+            L = [x for x in plan["lines"] if x["why"] == w]
+            if L:
+                print(f"{h:<14}{len(L):>5}   lines {L[0]['n']}-{L[-1]['n']}   {s}")
+        if any(x["to"] for x in plan["lines"]):
+            print(f"\nFiling guesses were right {plan['accuracy']:.0%} of the time when tested on tabs you had already filed.")
+        print(f"\n{OUT / 'plan.html'}")
+        if show_page:
+            subprocess.run(["open", str(OUT / "plan.html")])
+    elif cmd in ("add", "remove", "move", "apply", "undo"):
+        L = []
+        if cmd == "apply" and len(rest) == 1:
+            if not (OUT / "plan.json").exists():
+                sys.exit("No plan yet. Run: tabgroups plan")
+            chosen = numbers(rest[0], json.loads((OUT / "plan.json").read_text())["lines"])
+            now = {t["id"]: t for t in tabs}
+            L = [x for x in chosen if x["id"] in now and now[x["id"]]["url"] == x["url"] and now[x["id"]]["gid"] == x["gid"]
+                 and (not x["to"] or x["to"] in groups)]
+            # a repeat is only safe to drop while another copy still exists outside this batch
+            going = {x["id"] for x in L}
+            left = collections.Counter(t["key"] for t in tabs if t["id"] not in going)
+            lost = [x for x in L if x["why"] == "repeat" and not left[key(x["url"])]]
+            L = [x for x in L if x not in lost]
+            if len(L) < len(chosen):
+                print(f"{len(chosen) - len(L)} skipped: changed since the plan was made, or now the only copy.")
+        elif cmd == "undo":
+            R = [json.loads(x) for x in LOG.read_text().splitlines()] if LOG.exists() else []
+            n = int(rest[0]) if rest else 1
+            R = [x for x in R if x["action"] == "remove" and x["url"]][-n:]
+            for x in R:
+                g = groups.get(x["gid"]) or next((g for g in groups.values() if g["title"] == x["group"]), None)
+                if g:
+                    L.append(dict(url=x["url"], title=x["title"], to=g["id"], gid=None))
+        elif cmd == "move" and len(rest) > 2:
+            src, dst = pick_group(groups, rest[0]), pick_group(groups, rest[1])
+            if src is dst:
+                sys.exit("Both names are the same group.")
+            L = [dict(url=u, title="", gid=src["id"], to=dst["id"]) for u in rest[2:]]
+        elif cmd in ("add", "remove") and len(rest) > 1:
+            g = pick_group(groups, rest[0])["id"]
+            L = [dict(url=u, title="", gid=None if cmd == "add" else g, to=g if cmd == "add" else None) for u in rest[1:]]
+        else:
+            sys.exit(__doc__)
+        for x in L:                       # a typed address must be one the source group really has
+            if x["gid"] and cmd in ("remove", "move"):
+                hit = [t for t in groups[x["gid"]]["tabs"] if t["url"] == x["url"]] or \
+                      [t for t in groups[x["gid"]]["tabs"] if t["key"] == key(x["url"])]
+                if not hit:
+                    sys.exit(f"{groups[x['gid']]['name']} has no tab at {x['url']}")
+                x["url"], x["title"] = hit[0]["url"], hit[0]["title"]
+        if not L:
+            return print("Nothing to do.")
+        if len(L) > cap:
+            print(f"{len(L)} lines chosen, doing the first {cap} (raise with --max).")
+            L = L[:cap]
+        if not yes:
+            for x in L:
+                print("  " + (" and ".join(filter(None, [x["to"] and f"CREATE in {groups[x['to']]['name']}",
+                                                         x["gid"] and f"REMOVE from {groups[x['gid']]['name']}"])))
+                      + f": {x['title'] or x['url'] or '(empty)'}")
+            return print("\nNothing changed. Add --yes to do it.")
+        if busy():
+            sys.exit("Something is playing on this Mac, so Safari was left alone. Run this again when it has finished.")
+        if cmd in ("add", "undo"):
+            for to in dict.fromkeys(x["to"] for x in L):
+                add_tabs(groups[to], [(x["url"], x["title"]) for x in L if x["to"] == to])
+        else:
+            carry_out(groups, L)
+    else:
+        sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except BrokenPipeError:
+        pass
+    except RuntimeError as e:
+        sys.exit(f"tabgroups: {e}")
