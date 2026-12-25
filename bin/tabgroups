@@ -509,6 +509,11 @@ def busy():
     return playing(subprocess.run(["pmset", "-g", "assertions"], capture_output=True, text=True).stdout)
 
 
+def locked():
+    """Behind the lock screen Safari's windows cannot be reached through accessibility."""
+    return "\"CGSSessionScreenIsLocked\"=Yes" in subprocess.run(["ioreg", "-n", "Root", "-d1"], capture_output=True, text=True).stdout
+
+
 def playing(report):
     """Safari's player shows up as 'WebKit Media Playback'; other players hold the display awake."""
     for line in report.splitlines():
@@ -597,6 +602,8 @@ end run""", title)
                     self.wid = int(ids)
                     return self.wid
                 raise RuntimeError(f"{g['name']} is on screen but its window could not be told apart")
+        if locked():
+            raise RuntimeError("the screen is locked, so Safari's menus are out of reach. Unlock the Mac and run this again.")
         old, oldu = set(win_ids()), {w[0] for w in ax_windows()}
         osa('tell application "Safari" to make new document')
         end = time.time() + 8
@@ -606,6 +613,8 @@ end run""", title)
                 break
             time.sleep(.2)
         else:
+            for w in set(win_ids()) - old:             # leave no stray window behind
+                osa('on run a\ntell application "Safari" to close window id ((item 1 of a) as integer)\nend run', w)
             raise RuntimeError("could not open a temporary Safari window")
         self.wid, self.temp, self.uid = new.pop(), True, newu.pop()
         try:
@@ -729,6 +738,9 @@ end run"""
         while misses < 3 and (limit is None or moved < limit):
             if busy():
                 print("Something started playing, so I stopped. Run the same command again to continue.")
+                break
+            if locked():
+                print("The screen locked, so I stopped. Unlock the Mac and run the same command again to continue.")
                 break
             us, ns = win_urls(wid), [x[1:] for x in osa(names_as, wid).split("\n") if x.startswith("|")]
             if len(us) != len(ns):
@@ -962,6 +974,7 @@ def main():
         if busy():
             sys.exit("Something is playing on this Mac, so Safari was left alone. Run this again when it has finished.")
         snapshot(groups, tabs)
+        subprocess.Popen(["caffeinate", "-d", "-i", "-w", str(os.getpid())])       # no idle lock halfway through
         ax("windows")                                  # builds the helper if needed
         n = 0
         for g in src:
