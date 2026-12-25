@@ -44,4 +44,38 @@ case "menu","open":
   let end=Date().addingTimeInterval(8)
   while Date()<end{ if active(w)==A[3]{print(A[3]);exit(0)};usleep(100000)}
   die("pressed, but the window still shows '\(active(w))'",7)
+case "move":
+  // move <uuid> <group>   stdin: index<TAB>title per line (1 = leftmost), highest index first.
+  // Uses Safari's own Move to Tab Group, so the tab keeps its history and is not reloaded.
+  guard A.count>3 else{die("usage")}
+  let w=find(A[2])
+  let holder=kids(w).first{str($0,"AXIdentifier").hasPrefix("TabBar?")}
+  func bar()->[AXUIElement]{ guard let b=holder else{return []}; return kids(b) }   // one call; every child is a tab
+  func px(_ e:AXUIElement)->Double{var p=CGPoint.zero;if let v=attr(e,"AXPosition"){AXValueGetValue(v as! AXValue,.cgPoint,&p)};return Double(p.x)}
+  var tabs=bar(); if tabs.count<2{die("no tab bar",5)}
+  let flip=px(tabs.first!)>px(tabs.last!)                    // AX may list tabs right to left
+  func fresh()->[AXUIElement]{let b=bar();return flip ? b.reversed() : b}
+  tabs=fresh()
+  while let line=readLine(){
+    let f=line.split(separator:"\t",maxSplits:1,omittingEmptySubsequences:false).map(String.init)
+    guard let i=Int(f[0]),i>=1,i<=tabs.count else{print("skip\t\(line)\tindex");continue}
+    let t=tabs[i-1]
+    if str(t,"AXTitle") != f[1]{print("skip\t\(i)\ttitle is '\(str(t,"AXTitle"))'");fflush(stdout);continue}
+    if str(t,"AXIdentifier").contains("isPinned=true"){print("skip\t\(i)\tpinned");continue}
+    var m:AXUIElement?
+    for _ in 0..<4 where m==nil {
+    DispatchQueue.global().async{AXUIElementPerformAction(t,"AXShowMenu" as CFString)}
+    let end=Date().addingTimeInterval(1)
+    while Date()<end && m==nil{ m=kids(t).first{str($0,"AXRole")=="AXMenu"} ?? kids(w).first{str($0,"AXRole")=="AXMenu"} ?? kids(ax).first{str($0,"AXRole")=="AXMenu"}; if m==nil{usleep(15000)}}
+    }
+    guard let mm=m else{die("tab menu did not open at \(i)",5)}
+    let sub=kids(mm).first{str($0,"AXIdentifier")=="MoveToTabGroupContextMenuItem"}.flatMap{kids($0).first}
+    let hit=(sub.map(kids) ?? []).filter{str($0,"AXIdentifier")=="MoveTabTo\(A[3])TabGroupMenuItem"}
+    guard hit.count==1 else{AXUIElementPerformAction(mm,"AXCancel" as CFString);usleep(300000);die("\(hit.count) groups named \(A[3]) in the menu",6)}
+    AXUIElementPerformAction(hit[0],"AXPress" as CFString)
+    let n=tabs.count; let e2=Date().addingTimeInterval(5); var ok=false
+    while Date()<e2{ if bar().count==n-1{ok=true;break};usleep(20000)}
+    if !ok{die("tab \(i) did not leave",7)}
+    usleep(60000); tabs=fresh(); print("moved\t\(i)\t\(f[1])"); fflush(stdout)
+  }
 default: die("windows | menu <uuid> | open <uuid> <group>")}

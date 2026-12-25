@@ -487,6 +487,12 @@ if __name__ == "__main__":
     a = sys.argv[1:]
     if not a or a == ["--quiet"]:
         save()
+        # Safari forgets a closed window's tabs, so keep the tab list too (at most every 15 min, own process)
+        import subprocess
+        tg = Path(__file__).resolve().parent / "tabgroups"
+        if tg.exists():
+            subprocess.Popen([str(tg), "snapshot", "--quiet"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL, start_new_session=True)
     elif a[0] == "stalled":
         stalled()
     elif a[0] == "list":

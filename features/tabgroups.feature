@@ -44,6 +44,32 @@ Feature: tabgroups - see, untangle and edit Safari's Tab Groups
     Then the playing check returns true
     # cite: bin/tabgroups playing
 
+  @built @hw-verified
+  Scenario: One page has many addresses
+    Then youtu.be, Shorts, live, embeds, mobile, music and redirect links of one video count as one page
+    # cite: bin/tabgroups unwrap video paper key
+
+  @built @hw-verified
+  Scenario: Merge groups without reloading a page
+    When I run "tabgroups merge <into> <from>... --yes"
+    Then every tab keeps its database id, and each move is logged
+    And it stops if something starts playing
+    # cite: bin/tabgroups move_native; bin/tabgroup-ax.swift move
+
+  @built @untested
+  Scenario: Gather a shelf from the piles into a group
+
+  @built @sim-verified
+  Scenario: A closed window's tabs can be listed again
+    Given a snapshot is taken at most every 15 minutes by session-checkpoint
+    When a window with loose tabs is gone
+    Then "tabgroups lost" lists its pages
+    # cite: bin/tabgroups snapshot vanished
+
+  @built @hw-verified
+  Scenario: See every tab on one dark page
+    # cite: bin/tabgroups see
+
   @todo
   Scenario: File the remaining pages by subject
     # word matching is only confident about a handful; needs page meaning, not just titles

@@ -9,6 +9,9 @@ LOOK (reads a snapshot of Safari's own database, touches nothing)
   tabgroups find <words>         which group is that tab in?
   tabgroups dupes [group]        repeated tabs, which copy would stay, and when each was last used
   tabgroups doors                front pages and inboxes, and how much you use each site
+  tabgroups see [--open]         one page with every tab: by place, by shelf, with a search box
+  tabgroups snapshot             save the full tab list (also runs by itself, see the wiki)
+  tabgroups lost                 tabs that vanished since the last snapshots, e.g. with a closed window
   tabgroups plan [--open]        a numbered list: REMOVE this tab from X, CREATE it in Y
 
 CHANGE (drives Safari itself, never its database; shows what it would do unless --yes)
@@ -18,6 +21,9 @@ CHANGE (drives Safari itself, never its database; shows what it would do unless 
   tabgroups apply <numbers|safe> [--max 25] --yes     carry out lines of the last plan
   tabgroups answers [--max 5] --yes    save Google AI answers from search tabs to files
                                  (loads copies in a window of its own; closes none of your tabs)
+  tabgroups merge <into> <from>... --yes      move every tab of the other groups into one group
+  tabgroups gather <shelf> <group> --yes     move one shelf (research, videos, ...) out of the piles into a group
+                                 (merge and gather use Safari's own move: nothing reloads, about 1 s a tab)
   tabgroups log                  everything this tool has added or removed
   tabgroups undo [N] --yes       reopen the last N removed tabs in their groups (default 1)
 
@@ -25,9 +31,9 @@ CHANGE (drives Safari itself, never its database; shows what it would do unless 
 --yes opens a Safari window for a moment, so it refuses to run while a video is playing.
 Loose windows are tabs that are in no Tab Group. Pinned tabs are never removed.
 """
-import collections, datetime, html, json, math, os, plistlib, re, subprocess, sys, time
+import collections, datetime, gzip, html, json, math, os, plistlib, re, subprocess, sys, time
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "safari-exporter" / "scripts"))
@@ -43,23 +49,90 @@ FEEDS = {"linkedin.com/feed", "facebook.com/home.php", "x.com/home", "forum.reno
 
 
 # ---------- reading ----------
-def host(url):
+def split(url):
     try:
-        return re.sub(r"^(www|m)\.", "", urlsplit(url).netloc.lower())
+        return urlsplit(url)
     except ValueError:
-        return ""
+        return urlsplit("")
+
+
+def unwrap(url):
+    """The page behind a wrapper: Google/Facebook/YouTube redirect links, consent pages, AMP copies."""
+    for _ in range(3):
+        s = split(url)
+        h, q = s.netloc.lower(), parse_qs(s.query)
+        inner = None
+        if re.search(r"(^|\.)google\.[a-z.]+$", h) and s.path == "/url":
+            inner = q.get("url") or q.get("q")
+        elif h in ("l.facebook.com", "lm.facebook.com", "l.instagram.com", "out.reddit.com") or \
+                (h.endswith("youtube.com") and s.path == "/redirect"):
+            inner = q.get("u") or q.get("url") or q.get("q")
+        elif h.startswith("consent.") and "continue" in q:
+            inner = q["continue"]
+        elif h.endswith(".cdn.ampproject.org"):
+            m = re.match(r"/(?:[a-z]/)+(?:s/)?(.+)", s.path)
+            inner = ["https://" + m[1]] if m else None
+        if not inner or not inner[0].startswith("http"):
+            return url
+        url = inner[0]
+    return url
+
+
+SAME_HOST = {"youtu.be": "youtube.com", "music.youtube.com": "youtube.com", "youtube-nocookie.com": "youtube.com",
+             "twitter.com": "x.com", "vxtwitter.com": "x.com", "fxtwitter.com": "x.com", "vxinstagram.com": "instagram.com",
+             "redd.it": "reddit.com", "old.reddit.com": "reddit.com", "new.reddit.com": "reddit.com",
+             "fb.com": "facebook.com", "fb.watch": "facebook.com", "export.arxiv.org": "arxiv.org", "chat.openai.com": "chatgpt.com"}
+
+
+def host(url):
+    h = split(unwrap(url)).netloc.lower()
+    h = re.sub(r"^(www\d?|m|mobile|touch|amp)\.(?=[^.]+\.)", "", h)
+    h = re.sub(r"^([a-z]{2,3})\.m\.", r"\1.", h)                    # en.m.wikipedia.org
+    return SAME_HOST.get(h, h)
+
+
+def video(url):
+    """YouTube video id, whatever the link looks like: watch, youtu.be, Shorts, live, embed, mobile, music."""
+    url = unwrap(url)
+    if host(url) != "youtube.com":
+        return None
+    s = split(url)
+    if s.path.rstrip("/") == "/watch":
+        got = parse_qs(s.query).get("v", [""])[0]
+    else:
+        m = re.match(r"/(?:shorts|live|embed|v|e)/([^/]+)", s.path)
+        got = m[1] if m else s.path.strip("/") if s.netloc.lower() == "youtu.be" else ""
+    return got if re.fullmatch(r"[\w-]{11}", got) else None
+
+
+def paper(url):
+    """arXiv number or DOI: the same paper on the publisher's site, doi.org, Sci-Hub or as a PDF."""
+    u = unquote(unwrap(url))
+    m = re.search(r"arxiv\.org/(?:abs|pdf|html)/(\d{4}\.\d{4,5})", u)
+    if m:
+        return "arxiv:" + m[1]
+    s = split(u)
+    if "sci-hub" in s.netloc or s.netloc.endswith("doi.org"):
+        m = re.search(r"/(10\.\d{4,9}/[^?#]+)", s.path)
+        return "doi:" + m[1].rstrip("/").lower() if m else None
+    return None
 
 
 def key(url):
     """Same page? Tracking junk is ignored but the #part counts: in Gmail and many web
     apps it names the message or view, so dropping it would call different pages equal."""
+    if video(url):
+        return "https://www.youtube.com/watch?v=" + video(url)
+    if paper(url):
+        return paper(url)
+    url = unwrap(url)
     frag = url.split("#", 1)[1] if "#" in url else ""
     if frag.startswith(":~:"):
         frag = ""
-    s = urlsplit(url) if host(url) == "youtube.com" else None
-    if s and s.path == "/watch" and "v" in parse_qs(s.query):      # same video, other start time
-        return "https://www.youtube.com/watch?v=" + parse_qs(s.query)["v"][0]
-    return canonicalize_url(url) + ("#" + frag if frag else "")
+    c = split(canonicalize_url(url))
+    return c._replace(netloc=host(url) + (f":{c.port}" if c.port and ":" not in host(url) else ""),
+                      scheme="https" if c.scheme == "http" else c.scheme,
+                      path=c.path.rstrip("/")).geturl() + ("#" + frag if frag else "")
 
 
 def kind(t):
@@ -151,8 +224,8 @@ def surplus(groups, tabs):
         return 0 if g["pinned"] else 2 if g["pile"] else 1
 
     def paused_at(t):          # YouTube's &t= is where you stopped watching: keep the furthest copy
-        m = re.search(r"[?&]t=(\d+)", t["url"])
-        return int(m[1]) if m and host(t["url"]) == "youtube.com" else 0
+        m = re.search(r"[?&#](?:t|start)=(?:(\d+)h)?(?:(\d+)m)?(\d+)?", t["url"])
+        return sum(int(x or 0) * k for x, k in zip(m.groups(), (3600, 60, 1))) if m and video(t["url"]) else 0
     out = []
     for ts in by.values():
         if len(ts) < 2:
@@ -166,6 +239,121 @@ def surplus(groups, tabs):
             else:
                 out.append((t, kept.get(t["gid"]) or next(iter(kept.values()))))
     return out
+
+
+# ---------- shelves: what sort of thing a tab is, wherever it sits ----------
+SHELVES = [
+    ("ai answers", "Google AI Mode conversations", lambda t, h: t["kind"] == "ai"),
+    ("searches", "Search result pages", lambda t, h: t["kind"] == "search"),
+    ("research", "Papers, patents, archives, libraries and AI chats", lambda t, h: re.search(
+        r"(^|\.)(archive\.org|chatgpt\.com|claude\.ai|gemini\.google\.com|notebooklm\.google\.com|notebook\.google\.com|"
+        r"aistudio\.google\.com|perplexity\.ai|academia\.edu|researchgate\.net|researcher\.life|semanticscholar\.org|"
+        r"scholar\.google\.com|openalex\.org|scispace\.com|oa\.mg|isidore\.co|arxiv\.org|zenodo\.org|hal\.science|sci-hub\.\w+|"
+        r"sci-net\.xyz|annas-archive\.\w+|z-lib(rary)?\.\w+|welib\.\w+|oceanofpdf\.com|hathitrust\.org|worldcat\.org|oclc\.org|"
+        r"ieee\.org|aip\.org|aps\.org|ams\.org|asme\.org|sae\.org|iet-community\.org|mdpi\.com|scirp\.org|springer\.com|"
+        r"sciencedirect\.com|wiley\.com|sagepub\.com|jstor\.org|jst\.go\.jp|ndl\.go\.jp|nature\.com|tandfonline\.com|iop\.org|"
+        r"harvard\.edu|nasa\.gov|dtic\.mil|osti\.gov|gallica\.bnf\.fr|kansalliskirjasto\.fi|patents\.google\.com|"
+        r"patentimages\.storage\.googleapis\.com|espacenet\.com|patents\.justia\.com|rexresearch1?\.com|lenr-forum\.com|"
+        r"lenr-canr\.org|naturalphilosophy\.org|aias\.institute|jetp\.ras\.ru|overleaf\.com|orcid\.org|scribd\.com)$", h)),
+    ("videos", "YouTube, Vimeo, streaming", lambda t, h: re.search(
+        r"^(youtube\.com|vimeo\.com|rumble\.com|netflix\.com|disneyplus\.com|ruutu\.fi|areena\.yle\.fi)$", h)),
+    ("social and mail", "LinkedIn, Reddit, Facebook, X, Gmail", lambda t, h: re.search(
+        r"(^|\.)(linkedin\.com|reddit\.com|facebook\.com|x\.com|instagram\.com|messenger\.com|mail\.google\.com|bsky\.app|t\.me|patreon\.com)$", h)),
+    ("music tools", "Renoise, trackers, synths, releases", lambda t, h: re.search(
+        r"(renoise|openmpt|polyend|soundcloud|bandcamp|mixcloud|musicradar|soundonsound|pdpatchrepo|gumroad|lackluster)", h)),
+    ("my own pages", "Local files, local servers, esaruoho.org", lambda t, h: t["url"].startswith("file:") or re.search(
+        r"^(localhost|127\.|192\.168\.|100\.)|esaruoho|merlib", h)),
+    ("everything else", "", lambda t, h: True)]
+
+
+def shelf(t):
+    h = host(t["url"])
+    return next(n for n, _, test in SHELVES if test(t, h))
+
+
+# ---------- snapshots: Safari forgets a closed window, this does not ----------
+SNAP = Path.home() / ".local/state/tabgroups/snapshots"
+
+
+def snapshot(groups, tabs, every=0):
+    """Keep the tab list if it changed. Keeps the newest 60, plus the first of each day for good."""
+    SNAP.mkdir(parents=True, exist_ok=True)
+    have = sorted(SNAP.glob("*.json.gz"))
+    if have and time.time() - have[-1].stat().st_mtime < every:
+        return None
+    rows = [dict(id=t["id"], gid=t["gid"], place=groups[t["gid"]]["name"], url=t["url"], title=t["title"], seen=t["seen"]) for t in tabs]
+    if have and read_snap(have[-1]) == rows:
+        have[-1].touch()
+        return have[-1]
+    f = SNAP / (time.strftime("%Y-%m-%d-%H%M%S") + ".json.gz")
+    tmp = f.with_suffix(".tmp")
+    with gzip.open(tmp, "wt") as o:
+        json.dump(rows, o, ensure_ascii=False)
+    tmp.rename(f)
+    first = {}
+    for x in have + [f]:
+        first.setdefault(x.name[:10], x)
+    for x in (have + [f])[:-60]:
+        if x not in first.values():
+            x.unlink()
+    return f
+
+
+def read_snap(f):
+    with gzip.open(f, "rt") as o:
+        return json.load(o)
+
+
+def vanished(tabs, days=30):
+    """Tabs seen in a snapshot whose page is open nowhere now, minus what this tool removed."""
+    now = {t["key"] for t in tabs}
+    mine = {key(x["url"]) for x in map(json.loads, LOG.read_text().splitlines()) if x["action"] == "remove"} if LOG.exists() else set()
+    out = {}
+    for f in sorted(SNAP.glob("*.json.gz")):
+        if time.time() - f.stat().st_mtime < days * 86400:
+            for t in read_snap(f):
+                k = key(t["url"])
+                if t["url"] and t["url"] != START and k not in now and k not in mine:
+                    out[k] = dict(t, snap=f.name[:15])
+    return list(out.values())
+
+
+def see(groups, tabs):
+    e = html.escape
+    places = sorted((g for g in groups.values() if g["tabs"]), key=lambda g: (not g["loose"], not g["pile"], -len(g["tabs"])))
+    pid = {g["id"]: n for n, g in enumerate(places)}
+    names = [n for n, _, _ in SHELVES]
+    data = [[t["title"] or t["url"] or "(blank)", t["url"], host(t["url"]), pid[t["gid"]], names.index(shelf(t)), t["seen"]] for t in tabs]
+    blob = json.dumps(dict(p=[[g["name"], len(g["tabs"]), "window" if g["loose"] else "pile" if g["pile"] else "pinned" if g["pinned"] else "group"]
+                              for g in places], s=[[n, d] for n, d, _ in SHELVES], t=data), ensure_ascii=False).replace("<", "\\u003c")
+    return """<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width"><title>All my tabs</title>
+<style>:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#14161a;color:#e4e6ea;font:15px/1.4 -apple-system,sans-serif}
+header{position:sticky;top:0;background:#14161a;padding:16px 20px 12px;border-bottom:1px solid #272b33;z-index:1}h1{font-size:20px;margin:0 0 10px}
+h1 small{color:#9aa3af;font-weight:400;font-size:14px;margin-left:10px}input{width:100%;padding:10px 14px;border-radius:8px;border:1px solid #333a45;background:#1c1f25;color:#fff;font:inherit;font-size:16px}
+main{display:grid;grid-template-columns:260px 1fr;gap:20px;padding:16px 20px}nav{position:sticky;top:124px;align-self:start;max-height:calc(100vh - 140px);overflow:auto}
+nav h2{font-size:12px;color:#8b94a1;margin:16px 0 4px;font-weight:600}nav h2:first-child{margin-top:0}
+nav button{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;background:none;border:0;color:#e4e6ea;font:inherit;font-size:14px;padding:5px 8px;border-radius:6px;cursor:pointer}
+nav button:hover{background:#22262e}nav button.on{background:#24405c}nav b{color:#7cc4ff;font-weight:600}nav .window b{color:#ffb27a}
+section h3{font-size:15px;margin:18px 0 4px;color:#8fe0a8}section:first-child h3{margin-top:0}h3 span{color:#8b94a1;font-weight:400}
+a{display:grid;grid-template-columns:1fr 190px 90px;gap:12px;padding:5px 8px;border-radius:6px;color:#e4e6ea;text-decoration:none}a:hover{background:#22262e}
+a span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}a span+span{color:#8b94a1;font-size:13px}.m{color:#9aa3af;padding:10px 8px}
+@media(max-width:800px){main{grid-template-columns:1fr}nav{position:static;max-height:none}a{grid-template-columns:1fr}a span+span{display:none}}</style>
+<header><h1>All my tabs<small id=n></small></h1><input id=q placeholder="Search titles, sites and groups" autofocus></header>
+<main><nav id=v></nav><div id=o></div></main><script>const D=@@;let P=null,S=null;const $=i=>document.getElementById(i);
+const el=(t,x,c)=>{let e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
+function hit(t,p,s){let w=$('q').value.toLowerCase().split(/\\s+/).filter(Boolean),h=(t[0]+' '+t[1]+' '+D.p[t[3]][0]+' '+D.s[t[4]][0]).toLowerCase();
+return(p==null||t[3]==p)&&(s==null||t[4]==s)&&w.every(x=>h.includes(x))}
+function draw(){let v=$('v');v.replaceChildren();const add=(name,n,on,cls,f)=>{let b=el('button',null,(on?'on ':'')+cls);b.append(el('span',name),el('b',n));b.onclick=()=>{f();draw();scrollTo(0,0)};v.append(b)};
+add('All tabs',D.t.filter(t=>hit(t)).length,P==null&&S==null,'',()=>P=S=null);
+v.append(el('h2','What it is'));D.s.forEach((s,i)=>{let n=D.t.filter(t=>hit(t,P,i)).length;if(n||S==i)add(s[0],n,S==i,'',()=>S=S==i?null:i)});
+for(const[k,h]of[['window','Windows, not in any group'],['pile','Piles'],['group','Tab Groups'],['pinned','Pinned']]){let L=D.p.map((p,i)=>[p,i]).filter(x=>x[0][2]==k);if(!L.length)continue;
+v.append(el('h2',h));L.forEach(([p,i])=>{let n=D.t.filter(t=>hit(t,i,S)).length;if(n||P==i)add(p[0],n,P==i,k,()=>P=P==i?null:i)})}
+let T=D.t.filter(t=>hit(t,P,S)),by=new Map;T.forEach(t=>{let k=t[2]||'local files and blank';by.has(k)||by.set(k,[]);by.get(k).push(t)});
+let G=[...by].sort((a,b)=>b[1].length-a[1].length),o=$('o');o.replaceChildren();$('n').textContent=T.length+' of '+D.t.length;let left=1500;
+for(const[k,L]of G){if(left<=0)break;let s=el('section'),h=el('h3',k+' ');h.append(el('span',L.length));s.append(h);L.sort((a,b)=>a[0].localeCompare(b[0])).slice(0,left).forEach(t=>{
+let a=el('a');if(/^https?:/.test(t[1])){a.href=t[1];a.target='_blank';a.rel='noreferrer'}a.title=t[1];a.append(el('span',t[0]),el('span',D.p[t[3]][0]),el('span',t[5]));s.append(a)});left-=L.length;o.append(s)}
+if(left<0)o.append(el('p','Showing the first 1,500. Pick a shelf or type to narrow it down.','m'));if(!T.length)o.append(el('p','No tab matches that.','m'))}
+$('q').oninput=draw;draw()</script></html>""".replace("@@", blob).replace("MADE", "")
 
 
 # ---------- where does a page belong? (learned from the groups already named by subject) ----------
@@ -393,9 +581,15 @@ class Showing:
             if best[0] < .8 * sum(want.values()):
                 raise RuntimeError(f"{g['name']} is not open right now")
             self.wid = best[1]
+            name = osa('on run a\ntell application "Safari" to get name of window id ((item 1 of a) as integer)\nend run', self.wid)
+            uids = [u for u, active, title in ax_windows() if title == name and not active]
+            if len(uids) != 1:
+                raise RuntimeError(f"{g['name']}: could not tell its window apart")
+            self.uid = uids[0]
             return self.wid
-        for _, active, title in ax_windows():
+        for uid, active, title in ax_windows():
             if active == g["title"]:
+                self.uid = uid
                 ids = osa("""on run a
 tell application "Safari" to get id of every window whose name is (item 1 of a)
 end run""", title)
@@ -413,9 +607,9 @@ end run""", title)
             time.sleep(.2)
         else:
             raise RuntimeError("could not open a temporary Safari window")
-        self.wid, self.temp = new.pop(), True
+        self.wid, self.temp, self.uid = new.pop(), True, newu.pop()
         try:
-            ax("open", newu.pop(), g["title"])
+            ax("open", self.uid, g["title"])
             self.settle()
         except BaseException:
             self.__exit__()
@@ -512,6 +706,52 @@ def remove_tabs(group, items):
             if why:
                 print(f"  = left in {group['name']} ({why}): {title or url or '(empty)'}")
     return n
+
+
+def move_native(group, to, want, limit=None):
+    """Move tabs whose address passes want() with Safari's own Move to Tab Group. Returns how many."""
+    exe = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "apple/tabgroup-ax"
+    moved, names_as = 0, """on run a
+tell application "Safari" to set ns to name of every tab of window id ((item 1 of a) as integer)
+set o to ""
+repeat with n in ns
+  set o to o & "|" & n & linefeed
+end repeat
+return o
+end run"""
+    sh = Showing(group)
+    with sh as wid:
+        if sh.temp:                 # an empty tab in front: no real page gets loaded, and the group never runs dry
+            osa('on run a\ntell application "Safari"\nset w to window id ((item 1 of a) as integer)\n'
+                'set current tab of w to (make new tab at end of tabs of w)\nend tell\nend run', wid)
+            time.sleep(1)
+        misses = 0
+        while misses < 3 and (limit is None or moved < limit):
+            if busy():
+                print("Something started playing, so I stopped. Run the same command again to continue.")
+                break
+            us, ns = win_urls(wid), [x[1:] for x in osa(names_as, wid).split("\n") if x.startswith("|")]
+            if len(us) != len(ns):
+                misses += 1
+                continue
+            front = int(float(osa('on run a\ntell application "Safari" to get index of current tab of window id ((item 1 of a) as integer)\nend run', wid)))
+            idx = [i for i in range(len(us), 0, -1) if i != front and us[i - 1] != START and want(us[i - 1])]
+            idx = idx[:min(40, limit - moved if limit else 40)]
+            if not idx:
+                break
+            r = subprocess.run([str(exe), "move", sh.uid, to["title"]], input="".join(f"{i}\t{ns[i - 1]}\n" for i in idx),
+                               capture_output=True, text=True, timeout=300)
+            n = 0
+            for line in r.stdout.splitlines():
+                f = line.split("\t")
+                if f[0] == "moved":
+                    n += 1
+                    note("move", group, us[int(f[1]) - 1], ns[int(f[1]) - 1] + "  -> " + to["title"])
+            moved += n
+            misses = 0 if n else misses + 1
+            print(f"  {group['name']} -> {to['name']}: {moved} moved" + (f"   ({r.stderr.strip()})" if r.stderr.strip() else ""), flush=True)
+            time.sleep(.5)
+    return moved
 
 
 def with_pins(groups):
@@ -647,6 +887,10 @@ def main():
     cmd, rest = (a[0], a[1:]) if a else ("list", [])
     if cmd == "log":
         return print(LOG.read_text() if LOG.exists() else "Nothing has been changed yet.")
+    if cmd == "snapshot" and "--quiet" in rest:            # the automatic run: leave early when a recent one exists
+        newest = max((f.stat().st_mtime for f in SNAP.glob("*.json.gz")), default=0)
+        if time.time() - newest < 900:
+            return
     groups, tabs = load()
     with_pins(groups)
     short = lambda s, n: s if len(s) <= n else s[:n - 1] + "…"
@@ -683,6 +927,49 @@ def main():
             for t, _ in sorted(v, key=lambda x: x[0]["seen"], reverse=True):
                 print(f"  remove  {groups[t['gid']]['name']:<22} last used {t['seen'] or 'never'}")
         print(f"\n{len(S)} repeats of {len(by)} pages.")
+    elif cmd == "see":
+        OUT.mkdir(parents=True, exist_ok=True)
+        (OUT / "see.html").write_text(see(groups, tabs))
+        print(OUT / "see.html")
+        if show_page:
+            subprocess.run(["open", str(OUT / "see.html")])
+    elif cmd == "snapshot":
+        f = snapshot(groups, tabs, 900 if "--quiet" in rest else 0)
+        if "--quiet" not in rest:
+            print(f"{len(tabs)} tabs saved: {f}")
+    elif cmd == "lost":
+        L = vanished(tabs)
+        for x in L:
+            print(f"{x['snap']}  {short(x['place'], 20):<20}  {short(x['title'], 60):<60}  {x['url'][:120]}")
+        print(f"\n{len(L)} pages are in a snapshot but open nowhere now. Bring one back: tabgroups add <group> <url> --yes")
+    elif cmd in ("merge", "gather") and len(rest) > 1:
+        if cmd == "merge":
+            to, src, want = pick_group(groups, rest[0]), [pick_group(groups, x) for x in rest[1:]], lambda u: True
+        else:
+            name = [n for n, _, _ in SHELVES if n.startswith(rest[0].lower())]
+            if len(name) != 1:
+                sys.exit("Shelves: " + ", ".join(n for n, _, _ in SHELVES))
+            to, src = pick_group(groups, rest[1]), [g for g in groups.values() if g["pile"]]
+            ok = {t["url"] for t in tabs if shelf(t) == name[0]}
+            want = lambda u: u in ok
+        src = [g for g in src if g is not to]
+        if to["loose"] or to["pinned"] or any(g["pinned"] for g in src):
+            sys.exit("The target must be a named Tab Group, and pinned tabs stay put.")
+        for g in src:
+            print(f"  {g['name']} -> {to['name']}: {sum(t['kind'] != 'empty' and want(t['url']) for t in g['tabs'])} tabs")
+        if not yes:
+            return print("\nNothing changed. Add --yes to do it.")
+        if busy():
+            sys.exit("Something is playing on this Mac, so Safari was left alone. Run this again when it has finished.")
+        snapshot(groups, tabs)
+        ax("windows")                                  # builds the helper if needed
+        n = 0
+        for g in src:
+            try:
+                n += move_native(g, to, want, cap if "--max" in sys.argv else None)
+            except (RuntimeError, subprocess.TimeoutExpired) as e:
+                print(f"  ! {g['name']}: {e}")
+        print(f"{n} tabs moved into {to['name']}.")
     elif cmd == "doors":
         n = collections.Counter(host(t["url"]) for t in tabs)
         D = collections.defaultdict(list)

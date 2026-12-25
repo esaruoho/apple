@@ -76,7 +76,19 @@ assert K("https://a.org/x", "DDoS-Guard") == "deadend"
 # same page or not
 assert tg.key(A + "?utm_source=q") == tg.key(A)
 assert tg.key("https://mail.google.com/mail/u/0/#inbox/1") != tg.key("https://mail.google.com/mail/u/0/#inbox/2")
-assert tg.key("https://www.youtube.com/watch?v=Q&t=25s") == tg.key("https://m.youtube.com/watch?v=Q")
+assert tg.key("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=25s") == tg.key("https://m.youtube.com/watch?v=dQw4w9WgXcQ")
+Y = "dQw4w9WgXcQ"
+for u in ("https://youtu.be/%s", "https://youtu.be/%s?si=abc&t=9", "https://m.youtube.com/watch?v=%s&pp=x", "https://www.youtube.com/shorts/%s",
+          "https://www.youtube.com/live/%s?feature=share", "https://www.youtube.com/embed/%s", "https://www.youtube-nocookie.com/embed/%s",
+          "https://music.youtube.com/watch?v=%s", "https://www.google.com/url?q=https%%3A%%2F%%2Fyoutu.be%%2F%s",
+          "https://www.youtube.com/watch?list=PL1&v=%s&index=4", "https://consent.youtube.com/m?continue=https%%3A%%2F%%2Fwww.youtube.com%%2Fwatch%%3Fv%%3D%s"):
+    assert tg.key(u % Y) == "https://www.youtube.com/watch?v=" + Y, u
+assert tg.video("https://www.youtube.com/@Palsness") is None and tg.video("https://www.youtube.com/playlist?list=PL1") is None
+same = lambda a, b: tg.key(a) == tg.key(b)
+assert same("https://twitter.com/a/status/1", "https://x.com/a/status/1") and same("https://en.m.wikipedia.org/wiki/X", "https://en.wikipedia.org/wiki/X")
+assert same("http://arxiv.org/abs/2101.00001", "https://arxiv.org/pdf/2101.00001v2") and same("https://doi.org/10.1063/1.5", "https://sci-hub.ru/10.1063/1.5")
+assert not same("https://en.wikipedia.org/wiki/X", "https://fi.wikipedia.org/wiki/X") and not same("https://studio.youtube.com/", "https://youtube.com/")
+assert not same("http://127.0.0.1:8765/", "http://127.0.0.1:8000/")
 # the lock: line copied from a Mac playing Netflix in Safari, and one from an idle Mac
 assert tg.playing('pid 180(runningboardd): [0x1] 00:02:16 PreventUserIdleSystemSleep named: "app<com.apple.Safari>180-1:WebKit Media Playback"')
 assert not tg.playing('pid 118(powerd): [0x2] 01:05:58 PreventUserIdleSystemSleep named: "Powerd - Prevent sleep while display is on"')
@@ -86,7 +98,7 @@ assert sorted(x["id"] for x, _ in tg.surplus(g, t)) in ([2, 3], [2, 4])
 g, t = world(a=("pinned", [A]), b=("Local", [A, A]))
 assert [x["gid"] for x, _ in tg.surplus(g, t)] == [11, 11]
 # YouTube: the copy watched furthest stays
-V = "https://www.youtube.com/watch?v=Q"
+V = "https://www.youtube.com/watch?v=" + Y
 g, t = world(a=("477täbs", [V, V + "&t=1333s", V + "&t=1116s"]))
 assert {x["id"] for x, _ in tg.surplus(g, t)} == {1, 3}
 assert tg.ai_part("x\nAI Overview\nBecause.")[1].endswith("Because.") and tg.ai_part("AI Mode\nAll\nweb results") is None
@@ -108,4 +120,18 @@ REFUSE.add(B)
 mv = lambda u: dict(url=u, title="", gid=10, to=11)
 tg.carry_out(g, [mv(A), mv(B)])
 assert SAFARI[11] == [C, A] and SAFARI[10] == [B, C]
+# a window that vanishes is remembered; what this tool removed is not reported as lost
+tg.SNAP = Path(tempfile.mkdtemp())
+g, t = world(a=("Local", [A, B, C]), b=("Physics", [V]))
+assert tg.snapshot(g, t) == tg.snapshot(g, t)                     # unchanged: no second file
+left = [x for x in t if x["gid"] == 11]
+tg.LOG.write_text("")
+assert sorted(x["url"] for x in tg.vanished(left)) == [A, B, C]
+tg.note("remove", g[10], B)
+assert sorted(x["url"] for x in tg.vanished(left)) == [A, C]
+# shelves
+sh = lambda u: tg.shelf(dict(url=u, title="", kind=tg.kind(dict(url=u, title=""))))
+assert sh("https://chatgpt.com/c/1") == sh("https://ucalgary.academia.edu/x") == sh("https://www.researchgate.net/p") == "research"
+assert sh("https://web.archive.org/web/1/http://a.b") == sh("https://annas-archive.gl/md5/1") == "research"
+assert sh("https://youtu.be/" + Y) == "videos" and sh("file:///a.html") == "my own pages" and sh(A) == "everything else"
 print("tabgroups: all tests passed (fake Safari)")

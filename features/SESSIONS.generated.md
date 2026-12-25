@@ -248,4 +248,4 @@
 - Resume: `claude --resume 7a3b0e8b-524d-4821-a9db-6227a2c937b3`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/7a3b0e8b-524d-4821-a9db-6227a2c937b3.jsonl
 - Tooling touched: .githooks/pre-commit, INDEX.md, STATUS.md, gen-sessions.py, gen-status.py, print-card.py, report-card-stamp.sh
-- Cards touched (12): aimeat-roundtable.feature, apple-harness.feature, disk-valve.feature, filechat.feature, film.feature, find-my.feature, lens.feature, obsidian-process.feature, safari-hogs.feature, tab-hunt.feature, tabgroups.feature, transcript-vault-email-analysis.feature
+- Cards touched (14): aimeat-roundtable.feature, apple-harness.feature, disk-valve.feature, filechat.feature, film.feature, find-my.feature, lens.feature, notes-process.feature, obsidian-process.feature, safari-hogs.feature, session-checkpoint.feature, tab-hunt.feature, tabgroups.feature, transcript-vault-email-analysis.feature

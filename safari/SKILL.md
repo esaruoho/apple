@@ -9,6 +9,10 @@ Triggers: "too many tabs", "tab groups", "duplicate tabs", "clean up Safari", "w
 
 | Want | Run |
 |---|---|
+| See everything on one page | `bin/tabgroups see --open` (search box, by place, by shelf) |
+| "I closed the window and lost my tabs" | `bin/tabgroups lost` |
+| Combine groups | `bin/tabgroups merge <into> <from>… --yes` |
+| Put all research in one group | `bin/tabgroups gather research <group> --yes` (the group must exist) |
 | See all groups and piles | `bin/tabgroups` |
 | Why remove these repeats? | `bin/tabgroups dupes` (which copy stays, last-used dates) |
 | Front pages and inboxes | `bin/tabgroups doors` |
@@ -30,7 +34,10 @@ Triggers: "too many tabs", "tab groups", "duplicate tabs", "clean up Safari", "w
 4. **Search pages can hold AI answers.** AI Mode conversations are never offered for removal. Ordinary searches often
    carry an AI Overview that will come out different next time: save first.
 5. **Save the full tab list, do one, check, then the rest.** Compare before and after by tab id.
-6. Say what went wrong as plainly as what worked.
+6. **One page has many addresses.** Compare with `key()`, never raw text: youtu.be, Shorts, live, embeds, m., music.,
+   redirect links, AMP, x.com/twitter.com, arXiv and DOI copies. Found a new one? Add it to `SAME_HOST` or `unwrap()` and the tests.
+7. **Move with Safari's own Move to Tab Group** (`merge`, `gather`), not by reopening: nothing reloads, history stays.
+8. Say what went wrong as plainly as what worked.
 
 Details: [`wiki/concepts/safari-tabgroups.md`](../wiki/concepts/safari-tabgroups.md) ·
 [`safari-tab-power.md`](../wiki/concepts/safari-tab-power.md) · [`safari-export-schema.md`](../wiki/concepts/safari-export-schema.md)

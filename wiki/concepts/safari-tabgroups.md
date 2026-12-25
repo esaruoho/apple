@@ -41,6 +41,19 @@ is named by topic. Repeats across two subject groups are left alone: that is fil
 
 Used for real 2026-12-26: 30 empty tabs removed across the groups, then every tab compared by id.
 
+## Why tabs vanish
+A window's own tabs belong to no group. Switch that window to a Tab Group and they go out of sight; close it while
+the group is showing and they can go with it. Safari's recently-closed list may no longer have that window.
+- `bin/session-checkpoint` (runs after every Claude reply) also saves the tab list, at most every 15 minutes, to
+  `~/.local/state/tabgroups/snapshots/`. `tabgroups lost` lists pages in a snapshot that are open nowhere now.
+- Real cure: File ▸ *New Tab Group with N Tabs* turns the window's tabs into a group, which survives closing.
+
+## Moving without reloading
+A tab's context menu has *Move to Tab Group*, reachable by `AXShowMenu` on the tab (identifiers `MoveTabTo<name>TabGroupMenuItem`).
+The tab keeps its database id, history and sleep. About one second each. Safari rebuilds the tab bar after every move, so
+re-read it each time; accessibility may list tabs right to left. Tabs cannot be multi-selected this way.
+Making a new named group from the background did not work (picker and File menu both tried).
+
 ## Rules learned
 - **Changing a group opens a Safari window for a moment.** Never while someone is watching something.
   `tabgroups` refuses when `pmset -g assertions` shows `WebKit Media Playback` (type is

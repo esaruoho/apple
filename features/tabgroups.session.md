@@ -23,3 +23,8 @@ Esa: go ahead with Safari; remove the empty tabs safely; search tabs may hold AI
 repeats and front pages ("you need to sell me on what you're telling me"); make this a Safari skill inside the apple skill.
 - Claude's "68 empty tabs" was wrong: 30 were empty, the rest had a blank address column. Caught before removing any.
 - "You can search again" was wrong too: all three ordinary searches tested had an AI Overview.
+
+Later the same night, Esa: youtube.com is not the only YouTube address; merge the numbered piles and Untitled; "there should
+be some way for me to see this stuff"; research sites and AI chats in one research group; switching a window to a group and
+closing it loses the 580 loose tabs, "so tabgroups to me are feeling very hostile".
+- Built: see, merge, gather, snapshot, lost, and one-page-many-addresses matching.
