@@ -87,6 +87,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - [Desktop & Dock visibility from the command bar](#shell-toggles) — `shell-toggles.feature`
 - [Live Spotlight-style suggestions in AppleBar](#spotlight-suggestions) — `spotlight-suggestions.feature`
 - [tab-hunt — walk every Safari tab on one site, one at a time, in front](#tab-hunt) — `tab-hunt.feature`
+- [tabgroups - see, untangle and edit Safari's Tab Groups](#tabgroups) — `tabgroups.feature`
 - [A conveyed video yields a readable transcript and its analyses](#transcript-vault-email-analysis) — `transcript-vault-email-analysis.feature`
 - [Recover a wedged USB-C port without losing the work on the machine](#usb-port-revive) — `usb-port-revive.feature`
 - [One button for "Claude talks to me" (server + speech together)](#voicebox-speak-toggle) — `voicebox-speak-toggle.feature`
@@ -1852,6 +1853,27 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - Hunt — each tab in front for N seconds — `@built @untested`
 
 **Grade:** @built ×2 · @hw-verified ×1 · @untested ×1
+
+
+<a id="tabgroups"></a>
+## tabgroups - see, untangle and edit Safari's Tab Groups
+
+`features/tabgroups.feature` · [session](tabgroups.session.md)
+
+**Behaviour (8 scenarios):**
+
+- Look without touching Safari — `@built @hw-verified`
+- Switch a window to a named group with no keystrokes — `@built @hw-verified`
+- Add, remove, move, apply — `@built @sim-verified`
+- Remove truly empty tabs from real groups — `@built @hw-verified`
+- Save AI answers without closing any tab — `@built @hw-verified`
+- undo and move against the real Safari — `@built @untested`
+- Leave Safari alone while something plays — `@built @hw-verified`
+- File the remaining pages by subject — `@todo`
+
+**How it does it:** **Source files:** `bin/tabgroup-ax.swift`
+
+**Grade:** @built ×7 · @hw-verified ×5 · @sim-verified ×1 · @todo ×1 · @untested ×1
 
 
 <a id="transcript-vault-email-analysis"></a>

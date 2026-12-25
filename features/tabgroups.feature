@@ -22,8 +22,21 @@ Feature: tabgroups - see, untangle and edit Safari's Tab Groups
     And pinned tabs, the front tab and a group's only tab are never closed
     # cite: bin/tabgroups carry_out remove_tabs; bin/test-tabgroups
 
+  @built @hw-verified
+  Scenario: Remove truly empty tabs from real groups
+    When I apply the "empty" lines of a plan with --yes
+    Then only tabs Safari itself reports as its start page are closed
+    # 2026-12-26: 30 removed across 10 groups; every tab compared by id before and after
+    # cite: bin/tabgroups address remove_tabs
+
+  @built @hw-verified
+  Scenario: Save AI answers without closing any tab
+    When I run "tabgroups answers --max 3 --yes"
+    Then each answer is a file, and a conversation that fails to load is reported and retried
+    # cite: bin/tabgroups save_answers ai_part
+
   @built @untested
-  Scenario: The whole --yes path, and undo, against the real Safari
+  Scenario: undo and move against the real Safari
 
   @built @hw-verified
   Scenario: Leave Safari alone while something plays

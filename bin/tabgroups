@@ -7,7 +7,8 @@ LOOK (reads a snapshot of Safari's own database, touches nothing)
   tabgroups                      every group: tabs, repeats, last used
   tabgroups show <group>         the tabs in one group
   tabgroups find <words>         which group is that tab in?
-  tabgroups dupes [group]        repeated tabs, and which copy would stay
+  tabgroups dupes [group]        repeated tabs, which copy would stay, and when each was last used
+  tabgroups doors                front pages and inboxes, and how much you use each site
   tabgroups plan [--open]        a numbered list: REMOVE this tab from X, CREATE it in Y
 
 CHANGE (drives Safari itself, never its database; shows what it would do unless --yes)
@@ -15,6 +16,8 @@ CHANGE (drives Safari itself, never its database; shows what it would do unless 
   tabgroups remove <group> <url>... --yes
   tabgroups move <from> <to> <url>... --yes
   tabgroups apply <numbers|safe> [--max 25] --yes     carry out lines of the last plan
+  tabgroups answers [--max 5] --yes    save Google AI answers from search tabs to files
+                                 (loads copies in a window of its own; closes none of your tabs)
   tabgroups log                  everything this tool has added or removed
   tabgroups undo [N] --yes       reopen the last N removed tabs in their groups (default 1)
 
@@ -33,6 +36,7 @@ from safari_exporter import SAFARI_TABS_DB, canonicalize_url, open_ro  # noqa: E
 OUT = HERE.parent / "exported" / "tabgroups"          # gitignored: tabs are private
 LOG = Path.home() / ".local/state/tabgroups/log.jsonl"
 PILE = re.compile(r"^(\d+\s*t[aä]bs|untitled( \d+)?)$", re.I)  # named by size, not by subject
+START = "favorites://"                                # Safari's start page: a truly empty tab
 STUCK = ("ddos-guard", "just a moment", "checking your browser", "attention required")
 FEEDS = {"linkedin.com/feed", "facebook.com/home.php", "x.com/home", "forum.renoise.com/latest",
          "claude.ai/new", "youtube.com/feed/subscriptions", "github.com/notifications"}
@@ -60,8 +64,10 @@ def key(url):
 
 def kind(t):
     u, h = t["url"], host(t["url"])
-    if not u or u.startswith(("favorites:", "topsites:", "about:blank")):
+    if u == START:
         return "empty"
+    if not u:
+        return "unknown"          # Safari gives no address: say so, never call it empty
     s = urlsplit(u)
     path = s.path.rstrip("/")
     if any(x in t["title"].lower() for x in STUCK) or "/oauth/code/success" in path:
@@ -69,19 +75,32 @@ def kind(t):
     q = parse_qs(s.query)
     if (re.match(r"(.+\.)?google\.[a-z.]+$", h) and path == "/search") or \
        (h in ("duckduckgo.com", "bing.com", "youtube.com") and ("q" in q or "search_query" in q)):
-        return "search"
+        # udm=50 is Google's AI Mode: a written answer, often a whole conversation. Asking again
+        # gives a different answer, so these are never offered for removal.
+        return "ai" if "50" in q.get("udm", []) or "aimode" in h else "search"
     if s.scheme in ("http", "https") and not s.fragment and not s.query and \
        (not path or h + path in FEEDS or (h == "mail.google.com" and re.match(r"/mail/u/\d+$", path))):
         return "door"
     return "page"
 
 
-def last_visit(blob):
+def plist(blob):
     try:
-        d = plistlib.loads(blob).get("LastVisitTime")
-        return d.strftime("%Y-%m-%d") if d and d.year > 2001 else ""
+        return plistlib.loads(blob)
     except Exception:
-        return ""
+        return {}
+
+
+def last_visit(blob):
+    d = plist(blob).get("LastVisitTime")
+    return d.strftime("%Y-%m-%d") if d and d.year > 2001 else ""
+
+
+def address(url, title, extra):
+    """The url column is BLANK for local files and pages that never finished loading. Their real
+    address is LocalURL in extra_attributes. Blank does not mean empty."""
+    u = url or plist(extra).get("LocalURL") or ""
+    return START if u.startswith("favorites:") or (not u and title == "Start Page") else u
 
 
 def load():
@@ -90,11 +109,11 @@ def load():
     for gid, title in con.execute("select id,title from bookmarks where type=1 and subtype=0 and deleted=0 "
                                   "and id not in (0,1,3,4) order by id"):
         groups[gid] = dict(id=gid, title=title or "", tabs=[])
-    for i, p, title, url, attrs in con.execute(
-            "select id,parent,title,url,local_attributes from bookmarks "
+    for i, p, title, url, attrs, extra in con.execute(
+            "select id,parent,title,url,local_attributes,extra_attributes from bookmarks "
             "where type=0 and subtype=0 and deleted=0 order by parent,order_index"):
         if p in groups:
-            t = dict(id=i, gid=p, title=title or "", url=url or "", seen=last_visit(attrs))
+            t = dict(id=i, gid=p, title=title or "", url=address(url, title, extra), seen=last_visit(attrs))
             t["kind"], t["key"] = kind(t), key(t["url"])
             groups[p]["tabs"].append(t)
             tabs.append(t)
@@ -124,17 +143,21 @@ def surplus(groups, tabs):
     Copies in two different subject groups are both kept: that is filing, not clutter."""
     by = collections.defaultdict(list)
     for t in tabs:
-        if t["kind"] != "empty":
+        if t["kind"] not in ("empty", "unknown"):
             by[t["key"]].append(t)
 
     def rank(t):
         g = groups[t["gid"]]
         return 0 if g["pinned"] else 2 if g["pile"] else 1
+
+    def paused_at(t):          # YouTube's &t= is where you stopped watching: keep the furthest copy
+        m = re.search(r"[?&]t=(\d+)", t["url"])
+        return int(m[1]) if m and host(t["url"]) == "youtube.com" else 0
     out = []
     for ts in by.values():
         if len(ts) < 2:
             continue
-        ts = sorted(sorted(ts, key=lambda t: t["seen"], reverse=True), key=rank)
+        ts = sorted(sorted(ts, key=lambda t: (paused_at(t), t["seen"]), reverse=True), key=rank)
         kept = {}
         for t in ts:
             r = rank(t)
@@ -199,7 +222,8 @@ def make_plan(groups, tabs):
         lines.append(dict(id=t["id"], gid=t["gid"], url=t["url"], title=t["title"], seen=t["seen"],
                           why=why, note=note, safe=safe, to=to))
     for t, keep in surplus(groups, tabs):
-        add(t, "repeat", f"same page stays in {groups[keep['gid']]['name']}", safe=True)
+        add(t, "repeat", f"last used {t['seen'] or 'never'}; the copy in {groups[keep['gid']]['name']} stays"
+            f" (last used {keep['seen'] or 'never'})", safe=True)
     for t in tabs:
         if t["kind"] == "empty":
             add(t, "empty", "start page, nothing in it", safe=True)
@@ -210,9 +234,9 @@ def make_plan(groups, tabs):
     for t in tabs:
         if groups[t["gid"]]["pile"]:
             if t["kind"] == "search":
-                add(t, "search", "a search you can run again")
+                add(t, "search", "may hold an AI answer; `tabgroups answers` saves it")
             elif t["kind"] == "door" and (hosts[host(t["url"])] >= 5 or host(t["url"]).startswith("localhost")):
-                add(t, "door", "a site's front page or inbox")
+                add(t, "door", f"front page; you have {hosts[host(t['url'])]} tabs from this site")
     f = Filing(groups)
     cut, acc, cover = f.cutoff()
     if cut is not None:
@@ -232,7 +256,7 @@ def make_plan(groups, tabs):
 HEAD = {"repeat": ("Repeats", "The same page is open elsewhere. One copy stays."),
         "empty": ("Empty tabs", "Start pages with nothing in them."),
         "deadend": ("Dead ends", "Bot checks that never finished, and login pages that did their job."),
-        "search": ("Old questions", "Search result pages. The search can be run again."),
+        "search": ("Searches", "Search result pages. Many carry an AI Overview, and a new search may answer differently. Save first. AI Mode conversations are not listed: they stay."),
         "door": ("Front doors", "Home pages and inboxes of sites you use a lot. A bookmark does this job."),
         "file": ("Ready to file", "Pages in a pile that look like one of your subject groups.")}
 
@@ -323,24 +347,35 @@ def ax_windows():
 
 
 def win_ids():
-    return [int(x) for x in re.findall(r"\d+", osa('tell application "Safari" to get id of windows'))]
+    """Real windows only: a closed window can linger in Safari's list, hidden and with no tabs."""
+    return [int(x) for x in osa("""tell application "Safari"
+set o to ""
+repeat with w in windows
+  try
+    if (count tabs of w) > 0 then set o to o & (id of w) & linefeed
+  end try
+end repeat
+return o
+end tell""").split()]
 
 
 def win_urls(wid):
+    """Addresses of a window's tabs, in order. A start page reads as START, as in load()."""
     s = osa("""on run a
-tell application "Safari" to set us to URL of every tab of window id ((item 1 of a) as integer)
+tell application "Safari"
+  set us to URL of every tab of window id ((item 1 of a) as integer)
+  set ns to name of every tab of window id ((item 1 of a) as integer)
+end tell
 set o to ""
-repeat with u in us
-  set v to contents of u
+repeat with i from 1 to count us
+  set v to item i of us
   if v is missing value then set v to ""
-  set o to o & v & linefeed
+  if v is "" and item i of ns is "Start Page" then set v to "favorites://"
+  set o to o & "|" & v & linefeed
 end repeat
 return o
 end run""", wid)
-    # osa() strips trailing newlines, so empty tabs at the end must be counted back in
-    n = int(osa('on run a\ntell application "Safari" to count tabs of window id ((item 1 of a) as integer)\nend run', wid))
-    u = s.split("\n")
-    return (u + [""] * n)[:n]
+    return [START if x.startswith("|favorites:") else x[1:] for x in s.split("\n") if x]
 
 
 class Showing:
@@ -440,9 +475,10 @@ tell application "Safari"
   set w to window id ((item 1 of a) as integer)
   set k to (item 2 of a) as integer
   if (count tabs of w) < 2 then return "last"
-  if index of current tab of w is k then return "front"
+  if (item 4 of a) is "yours" and index of current tab of w is k then return "front"
   set v to URL of tab k of w
   if v is missing value then set v to ""
+  if v starts with "favorites:" or (v is "" and name of tab k of w is "Start Page") then set v to "favorites://"
   if v is not (item 3 of a) then return "moved"
   close tab k of w
   return "ok"
@@ -453,7 +489,9 @@ end run"""
 def remove_tabs(group, items):
     """Close one copy per item, taking the LAST copy first: pinned tabs sit at the front."""
     n = 0
-    with Showing(group) as wid:
+    sh = Showing(group)
+    with sh as wid:
+        whose = "ours" if sh.temp else "yours"       # the front tab is only protected in the user's windows
         pinned = collections.Counter(group.get("pins", []))
         for url, title in items:
             us = win_urls(wid)
@@ -462,7 +500,7 @@ def remove_tabs(group, items):
                 at = at[pinned[url]:]
             why = "no longer there"
             for i in reversed(at):
-                r = osa(CLOSE_AS, wid, i, url)
+                r = osa(CLOSE_AS, wid, i, url, whose)
                 if r == "ok":
                     note("remove", group, url, title)
                     n += 1
@@ -522,6 +560,77 @@ def numbers(spec, lines):
     return [x for x in lines if x["n"] in want]
 
 
+# ---------- saving AI answers ----------
+def question(t):
+    q = parse_qs(urlsplit(t["url"]).query)
+    return (q.get("q") or q.get("search_query") or [""])[0].strip()
+
+
+def ai_part(text):
+    """(kind, answer) from a Google results page, or None when it has no AI answer."""
+    for mark, name in (("AI Mode conversation:", "AI Mode conversation, as saved by Google"),
+                       ("\nAI Overview\n", "AI Overview, generated again when this was saved")):
+        if mark in text:
+            return name, text[text.index(mark):].strip()
+    return None
+
+
+def save_answers(groups, tabs, cap, yes):
+    out = OUT / "answers"
+    todo, seen = [], set()
+    for t in sorted(tabs, key=lambda t: t["kind"] != "ai"):          # conversations first
+        if t["kind"] in ("ai", "search") and "google." in host(t["url"]) and t["key"] not in seen:
+            seen.add(t["key"])
+            if not list(out.glob(f"{t['id']}-*.md")):
+                todo.append(t)
+    print(f"{sum(t['kind'] == 'ai' for t in todo)} AI Mode conversations and "
+          f"{sum(t['kind'] == 'search' for t in todo)} searches not saved yet.")
+    todo = todo[:cap]
+    if not yes:
+        for t in todo:
+            print(f"  {t['kind']:<7} {t['seen']}  {question(t)[:90]}")
+        return print("\nNothing loaded. Add --yes to save these.")
+    if busy():
+        sys.exit("Something is playing on this Mac, so Safari was left alone.")
+    out.mkdir(parents=True, exist_ok=True)
+    old = set(win_ids())
+    osa('tell application "Safari" to make new document')
+    time.sleep(1.5)
+    new = set(win_ids()) - old
+    if len(new) != 1:
+        raise RuntimeError("could not open a separate Safari window")
+    wid = new.pop()
+    read = 'on run a\ntell application "Safari" to get text of current tab of window id ((item 1 of a) as integer)\nend run'
+    try:
+        for t in todo:
+            osa("""on run a
+tell application "Safari" to set URL of current tab of window id ((item 1 of a) as integer) to (item 2 of a)
+end run""", wid, t["url"])
+            time.sleep(3)
+            text, end = "", time.time() + 14
+            while time.time() < end:                     # wait until the answer has stopped growing
+                now = osa(read, wid)
+                if len(now) > 500 and now == text and ai_part(now):
+                    break
+                text = now
+                time.sleep(1.5)
+            if "unusual traffic" in text:
+                return print("Google asked for a robot check. Stopped here; try again tomorrow.")
+            got = ai_part(text)
+            if not got and t["kind"] == "ai":       # it is a conversation, so this is a failure, not an absence
+                print(f"  {'NOT saved, will retry':<26} {question(t)[:70]}   (page said: {' '.join(text.split())[:80] or 'nothing'})")
+                continue
+            slug = re.sub(r"[^a-z0-9]+", "-", question(t).lower()).strip("-")[:60] or "search"
+            f = out / f"{t['id']}-{slug}.md"
+            f.write_text(f"# {question(t)}\n\n- Tab last used: {t['seen']}\n- Group: {groups[t['gid']]['name']}\n"
+                         f"- Saved: {time.strftime('%Y-%m-%d')}\n- Source: {got[0] if got else 'no AI answer seen on this page'}\n"
+                         f"- Address: {t['url']}\n\n{got[1] if got else ''}\n")
+            print(f"  {'saved ' + format(len(got[1]), ',') + ' characters' if got else 'no AI answer seen':<26} {question(t)[:70]}")
+    finally:
+        osa('on run a\ntell application "Safari" to close window id ((item 1 of a) as integer)\nend run', wid)
+    print(out)
+
+
 # ---------- commands ----------
 def main():
     a = sys.argv[1:]
@@ -570,10 +679,22 @@ def main():
             by[k["id"]].append((t, k))
         for v in sorted(by.values(), key=len, reverse=True):
             k = v[0][1]
-            print(f"\n{short(k['title'] or k['url'], 90)}\n  {k['url'][:120]}\n  stays in {groups[k['gid']]['name']}")
-            for g, n in collections.Counter(t["gid"] for t, _ in v).most_common():
-                print(f"  remove {n} from {groups[g]['name']}")
+            print(f"\n{short(k['title'] or k['url'], 90)}\n  {k['url'][:120]}\n  KEEP    {groups[k['gid']]['name']:<22} last used {k['seen'] or 'never'}")
+            for t, _ in sorted(v, key=lambda x: x[0]["seen"], reverse=True):
+                print(f"  remove  {groups[t['gid']]['name']:<22} last used {t['seen'] or 'never'}")
         print(f"\n{len(S)} repeats of {len(by)} pages.")
+    elif cmd == "doors":
+        n = collections.Counter(host(t["url"]) for t in tabs)
+        D = collections.defaultdict(list)
+        for t in tabs:
+            if t["kind"] == "door":
+                D[t["key"]].append(t)
+        for v in sorted(D.values(), key=len, reverse=True):
+            h = host(v[0]["url"])
+            print(f"{len(v):>3} open  {v[0]['url'][:60]:<60} last used {max(t['seen'] for t in v) or 'never':<11}"
+                  f"{n[h]:>4} tabs from this site")
+    elif cmd == "answers":
+        save_answers(groups, tabs, cap if "--max" in sys.argv else 5, yes)
     elif cmd == "plan":
         plan = make_plan(groups, tabs)
         OUT.mkdir(parents=True, exist_ok=True)

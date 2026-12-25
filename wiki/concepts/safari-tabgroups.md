@@ -12,9 +12,10 @@ Sort by what a tab is *for*, then by subject. Most of a big pile never needs fil
 | Kind | What it is | What to do |
 |---|---|---|
 | Repeat | same page open elsewhere | keep one copy |
-| Empty | start page | remove |
+| Empty | Safari start page (`favorites://`) | remove |
 | Dead end | stuck bot check, finished login | remove |
-| Old question | a search result page | remove; the search can be run again |
+| AI conversation | Google AI Mode (`udm=50`) | keep |
+| Search | a search result page, often with an AI Overview | save the answer, then decide |
 | Front door | home page or inbox of a much-used site | bookmark, remove |
 | Page | something to read or keep | file under a subject |
 
@@ -38,8 +39,7 @@ is named by topic. Repeats across two subject groups are left alone: that is fil
   (`SafariSwift.framework` actionsdata). Not used so far.
 - **Never write SafariTabs.db.** Safari has it open and iCloud syncs it.
 
-Verified on a real group 2026-12-25: opened, one test tab added, seen in the database, removed, group
-as before. The full `tabgroups --yes` path has only been run against the fake Safari.
+Used for real 2026-12-26: 30 empty tabs removed across the groups, then every tab compared by id.
 
 ## Rules learned
 - **Changing a group opens a Safari window for a moment.** Never while someone is watching something.
@@ -49,3 +49,12 @@ as before. The full `tabgroups --yes` path has only been run against the fake Sa
 - Pinned tabs come first in an ungrouped window and count as its tabs; remove from the end.
 - Create first, confirm, then remove the original.
 - A front page on a rarely used site may be the thing that was saved. Do not call it a front door.
+- **Blank `url` does not mean empty.** Local files and pages that never finished loading have a blank column and
+  their address in `extra_attributes.LocalURL`. The first version would have called 38 such tabs empty.
+- **Opening a group loads its front tab**, so that page can move on (a login page, an expired film). Old addresses
+  are in the saved list (`exported/tabgroups/all-tabs-*.json`).
+- **A closed window can linger** in Safari's list, hidden, with no tabs. Skip windows with no tabs.
+- **Sleeping tabs have no page process.** AppleScript's hidden `pid` property is 0 for them: 4 of 955 were awake.
+- **Google AI:** an AI Mode tab usually reloads its saved, dated conversation, but one from May came back
+  blank twice. An AI Overview is written again on each load.
+- YouTube `&t=` is where watching stopped; keep the furthest copy.

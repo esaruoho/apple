@@ -8,6 +8,9 @@
 # RESULT: Delivery record and compatibility seed are recorded by this card's git history.
 # WATCH: stream_section verify_panel candidates collect prepare_roster FM_MLX_NO_SSH
 # RESULT-LOG >>
+#   2026-12-26  direct-commit  touched: collect
+#   2026-12-25  direct-commit  touched: collect
+#   2026-12-21  direct-merge  merge 5c3a4162  touched: collect
 #   2026-12-19  direct-commit  touched: collect
 #   2026-12-16  direct-commit  touched: collect
 #   2026-12-14  direct-commit  touched: candidates

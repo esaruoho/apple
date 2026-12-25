@@ -17,3 +17,9 @@ figuring out of how the process should work".
 - After the message: no contact with Safari. Work continued on database snapshots and a fake Safari.
 - The first version of the playing check would have missed Netflix; fixed against the real pmset output.
 - Repeats turned out to be a small part. Search result pages are the largest removable kind.
+
+## 2026-12-26
+Esa: go ahead with Safari; remove the empty tabs safely; search tabs may hold AI results that matter; explain the
+repeats and front pages ("you need to sell me on what you're telling me"); make this a Safari skill inside the apple skill.
+- Claude's "68 empty tabs" was wrong: 30 were empty, the rest had a blank address column. Caught before removing any.
+- "You can search again" was wrong too: all three ordinary searches tested had an AI Overview.

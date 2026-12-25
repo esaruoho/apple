@@ -18,6 +18,7 @@ SAFARI, FRONT, REFUSE = {}, {}, set()
 
 
 class Showing:
+    temp = False
     def __init__(self, g): self.g = g
     def __enter__(self): return self.g["id"]
     def __exit__(self, *_): pass
@@ -31,7 +32,7 @@ def osa(script, *a, **k):
     assert script is tg.CLOSE_AS
     i = int(a[1])
     if len(w) < 2: return "last"
-    if FRONT.get(int(a[0])) == i: return "front"
+    if a[3] == "yours" and FRONT.get(int(a[0])) == i: return "front"
     if w[i - 1] != a[2]: return "moved"
     del w[i - 1]
     return "ok"
@@ -59,7 +60,14 @@ def world(**gs):
 K = lambda u, title="": tg.kind(dict(url=u, title=title))
 A, B, C = "https://a.org/x", "https://b.org/y", "https://c.org/z"
 # what kind of tab
-assert K("") == "empty"
+assert K("favorites://") == "empty" and K("") == "unknown"
+import plistlib
+X = lambda u: plistlib.dumps({"LocalURL": u})
+# 2026-12-26: 40-odd local pages have a blank url column and were nearly called empty
+assert tg.address("", "Chapter 24", X("file:///a/b.html")) == "file:///a/b.html"
+assert tg.address("", "Start Page", X("favorites://")) == tg.START == tg.address("", "Start Page", None)
+assert tg.address("", "Untitled", None) == ""
+assert K("https://www.google.com/search?q=why+lenz&udm=50") == "ai"
 assert K("https://www.google.com/search?q=mu") == "search" == K("https://www.youtube.com/results?search_query=x")
 assert K("https://www.google.com/maps/place/x") == "page" == K(A)
 assert K("https://daringfireball.net/") == "door" == K("https://mail.google.com/mail/u/0/")
@@ -77,12 +85,20 @@ g, t = world(a=("Physics", [A]), b=("477täbs", [A, B, B]), c=("Music", [A]))
 assert sorted(x["id"] for x, _ in tg.surplus(g, t)) in ([2, 3], [2, 4])
 g, t = world(a=("pinned", [A]), b=("Local", [A, A]))
 assert [x["gid"] for x, _ in tg.surplus(g, t)] == [11, 11]
+# YouTube: the copy watched furthest stays
+V = "https://www.youtube.com/watch?v=Q"
+g, t = world(a=("477täbs", [V, V + "&t=1333s", V + "&t=1116s"]))
+assert {x["id"] for x, _ in tg.surplus(g, t)} == {1, 3}
+assert tg.ai_part("x\nAI Overview\nBecause.")[1].endswith("Because.") and tg.ai_part("AI Mode\nAll\nweb results") is None
 # removing takes the last copy, never a pinned one, never the front tab, never the last tab
 g, t = world(p=("pinned", [A]), a=("Local", [A, B, A, C]))      # position 1 is the pinned A
 assert tg.remove_tabs(g[11], [(A, ""), (A, "")]) == 1 and SAFARI[11] == [A, B, C]
 FRONT[10] = 2
 g, t = world(a=("X", [A, B]))
 assert tg.remove_tabs(g[10], [(B, "")]) == 0 and SAFARI[10] == [A, B]
+Showing.temp = True
+assert tg.remove_tabs(g[10], [(B, "")]) == 1 and SAFARI[10] == [A]
+Showing.temp = False
 FRONT.clear()
 g, t = world(a=("X", [A]))
 assert tg.remove_tabs(g[10], [(A, "")]) == 0 and SAFARI[10] == [A]

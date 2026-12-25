@@ -132,6 +132,7 @@ Regenerate: `python3 bin/gen-skill-indexes.py`
 `file-to-text` — file-to-text <path> — extract plain text from a file so a text-only LLM can — `bin/file-to-text`
 `filechat` — (no description) — `bin/filechat`
 `filee` — launch Filee.app into a folder (the files-as-boxes viewer, convey ladder rung 1). — `bin/filee`
+`film` — (no description) — `bin/film`
 `finances` — one word for the whole finances flow. — `bin/finances`
 `find-device` — the ONE body behind every find<key> command. The key comes from the name it — `bin/find-device`
 `find-my` — open Find My on a given tab. That is the WHOLE job, and it is the whole job — `bin/find-my`
@@ -384,6 +385,7 @@ Regenerate: `python3 bin/gen-skill-indexes.py`
 `swiftgen` — (no description) — `bin/swiftgen`
 `syncthing-nudge` — (no description) — `bin/syncthing-nudge`
 `tab-hunt` — (no description) — `bin/tab-hunt`
+`tabgroups` — (no description) — `bin/tabgroups`
 `tag` — (no description) — `bin/tag`
 `tag-asobjc-full.applescript` — tag-asobjc-full.applescript — `bin/tag-asobjc-full.applescript`
 `tag-asobjc.applescript` — tag-asobjc.applescript — `bin/tag-asobjc.applescript`
@@ -397,6 +399,7 @@ Regenerate: `python3 bin/gen-skill-indexes.py`
 `tagpages` — list every isolate job waiting on ONE human ear. — `bin/tagpages`
 `terminal-session-titles` — (no description) — `bin/terminal-session-titles`
 `test-latex2unicode` — (no description) — `bin/test-latex2unicode`
+`test-tabgroups` — (no description) — `bin/test-tabgroups`
 `test-vault-tools.sh` — end-to-end smoke for the vault + apple ML toolchain. — `bin/test-vault-tools.sh`
 `test-wav-paths.py` — (no description) — `bin/test-wav-paths.py`
 `text-to-pdf` — render text/markdown to a paginated US-Letter PDF (pure Core Text, — `bin/text-to-pdf`
