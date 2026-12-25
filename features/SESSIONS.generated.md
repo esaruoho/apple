@@ -196,7 +196,7 @@
 - Tooling touched: INDEX.md
 - Cards touched (4): filechat.feature, iphonemirror-rotated-live-mirror.feature, lens.feature, obsidian-process.feature
 
-### `dc5c63d8-e236-4e2f-b021-3efd9a8c7331`  (2026-12-19 → 2026-12-23)
+### `dc5c63d8-e236-4e2f-b021-3efd9a8c7331`  (2026-12-19 → 2026-12-24)
 - Resume: `claude --resume dc5c63d8-e236-4e2f-b021-3efd9a8c7331`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/dc5c63d8-e236-4e2f-b021-3efd9a8c7331.jsonl
 - Tooling touched: INDEX.md, STATUS.md, cards.conf, gen-sessions.py, gen-status.py, print-card.py
@@ -208,7 +208,7 @@
 - Tooling touched: INDEX.md
 - Cards touched (3): filechat.feature, lens.feature, obsidian-process.feature
 
-### `ebe24e72-7c34-4bc7-99ea-147a93f22aad`  (2026-12-20 → 2026-12-21)
+### `ebe24e72-7c34-4bc7-99ea-147a93f22aad`  (2026-12-20 → 2026-12-25)
 - Resume: `claude --resume ebe24e72-7c34-4bc7-99ea-147a93f22aad`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/ebe24e72-7c34-4bc7-99ea-147a93f22aad.jsonl
 - Tooling touched: INDEX.md, STATUS.md, cards.conf, gen-sessions.py, gen-status.py, print-card.py

@@ -31,6 +31,12 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>CFBundleIconFile</key><string>SpittingImage</string>
     <key>NSMicrophoneUsageDescription</key><string>Spitting Image listens only while the mic button is on, so you can speak your question.</string>
     <key>NSSpeechRecognitionUsageDescription</key><string>Your spoken question is turned into text on this Mac.</string>
+    <key>NSAppTransportSecurity</key><dict>
+        <key>NSExceptionDomains</key><dict>
+            <key>cloudcitymacmini</key><dict><key>NSExceptionAllowsInsecureHTTPLoads</key><true/></dict>
+            <key>cloudcity</key><dict><key>NSExceptionAllowsInsecureHTTPLoads</key><true/></dict>
+        </dict>
+    </dict>
     <key>NSHumanReadableCopyright</key><string>Apple skill — esaruoho/apple</string>
 </dict>
 </plist>

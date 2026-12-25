@@ -192,7 +192,9 @@ final class Studio: ObservableObject {
         clearVideoObservers()
         guard !videoQueue.isEmpty else { finishVideo(); return }
         let c = videoQueue.removeFirst()
-        let item = AVPlayerItem(url: URL(fileURLWithPath: c.path))
+        // a local file, or a stream (the full film from the Mini's film-serve, or the YouTube original)
+        let url = c.path.hasPrefix("http") ? URL(string: c.path)! : URL(fileURLWithPath: c.path)
+        let item = AVPlayerItem(url: url)
         let pl = video ?? AVPlayer()
         pl.replaceCurrentItem(with: item)
         video = pl
