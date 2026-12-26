@@ -517,7 +517,7 @@ def locked():
 def playing(report):
     """Safari's player shows up as 'WebKit Media Playback'; other players hold the display awake."""
     for line in report.splitlines():
-        if "named:" in line and ("Media Playback" in line or "audio-out" in line or
+        if "named:" in line and "(caffeinate)" not in line and ("Media Playback" in line or "audio-out" in line or
                                  re.search(r"\) ?: .*(NoDisplaySleepAssertion|PreventUserIdleDisplaySleep) ", line)):
             return True
     return False

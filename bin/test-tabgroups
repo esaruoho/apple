@@ -91,6 +91,7 @@ assert not same("https://en.wikipedia.org/wiki/X", "https://fi.wikipedia.org/wik
 assert not same("http://127.0.0.1:8765/", "http://127.0.0.1:8000/")
 # the lock: line copied from a Mac playing Netflix in Safari, and one from an idle Mac
 assert tg.playing('pid 180(runningboardd): [0x1] 00:02:16 PreventUserIdleSystemSleep named: "app<com.apple.Safari>180-1:WebKit Media Playback"')
+assert not tg.playing('pid 9(caffeinate): [0x3] 00:00:01 PreventUserIdleDisplaySleep named: "caffeinate command-line tool"')
 assert not tg.playing('pid 118(powerd): [0x2] 01:05:58 PreventUserIdleSystemSleep named: "Powerd - Prevent sleep while display is on"')
 # which copy stays: subject over pile, both subjects kept, pinned over all, always one survivor
 g, t = world(a=("Physics", [A]), b=("477täbs", [A, B, B]), c=("Music", [A]))
