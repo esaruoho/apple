@@ -87,7 +87,7 @@
 | screen-audio-record | 20 | ✗ | — | ✓ | @built @hw-verified @note @untested |
 | secret-scan | 5 | ✗ | — | ✓ | @hw-verified @note |
 | sesh | 11 | ✗ | — | ✓ | @built @hw-verified @todo @untested |
-| session-checkpoint | 8 | ✗ | — | ✓ | @built @hw-verified @sim-verified @todo @untested |
+| session-checkpoint | 10 | ✗ | — | ✓ | @built @hw-verified @sim-verified @todo |
 | sessions-mouse | 5 | ✗ | — | ✓ | @built @hw-verified @sim-verified @untested |
 | shell-toggles | 3 | ✗ | — | — | @built @verified |
 | spotlight-suggestions | 5 | ✗ | — | — | @built @note @verified |

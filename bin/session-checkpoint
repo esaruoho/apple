@@ -17,6 +17,9 @@ Usage:
                                 then run `sestit` to name the Terminal tabs
   session-checkpoint restore --in Terminal|iTerm2   force every session into one app
   session-checkpoint restore --dry-run
+  session-checkpoint restore --from FILE   use this snapshot, not the last one before boot
+                                (after several reboots in a row the last one is nearly empty)
+  session-checkpoint restore --limit N     open only the first N (test one, then the rest)
 
 Doc: wiki/concepts/windowserver-watchdog-logout.md
 Card: features/session-checkpoint.feature
@@ -446,8 +449,8 @@ def title_tabs(restored):
         print(f"sestit failed (exit {rc}); sessions are restored, run `sestit` by hand")
 
 
-def restore(dry, force_app=None):
-    s = load(before_boot=True)
+def restore(dry, force_app=None, src=None, limit=None):
+    s = json.loads(Path(src).expanduser().read_text()) if src else load(before_boot=True)
     if not s:
         print(f"no checkpoint saved yet ({OUT / 'latest.json'} does not exist) — run `session-checkpoint` first")
         return
@@ -458,6 +461,8 @@ def restore(dry, force_app=None):
             seen.add(key)
             todo.append(r)
     print(f'snapshot {s["savedAt"]}: {len(todo)} to restore ({len(s["sessions"])-len(todo)} already running)')
+    if limit is not None:
+        todo = todo[:limit]
     for r in todo:
         # TERM=ansi (from a Terminal profile) garbles every TUI: force a real one.
         cmd = f'unset COLORTERM COLORFGBG; export TERM=xterm-256color; cd {json.dumps(r["cwd"])} && {resume_cmd(r)}'
@@ -499,6 +504,8 @@ if __name__ == "__main__":
         show()
     elif a[0] == "restore":
         force = a[a.index("--in") + 1] if "--in" in a else None
-        restore("--dry-run" in a, force)
+        src = a[a.index("--from") + 1] if "--from" in a else None
+        limit = int(a[a.index("--limit") + 1]) if "--limit" in a else None
+        restore("--dry-run" in a, force, src, limit)
     else:
         print(__doc__)

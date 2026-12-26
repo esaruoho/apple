@@ -106,6 +106,7 @@ Regenerate: `python3 bin/gen-skill-indexes.py`
 `dictation-commands-port-audit.py` — (no description) — `bin/dictation-commands-port-audit.py`
 `dictation-commands-to-shortcuts.py` — (no description) — `bin/dictation-commands-to-shortcuts.py`
 `dictation-commands-vocal-shortcuts-import.py` — (no description) — `bin/dictation-commands-vocal-shortcuts-import.py`
+`disk-drain-watch` — (no description) — `bin/disk-drain-watch`
 `disk-overview` — (no description) — `bin/disk-overview`
 `disk-valve` — (no description) — `bin/disk-valve`
 `dock` — (no description) — `bin/dock`

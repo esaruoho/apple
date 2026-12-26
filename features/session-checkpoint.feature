@@ -18,8 +18,16 @@ Feature: Every AI CLI session comes back after a restart, Antigravity (agy) incl
   Scenario: no snapshot yet gives a message instead of a crash
   @built @hw-verified
   Scenario: the old name claude-checkpoint still works (symlink; the Stop hook in ~/.claude/settings.json uses it)
-  @built @untested
+  @built @hw-verified
   Scenario: restore still ends by running sestit to name the Terminal tabs
-    # code carried over unchanged from main in the merge; not rerun after it
+    # seen in the 2026-12-26 restore
   @todo
   Scenario: an agy tab that never had a message has no ID, so it reopens as a new, empty chat
+  @built @hw-verified
+  Scenario: after several reboots in a row, restore can use an older, fuller snapshot
+    Given the last snapshot before this boot holds 1 session and an earlier one holds 33
+    When `restore --from <snapshot> --limit 1` runs, then `restore --from <snapshot>`
+    Then one session opens as a test, then the rest, with none opened twice
+    # 2026-12-26: 32 reopened, 34 live in total, 0 duplicates
+  @todo
+  Scenario: plain restore notices by itself that an earlier snapshot today was much fuller

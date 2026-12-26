@@ -34,7 +34,9 @@ When Esa boots the apple skill in this repo after a restart / freeze and says **
 run `bin/session-checkpoint restore --dry-run`, then `bin/session-checkpoint restore`, then verify with
 `--dry-run` that it says "0 to restore". `restore` finishes by running `sestit` itself (names the
 Terminal tabs after their sessions); if its output says some sessions weren't up yet, run `bin/sestit` again. It reopens every session (Claude, Antigravity/agy, Codex, Gemini, Copilot, aider, opencode) from the last snapshot taken BEFORE this
-boot (Terminal.app or iTerm2). Snapshots are saved automatically by a Stop hook in `~/.claude/settings.json`
+boot (Terminal.app or iTerm2). **Several reboots in a row** leave
+that last snapshot nearly empty, so "0 to restore" can be wrong: look for a fuller one in `~/.claude/checkpoints/`
+and use `restore --from <file> --limit 1`, then `restore --from <file>`. Snapshots are saved automatically by a Stop hook in `~/.claude/settings.json`
 after every Claude reply. Background: `wiki/concepts/windowserver-watchdog-logout.md` ("the HID Stall").
 
 **"mac stalled again" / "stalled again"** → run `bin/session-checkpoint stalled`. It decides for itself:
