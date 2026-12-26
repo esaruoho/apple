@@ -8,7 +8,7 @@
 > Metadata only -- no conversation content is copied into the repo. The list
 > reflects the machine it was generated on (transcripts are local).
 
-**47 card conversations** plugged in:
+**48 card conversations** plugged in:
 
 ### `8e489c04-0f53-4c8c-877a-b36fc1407f95`  (2026-11-24 → 2026-11-27)
 - Resume: `claude --resume 8e489c04-0f53-4c8c-877a-b36fc1407f95`
@@ -277,7 +277,7 @@
 ### `a8b910de-667a-4e7f-9fae-c46593b69696`  (2026-12-26)
 - Resume: `claude --resume a8b910de-667a-4e7f-9fae-c46593b69696`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/a8b910de-667a-4e7f-9fae-c46593b69696.jsonl
-- Tooling touched: .githooks/pre-commit, INDEX.md
+- Tooling touched: .githooks/pre-commit, INDEX.md, STATUS.md, gen-sessions.py, gen-status.py, print-card.py
 - Cards touched (8): aimeat-roundtable.feature, apple-harness.feature, disk-valve.feature, filechat.feature, lens.feature, obsidian-process.feature, session-checkpoint.feature, transcript-vault-email-analysis.feature
 
 ### `aca32211-62af-470b-985d-516b8ca44efe`  (2026-12-26)
@@ -285,3 +285,9 @@
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/aca32211-62af-470b-985d-516b8ca44efe.jsonl
 - Tooling touched: .githooks/pre-commit, INDEX.md
 - Cards touched (8): aimeat-roundtable.feature, apple-harness.feature, disk-valve.feature, filechat.feature, lens.feature, obsidian-process.feature, session-checkpoint.feature, transcript-vault-email-analysis.feature
+
+### `c8d1eca7-de68-4d95-9391-9504ce0f560d`  (2026-12-26)
+- Resume: `claude --resume c8d1eca7-de68-4d95-9391-9504ce0f560d`
+- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/c8d1eca7-de68-4d95-9391-9504ce0f560d.jsonl
+- Tooling touched: .githooks/pre-commit, INDEX.md
+- Cards touched (9): aimeat-roundtable.feature, apple-energy.feature, apple-harness.feature, disk-valve.feature, filechat.feature, findterm-tui.feature, lens.feature, obsidian-process.feature, transcript-vault-email-analysis.feature

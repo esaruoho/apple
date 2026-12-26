@@ -31,3 +31,24 @@ Feature: findterm (TUI by default) — click a terminal tab to jump to it
   @hw-verified
   Scenario: renders cleanly in both Terminal.app and iTerm2
     # screenshot check 2026-12-11, analysis/tui-rulebook-audit-2026-12-11.md
+
+
+  # Session 2026-12-26: features/findterm-tui.session.md
+  @sim-verified
+  Scenario: Ctrl-C quits at once, even while tabs are still being read
+    Given App.load() runs core.collect() in a background thread
+    When I press Ctrl-C (or Esc) during the read
+    Then findterm quits and restores the terminal, and stops its own osascript child
+    # pty test 2026-12-26: before 8.45s, after 0.03s
+
+  @sim-verified
+  Scenario: Ctrl-C quits when the terminal sends extended key codes
+    Given plain_key() decodes kitty ESC[99;5u and xterm ESC[27;5;99~
+    Then both quit like a plain Ctrl-C
+    # pty test 2026-12-26: kitty form never exited before; both 0.03s after
+
+  @sim-verified
+  Scenario: the query can be corrected while tabs are being read
+    When I start `findterm korn` and retype it to "kron" during the read
+    Then the finished read shows the matches for "kron"
+    And pressing down on an empty list does not crash

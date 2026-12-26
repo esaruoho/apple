@@ -593,17 +593,20 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 <a id="findterm-tui"></a>
 ## findterm (TUI by default) — click a terminal tab to jump to it
 
-`features/findterm-tui.feature`
+`features/findterm-tui.feature` · [session](findterm-tui.session.md)
 
-**Behaviour (5 scenarios):**
+**Behaviour (8 scenarios):**
 
 - tabs are read once, then filtering is live and in-memory — `@sim-verified`
 - clicking a result row jumps to that tab — `@built @untested`
 - the findterm CLI keeps working after the refactor — `@built`
 - the TUI uses colours the current terminal can draw — `@sim-verified`
 - renders cleanly in both Terminal.app and iTerm2 — `@hw-verified`
+- Ctrl-C quits at once, even while tabs are still being read — `@sim-verified`
+- Ctrl-C quits when the terminal sends extended key codes — `@sim-verified`
+- the query can be corrected while tabs are being read — `@sim-verified`
 
-**Grade:** @built ×2 · @hw-verified ×1 · @sim-verified ×2 · @untested ×1
+**Grade:** @built ×2 · @hw-verified ×1 · @sim-verified ×5 · @untested ×1
 
 
 <a id="fleet-identity-and-view"></a>

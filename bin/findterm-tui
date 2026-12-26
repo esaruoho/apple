@@ -2,8 +2,10 @@
 """findterm-tui — the 2026 TUI of `findterm`: type to search every open
 Terminal/iTerm2 tab, CLICK a result to jump there.
 
-All tabs are read ONCE at start (one osascript dump + Claude transcripts);
-after that, filtering is in-memory and live on every keystroke.
+All tabs are read ONCE at start, in the background (one osascript dump + Claude
+transcripts), so you can retype the query or quit while it reads; after that,
+filtering is in-memory and live on every keystroke.
+Report card: features/findterm-tui.feature
 
 Mouse:  click a result      → jump to that tab (soft red blink)
         wheel               → scroll the list
@@ -15,7 +17,7 @@ Stays open after a jump (so you can hop on); add --exit to quit on jump.
 
 Usage: findterm [--exit] [words…]      (findterm -l words… = plain list, no TUI)
 """
-import os, sys, time, shutil, select, termios, tty
+import os, re, subprocess, sys, time, shutil, select, termios, threading, tty
 import importlib.util
 from importlib.machinery import SourceFileLoader
 
@@ -47,15 +49,31 @@ class App:
         s.cur = s.top = 0
         s.msg = ""
         s.flash = None   # (hit index, until) — highlight after a click
+        s.loader = None  # background read; the terminal is raw, so a blocking read would eat ^C
+        s.result = None  # (tabs, message) handed over by the loader
 
     def load(s):
-        s.msg = "reading all tabs…"; s.render()
+        if s.loader: return
+        s.msg = "reading all tabs…  (keep typing, or ^C to quit)"
         t0 = time.time()
-        s.tabs = core.collect()
-        s.msg = f"{len(s.tabs)} tabs read in {time.time() - t0:.1f}s"
-        if core.WARNINGS:
-            s.msg += "  ⚠ " + " · ".join(core.WARNINGS)
-        s.refilter()
+
+        def work():
+            try:
+                tabs = core.collect()
+                msg = f"{len(tabs)} tabs read in {time.time() - t0:.1f}s"
+                if core.WARNINGS:
+                    msg += "  ⚠ " + " · ".join(core.WARNINGS)
+                s.result = (tabs, msg)
+            except BaseException as e:   # show it; keep whatever tabs we already had
+                s.result = (s.tabs, f"⚠ couldn't read tabs: {e}")
+        s.loader = threading.Thread(target=work, daemon=True)
+        s.loader.start()
+
+    def poll(s):
+        """Main thread: take the loader's result once it is ready."""
+        if s.result:
+            (s.tabs, s.msg), s.result, s.loader = s.result, None, None
+            s.refilter()
 
     def refilter(s):
         q = s.query.split()
@@ -82,7 +100,8 @@ class App:
         o.append(f"{LINE}{'─' * W}{RST}\n")
         o.append(f" {BLUE}🔎 {RST}{BOLD}{TXT}{s.query}{RST}{BLUE}▏{RST}\033[K\n")
         n = len(s.hits)
-        o.append(f" {SUB}{n} match{'es' if n != 1 else ''}  {s.msg}{RST}\033[K\n")
+        count = "" if s.loader and not s.tabs else f"{n} match{'es' if n != 1 else ''}  "
+        o.append(f" {SUB}{count}{s.msg}{RST}\033[K\n")
         for k in range(per):
             i = s.top + k
             if i >= n:
@@ -124,7 +143,7 @@ class App:
     def mouse(s, b, x, y, press):
         _, _, per = s.size()
         if b == 64: s.cur = max(0, s.cur - 1); return        # wheel up
-        if b == 65: s.cur = min(len(s.hits) - 1, s.cur + 1); return
+        if b == 65: s.cur = max(0, min(len(s.hits) - 1, s.cur + 1)); return
         if b == 0 and press and y > TOP:
             i = s.top + (y - TOP - 1) // ROWS_PER_HIT
             if i < len(s.hits) and (y - TOP - 1) // ROWS_PER_HIT < per:
@@ -134,14 +153,28 @@ class App:
         _, _, per = s.size()
         if k in ("\x1b", "\x03"): raise SystemExit
         elif k in ("\x1b[A",): s.cur = max(0, s.cur - 1)
-        elif k in ("\x1b[B",): s.cur = min(len(s.hits) - 1, s.cur + 1)
+        elif k in ("\x1b[B",): s.cur = max(0, min(len(s.hits) - 1, s.cur + 1))
         elif k == "\x1b[5~": s.cur = max(0, s.cur - per)
-        elif k == "\x1b[6~": s.cur = min(len(s.hits) - 1, s.cur + per)
+        elif k == "\x1b[6~": s.cur = max(0, min(len(s.hits) - 1, s.cur + per))
         elif k in ("\r", "\n"): s.jump(s.cur)
         elif k == "\x12": s.load()
         elif k in ("\x7f", "\x08"): s.query = s.query[:-1]; s.refilter()
         elif k == "\x15": s.query = ""; s.refilter()
         elif len(k) == 1 and k.isprintable(): s.query += k; s.refilter()
+
+
+def plain_key(seq):
+    """Ctrl/Esc keys in the extended encodings (kitty ESC[99;5u, xterm ESC[27;5;99~) → plain byte.
+    A program that died in this tab can leave that mode on; ^C must still quit."""
+    m = re.fullmatch(r"\x1b\[(\d+)(?:;(\d+))?u", seq)
+    code, mod = (m[1], m[2]) if m else (None, None)
+    if not m:
+        m = re.fullmatch(r"\x1b\[27;(\d+);(\d+)~", seq)
+        if not m: return seq
+        mod, code = m[1], m[2]
+    code, bits = int(code), int(mod or 1) - 1
+    if bits & 4 and 97 <= code <= 122: return chr(code - 96)
+    return chr(code) if code in (8, 13, 27, 127) else seq
 
 
 def read_input(fd):
@@ -162,7 +195,7 @@ def read_input(fd):
             return [("mouse", int(bt), int(x), int(y), seq[-1:] == b"M")]
         except ValueError:
             return []
-    return [("key", seq.decode(errors="replace"))]
+    return [("key", plain_key(seq.decode(errors="replace")))]
 
 
 def main():
@@ -177,7 +210,8 @@ def main():
         tty.setraw(fd)
         app.load(); app.render()
         while True:
-            if select.select([fd], [], [], 0.3)[0]:
+            app.poll()
+            if select.select([fd], [], [], 0.1 if app.loader else 0.3)[0]:
                 for ev in read_input(fd):
                     if ev[0] == "key": app.key(ev[1])
                     else: app.mouse(*ev[1:])
@@ -189,6 +223,8 @@ def main():
     finally:
         termios.tcsetattr(fd, termios.TCSADRAIN, old)
         sys.stdout.write("\033[?1006l\033[?1000l\033[?25h\033[?1049l"); sys.stdout.flush()
+        if app.loader:   # quit mid-read: stop our own osascript/ps child too
+            subprocess.run(["pkill", "-P", str(os.getpid())], capture_output=True)
     if err:   # never let an error vanish with the alt screen
         sys.exit(f"findterm: {err}")
 

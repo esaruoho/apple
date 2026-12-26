@@ -48,6 +48,10 @@ Do the expensive part (osascript dumps, transcript reads) **once** at start; eve
 then filters in memory. Offer a key (^R) to re-read. A TUI that re-runs osascript per keystroke
 is unusable.
 
+**Never block the key loop.** In raw mode Ctrl-C is just a byte you must read, so a slow read on
+the main thread makes the TUI impossible to quit (findterm, 2026-12-26). Run it in a background
+thread. Also accept the extended encodings of Ctrl-C (`ESC[99;5u`, `ESC[27;5;99~`).
+
 ## 7. Another TUI's screen is not its history
 
 Claude Code and other TUIs redraw in place, so a tab's scrollback holds almost nothing of them.
