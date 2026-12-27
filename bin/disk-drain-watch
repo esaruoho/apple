@@ -1,0 +1,85 @@
+#!/usr/bin/python3
+"""disk-drain-watch: catch what is eating free space, while it happens. Read-only.
+
+  disk-drain-watch [minutes]        your own processes only (default 20)
+  sudo disk-drain-watch [minutes]   also system processes, Spotlight's index, deleted-but-open files
+
+Samples every 5 s. A drop of 2 GB or more since the last capture records who wrote,
+which big files are open, and the size of system folders. Never deletes or stops anything.
+Log: ~/Library/Logs/disk-drain-watch[-root].log (survives a reboot).
+"""
+import ctypes, os, pwd, shutil, subprocess, sys, time
+from concurrent.futures import ThreadPoolExecutor
+
+ROOT = os.geteuid() == 0
+USER = os.environ.get("SUDO_USER") or pwd.getpwuid(os.getuid()).pw_name
+LOG = f"{pwd.getpwnam(USER).pw_dir}/Library/Logs/disk-drain-watch{'-root' if ROOT else ''}.log"
+VOL = "/System/Volumes/Data"
+DIRS = [VOL + "/" + d for d in (".Spotlight-V100", ".DocumentRevisions-V100", ".fseventsd", ".PreviousSystemInformation")] + \
+       ["/private/var/folders", "/private/var/db", "/private/var/root", "/private/var/tmp", "/private/tmp",
+        "/Library/Caches", "/System/Library/AssetsV2"]
+lib = ctypes.CDLL("/usr/lib/libproc.dylib")
+
+def out(s):
+    line = time.strftime("%H:%M:%S ") + s
+    print(line, flush=True)
+    with open(LOG, "a") as f:
+        f.write(line + "\n"); f.flush(); os.fsync(f.fileno())
+
+def run(cmd, t=15):
+    try: return subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=t).stdout.decode("utf-8", "replace")
+    except subprocess.TimeoutExpired: return ""
+
+def procs():
+    d = {}
+    for l in run(["ps", "axo", "pid=,comm="]).splitlines():
+        pid, _, name = l.strip().partition(" ")
+        b = (ctypes.c_uint64 * 64)()
+        if lib.proc_pid_rusage(int(pid), 2, ctypes.byref(b)) == 0: d[pid] = (b[19], name.strip())
+    return d
+
+def bigopen():
+    rows = {}
+    for l in run(["lsof", "-nP"]).splitlines()[1:]:
+        c = l.split(None, 8)
+        if len(c) == 9 and c[4] == "REG" and c[6].isdigit() and int(c[6]) > 3e8:
+            rows[(c[0], c[1], c[8])] = int(c[6])
+    return sorted(rows.items(), key=lambda x: -x[1])[:15]
+
+def deleted():
+    r = []
+    for l in run(["lsof", "-nP", "+L1"]).splitlines()[1:]:
+        c = l.split(None, 9)
+        if len(c) >= 9 and c[6].isdigit() and int(c[6]) > 5e7: r.append((int(c[6]), " ".join([c[0], c[1], c[-1]])))
+    return sorted(r, reverse=True)[:12]
+
+def size(d):
+    o = run(["du", "-sxk", d], 12).split()
+    return (d, int(o[0]) / 1e6 if o else None)
+
+def capture(prev, pool):
+    now = procs()
+    ds, bo, de = pool.map(size, DIRS), pool.submit(bigopen), pool.submit(deleted)
+    for w, p, n in sorted(((v[0] - prev.get(p, (0,))[0], p, v[1]) for p, v in now.items()), reverse=True)[:8]:
+        if w > 1e6: out(f"   wrote {w/1e9:7.2f} GB  {p} {n[-90:]}")
+    for s, n in de.result(): out(f"   deleted but open {s/1e9:7.2f} GB  {n}")
+    for (c, p, n), s in bo.result(): out(f"   big open file {s/1e9:7.2f} GB  {c} {p} {n[-110:]}")
+    out("   folders: " + ", ".join(f"{d.replace(VOL, '')} {g:.1f}" if g is not None else f"{d.replace(VOL, '')} ?" for d, g in ds))
+    return now
+
+free = lambda: shutil.disk_usage(VOL).free / 1e9
+def main():
+    if len(sys.argv) > 1 and sys.argv[1] in ("-h", "--help"): return print(__doc__)
+    end = time.time() + 60 * float(sys.argv[1] if len(sys.argv) > 1 else 20)
+    pool = ThreadPoolExecutor(3)
+    mark = free(); out(f"start root={ROOT} free {mark:.1f} GB")
+    base = capture({}, pool); tick = 0
+    while time.time() < end:
+        time.sleep(5); f = free(); tick += 1
+        if f <= mark - 2:
+            out(f"DROP {mark:.1f} -> {f:.1f} GB free"); base = capture(base, pool); mark = f
+        else:
+            mark = max(mark, f)
+            if tick % 12 == 0: out(f"free {f:.1f} GB")
+    out("done")
+if __name__ == "__main__": main()

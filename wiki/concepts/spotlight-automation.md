@@ -340,3 +340,5 @@ The pipeline is now:
 3. **spotlight-export.sh** -- make them findable (Spotlight)
 
 That's Sal's full circle: know what the computer can do -> script it -> find it instantly.
+
+**Disk filling up, or `mdfind` suddenly returning nothing?** See [Spotlight index runaway](spotlight-index-runaway.md).

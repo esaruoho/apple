@@ -93,3 +93,6 @@ Logged undeveloped idea `apple-could-do-it/shake-to-window.md` (hub: `apple-coul
 
 ## 2026-12-24 — Convert to 320k MP3 Quick Action
 Added `wiki/concepts/convert-to-mp3-quick-action.md`: why the Quick Action failed on FLAC, how it works now through `bin/mp3`, and how to build and test one.
+
+## [2026-12-27] diagnose | Spotlight index runaway filled the disk
+Added `concepts/spotlight-index-runaway.md`: a broken Spotlight index took the laptop to 0 GB free and into a crash loop on 2026-12-26; turning indexing off freed about 300 GB. Covers symptoms, checks, how to stop it and how to turn it back on safely. Routed from `skill.md` and `spotlight-automation.md`.
