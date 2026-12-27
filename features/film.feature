@@ -37,3 +37,10 @@ Feature: film — "show me this video" without the film on the laptop
     And ⏎ / double-click streams it in VLC, @ asks for a start time, a live bar shows position + the words being said
     # verified 2026-12-27 headless in a 120×36 pty (pyte): list, preview, filter, arrows. ⏎ shares play() verified 2026-12-25.
     # TODO: screenshot in Terminal.app and iTerm2 (rulebook §9).
+
+  @built @hw-verified
+  Scenario: The Mini's film-serve falls back to the whisp transcripts
+    # cite: host/film-serve scan_whisp/whisp_words, /words/<stem>
+    Then a film with no words.json gets its whisp-transcripts transcript (segment-timed, words spread per segment)
+    # verified 2026-12-27 on cloudcitymacmini:8796 after a pane restart: 48 of 49 EFTV served (22 word-timed + 26 whisp);
+    # the one missing is the duplicate EFTV 3 copy ja5mcEOarTg. Startup scan takes ~1 min before it answers.

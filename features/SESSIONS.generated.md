@@ -8,24 +8,7 @@
 > Metadata only -- no conversation content is copied into the repo. The list
 > reflects the machine it was generated on (transcripts are local).
 
-**48 card conversations** plugged in:
-
-### `8e489c04-0f53-4c8c-877a-b36fc1407f95`  (2026-11-24 → 2026-11-27)
-- Resume: `claude --resume 8e489c04-0f53-4c8c-877a-b36fc1407f95`
-- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/8e489c04-0f53-4c8c-877a-b36fc1407f95.jsonl
-- Tooling touched: INDEX.md, STATUS.md, cards.conf, gen-sessions.py, gen-status.py, print-card.py
-- Cards touched (15): aimeat-email-pdf.feature, aimeat-roundtable.feature, aimeat-whiteboard.feature, app-audio-record.feature, apple-energy.feature, apple-harness.feature, applebar-karaoke.feature, converse-to-obsidian.feature, fm-converse.feature, image-playground.feature, iphone-clip.feature, iphone-compass.feature, iphone-latest.feature, iphonemirror-rotated-live-mirror.feature … (+1)
-
-### `538de23b-1f81-4599-b9e4-54087cbf255f`  (2026-11-26 → 2026-11-27)
-- Resume: `claude --resume 538de23b-1f81-4599-b9e4-54087cbf255f`
-- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/538de23b-1f81-4599-b9e4-54087cbf255f.jsonl
-- Tooling touched: INDEX.md, STATUS.md, cards.conf, gen-sessions.py, gen-status.py, print-card.py
-- Cards touched (15): aimeat-email-pdf.feature, aimeat-roundtable.feature, aimeat-whiteboard.feature, app-audio-record.feature, apple-energy.feature, apple-harness.feature, applebar-karaoke.feature, converse-to-obsidian.feature, fm-converse.feature, image-playground.feature, iphone-clip.feature, iphone-compass.feature, iphone-latest.feature, iphonemirror-rotated-live-mirror.feature … (+1)
-
-### `b7c4e427-f178-4468-bcb3-533d875ba0c7`  (2026-11-27)
-- Resume: `claude --resume b7c4e427-f178-4468-bcb3-533d875ba0c7`
-- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/b7c4e427-f178-4468-bcb3-533d875ba0c7.jsonl
-- Tooling touched: INDEX.md
+**45 card conversations** plugged in:
 
 ### `43ae1728-acaa-4326-8b10-e9825474a294`  (2026-12-01 → 2026-12-03)
 - Resume: `claude --resume 43ae1728-acaa-4326-8b10-e9825474a294`
