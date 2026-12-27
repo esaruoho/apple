@@ -89,8 +89,52 @@ def vlc_status():
         return json.load(r)
 
 
+WHISP = Path.home() / "work" / "whisp-transcripts" / "transcripts"
+_WHISP_IDX = {}
+
+
+def _whisp_dir(vid):
+    """The transcriber's own folder for a YouTube id (found via metadata.yaml url)."""
+    if not _WHISP_IDX:
+        for m in WHISP.glob("*/metadata.yaml"):
+            try:
+                for line in m.read_text(errors="ignore").splitlines()[:8]:
+                    if line.startswith("url:") and "v=" in line:
+                        _WHISP_IDX[line.split("v=", 1)[1].strip()[:11]] = m.parent
+            except OSError:
+                pass
+        _WHISP_IDX.setdefault("", None)
+    return _WHISP_IDX.get(vid)
+
+
+_WORDS = {}
+
+
+def words(stem):
+    """[{word,start}] for a film: the Mini's word-timed transcript, else the whisp transcript
+    (segment-timed; each segment's words are spread evenly across it)."""
+    if stem in _WORDS:
+        return _WORDS[stem]
+    W = []
+    try:
+        W = get("/words/" + urllib.parse.quote(stem), timeout=20).get("words", [])
+    except Exception:
+        pass
+    if not W:
+        base = stem.split(".")[0]
+        vid = base if len(base) == 11 else base.rsplit("__", 1)[-1]
+        d = _whisp_dir(vid)
+        if d and (d / "transcript.json").exists():
+            for seg in json.loads((d / "transcript.json").read_text()).get("segments", []):
+                ws = seg.get("text", "").split()
+                step = (seg["end"] - seg["start"]) / max(1, len(ws))
+                W += [{"word": w, "start": seg["start"] + i * step, "end": seg["start"] + (i + 1) * step} for i, w in enumerate(ws)]
+    _WORDS[stem] = W
+    return W
+
+
 def words_at(stem, t, before=8, after=12):
-    W = get("/words/" + urllib.parse.quote(stem), timeout=20).get("words", [])
+    W = words(stem)
     near = [w for w in W if t - before <= w["start"] <= t + after]
     return " ".join(w["word"] for w in near)
 
@@ -148,7 +192,7 @@ def cmd_now():
 def cmd_say(words):
     f = json.loads(STATE.read_text())
     q = norm(" ".join(words)).split()
-    W = get("/words/" + urllib.parse.quote(f["stem"]), timeout=20).get("words", [])
+    W = words(f["stem"])
     ws = [norm(w["word"]) for w in W]
     for i in range(len(ws) - len(q) + 1):
         if ws[i:i + len(q)] == q:
@@ -192,7 +236,7 @@ def tui():
         S["prev"][k] = None
         def go():
             try:
-                W = get("/words/" + urllib.parse.quote(k), timeout=20).get("words", [])
+                W = words(k)
                 txt = " ".join(w["word"] for w in W[:90])
                 S["prev"][k] = (W[-1]["end"] if W else 0, txt or "(no transcript)")
             except Exception:
