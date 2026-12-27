@@ -13,7 +13,8 @@ Nothing else on the disk is reachable.
   GET /films                 → JSON {stem: size} of every film it can serve
   GET /film/<stem>           → the film (Range supported), or 404
   GET /list/<pack-prefix>    → playlist, e.g. /list/eftv- = every Energy from the Vacuum episode
-  GET /words/<stem>          → the film's word-timed transcript (corpus/**/<id>.words.json)
+  GET /words/<stem>          → the film's word-timed transcript (corpus/**/<id>.words.json),
+                               else the whisp transcript (whisp-transcripts/transcripts, segment-timed)
   GET /health                → "ok"
 
 Run on the Mini by Cloudcity-Boot (pane "Film Serve"); never nohup.
@@ -33,14 +34,44 @@ TYPES = {".mp4": "video/mp4", ".m4v": "video/mp4", ".mov": "video/quicktime",
 WORD_ROOTS = [PACKS, Path("/Volumes/CLOUDCITY4TB/convey-packs")]
 _films, _lock, _scanned = {}, threading.Lock(), 0.0
 _words = {}
+_whisp = {}          # youtube id → whisp-transcripts/transcripts/<slug>/transcript.json (segment-timed)
 _errs = []
+WHISP = Path(os.environ.get("FILM_WHISP", str(Path.home() / "work" / "whisp-transcripts" / "transcripts")))
+
+def vid_of(stem):
+    """YouTube id of a film stem: 'Title__ID', 'ID', 'ID.f251' (ids may contain '__', e.g. 02bXjh__3R4)."""
+    base = stem.split(".")[0]
+    return base if len(base) == 11 else base.rsplit("__", 1)[-1]
+
+def scan_whisp():
+    """The transcriber keeps its own transcripts; index them by the YouTube id in metadata.yaml."""
+    out = {}
+    for m in WHISP.glob("*/metadata.yaml"):
+        try:
+            for line in m.read_text(errors="ignore").splitlines()[:8]:
+                if line.startswith("url:") and "v=" in line:
+                    t = m.parent / "transcript.json"
+                    if t.exists(): out[line.split("v=", 1)[1].strip()[:11]] = t
+        except OSError as e:
+            _errs.append(str(e)[:160])
+    return out
+
+def whisp_words(t):
+    """Segment-timed whisp transcript → the same {"words": [...]} shape, words spread evenly per segment."""
+    W = []
+    for seg in json.loads(t.read_text()).get("segments", []):
+        ws = seg.get("text", "").split()
+        step = (seg["end"] - seg["start"]) / max(1, len(ws))
+        W += [{"i": len(W) + i, "word": w, "start": round(seg["start"] + i * step, 2),
+               "end": round(seg["start"] + (i + 1) * step, 2)} for i, w in enumerate(ws)]
+    return {"source": str(t), "basis": "whisp-segments", "n": len(W), "words": W}
 
 def norm(s):
     return re.sub(r"[^a-z0-9]+", "", s.lower())
 
 def scan():
     """stem / norm(stem) / youtube-id → path, for every film in every pack's downloads."""
-    global _films, _words, _scanned
+    global _films, _words, _whisp, _scanned
     out = {}
     for p in PACKS.glob("*/downloads/*"):
         if p.suffix.lower() not in EXTS or not p.is_file(): continue
@@ -61,8 +92,9 @@ def scan():
                 p = Path(d) / fn; st = fn[:-len(".words.json")]
                 for k in (st, norm(st)) + ((st.rsplit("__", 1)[1],) if "__" in st else ()):
                     wd.setdefault(k, p)
+    wh = scan_whisp()
     with _lock:
-        _films, _words, _scanned = out, wd, time.time()
+        _films, _words, _whisp, _scanned = out, wd, wh, time.time()
 
 def find(stem):
     with _lock:
@@ -86,8 +118,8 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self, body=True):
         path = unquote(self.path.split("?", 1)[0])
         if path == "/health":
-            with _lock: n = (len(set(map(str, _films.values()))), len(set(map(str, _words.values()))))
-            return self._small(200, f"ok films={n[0]} transcripts={n[1]} errors={len(_errs)} {_errs[:2]} probe={_probe()}".encode(), "text/plain")
+            with _lock: n = (len(set(map(str, _films.values()))), len(set(map(str, _words.values()))), len(_whisp))
+            return self._small(200, f"ok films={n[0]} transcripts={n[1]} whisp={n[2]} errors={len(_errs)} {_errs[:2]} probe={_probe()}".encode(), "text/plain")
         if path == "/films":
             with _lock:
                 seen = {str(p): p for p in _films.values()}
@@ -98,8 +130,11 @@ class H(BaseHTTPRequestHandler):
             stem = path[len("/words/"):]
             with _lock:
                 f = next((_words[k] for k in (stem, norm(stem), stem.rsplit("__", 1)[-1]) if k in _words), None)
-            if not f: return self._small(404, b"no transcript", "text/plain")
-            return self._small(200, f.read_bytes(), "application/json")
+            if f: return self._small(200, f.read_bytes(), "application/json")
+            # no word-timed one: fall back to the transcriber's own (segment-timed) transcript
+            with _lock: t = _whisp.get(vid_of(stem))
+            if not t: return self._small(404, b"no transcript", "text/plain")
+            return self._small(200, json.dumps(whisp_words(t)).encode(), "application/json")
         if path.startswith("/list/"):
             # A playlist: every film in packs whose folder starts with the prefix, in folder order.
             pre = path[len("/list/"):]
