@@ -20,6 +20,7 @@
 | applebar-session | 8 | ✗ | — | — | @built @leak-fixed @shipped @verified |
 | archof | 6 | ✗ | — | — | @built @stock @verified |
 | arm-apple-skill | 17 | ✗ | — | ✓ | @built @hw-verified @observed |
+| auto-regen-indexes | 3 | ✗ | — | — | @sim-verified |
 | background | 4 | ✗ | — | — | @built @untested |
 | ccfm-rename | 4 | ✗ | — | ✓ | @built @hw-verified @untested |
 | cloud-source-markdown | 6 | ✓ | ✓ | — | @code-verified @runtime-verified @sim-verified @stock |
@@ -102,7 +103,7 @@
 | ws-snapshot | 4 | ✗ | — | ✓ | @built @hw-verified @todo @untested |
 
 ## Tally (computed)
-- Cards: 90
+- Cards: 91
 - Build-verified: 9
 - Runtime-verified: 11 full + 5 partial
 - **Hardware-verified: 47**  ·  hardware-untested: 0

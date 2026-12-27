@@ -215,11 +215,11 @@
 - Tooling touched: INDEX.md, STATUS.md
 - Cards touched (11): aimeat-roundtable.feature, apple-harness.feature, background.feature, disk-valve.feature, filechat.feature, lens.feature, metal-purge.feature, notes-process.feature, obsidian-process.feature, session-checkpoint.feature, transcript-vault-email-analysis.feature
 
-### `f8d316fd-b18e-478f-853a-c32c4cc0b55b`  (2026-12-22 → 2026-12-25)
+### `f8d316fd-b18e-478f-853a-c32c4cc0b55b`  (2026-12-22 → 2026-12-27)
 - Resume: `claude --resume f8d316fd-b18e-478f-853a-c32c4cc0b55b`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/f8d316fd-b18e-478f-853a-c32c4cc0b55b.jsonl
 - Tooling touched: .githooks/pre-commit, INDEX.md, STATUS.md, cards.conf, gen-sessions.py, gen-status.py, print-card.py, report-card-stamp.sh
-- Cards touched (39): aimeat-email-pdf.feature, aimeat-roundtable.feature, aimeat-whiteboard.feature, app-audio-record.feature, apple-energy.feature, apple-harness.feature, applebar-karaoke.feature, applebar-session.feature, archof.feature, arm-apple-skill.feature, background.feature, ccfm-rename.feature, cloud-source-markdown.feature, converse-to-obsidian.feature … (+25)
+- Cards touched (41): aimeat-email-pdf.feature, aimeat-roundtable.feature, aimeat-whiteboard.feature, app-audio-record.feature, apple-energy.feature, apple-harness.feature, applebar-karaoke.feature, applebar-session.feature, archof.feature, arm-apple-skill.feature, auto-regen-indexes.feature, background.feature, ccfm-rename.feature, cloud-source-markdown.feature … (+27)
 
 ### `a1f4b7dd-7d3b-47a4-9575-cb345896f43c`  (2026-12-24)
 - Resume: `claude --resume a1f4b7dd-7d3b-47a4-9575-cb345896f43c`

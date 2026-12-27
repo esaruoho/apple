@@ -32,6 +32,7 @@ on:
       # And re-run if the regenerators themselves change
       - 'bin/wiki-index.py'
       - 'bin/gen-skill-indexes.py'
+      - 'bin/_wiki_index_bundled.py'
       - '.github/workflows/auto-regen.yml'
   # Manual trigger from GitHub UI for force-regen
   workflow_dispatch:

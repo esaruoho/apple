@@ -64,7 +64,7 @@ regen() {
   fi
 }
 
-regen bin/wiki-index.py "wiki INDEX" wiki/INDEX.md
+regen bin/wiki-index.py "wiki INDEX" wiki/INDEX.md bin/_wiki_index_bundled.py
 
 regen bin/gen-skill-indexes.py "skill indexes" \
   bin/INDEX.md \

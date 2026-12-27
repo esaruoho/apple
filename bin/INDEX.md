@@ -4,11 +4,9 @@
 
 Format: `tool-name` — description — `path`
 Regenerate: `python3 bin/gen-skill-indexes.py`
-`8bit` — (no description) — `bin/8bit`
-`agy-statusline` — (no description) — `bin/agy-statusline`
 `aimeat-roundtable` — REPORT-CARD >> features/aimeat-roundtable.feature — `bin/aimeat-roundtable`
 `all-brain` — #all: every brain Esa picked (2026-12-06), in parallel, one labelled + timed section each. — `bin/all-brain`
-`annas-hunt` — (no description) — `bin/annas-hunt`
+`annas-hunt` — same tool as `tab-hunt` — `bin/annas-hunt`
 `app-audio-record` — (no description) — `bin/app-audio-record`
 `app-plist-probe.py` — (no description) — `bin/app-plist-probe.py`
 `app-probe.py` — (no description) — `bin/app-probe.py`
@@ -39,7 +37,7 @@ Regenerate: `python3 bin/gen-skill-indexes.py`
 `apple-summarize` — text summarizer (LLM stub). — `bin/apple-summarize`
 `apple-translate` — Apple Translation framework via a hidden SwiftUI host. — `bin/apple-translate`
 `apple.sh` — zero-roundtrip launcher for the workflows under scripts/workflows/. — `bin/apple.sh`
-`applelist` — apple.sh — zero-roundtrip launcher for the workflows under scripts/workflows/. — `bin/applelist`
+`applelist` — same tool as `apple.sh` — `bin/applelist`
 `appstore-unstick` — unwedge a stuck Mac App Store update (endless spinner). — `bin/appstore-unstick`
 `archof` — the architecture of ANY git repo, whitelabeled. — `bin/archof`
 `ask` — Voice Dictation + Claude — `bin/ask`
@@ -53,7 +51,6 @@ Regenerate: `python3 bin/gen-skill-indexes.py`
 `bbs` — open the BBS Convey dashboard. — `bin/bbs`
 `bbs-to-eml` — (no description) — `bin/bbs-to-eml`
 `bedini-batch-status` — Bedini isolate batch progress: done vs queued vs in-flight — `bin/bedini-batch-status`
-`bookloop` — (no description) — `bin/bookloop`
 `bookscan` — wave the iPhone at book pages; each steady new page is captured, — `bin/bookscan`
 `bookshoot` — (no description) — `bin/bookshoot`
 `bootstrap-hey-sal.sh` — ONE-COMMAND install of the Hey Sal × Paketti stack. — `bin/bootstrap-hey-sal.sh`
@@ -81,7 +78,7 @@ Regenerate: `python3 bin/gen-skill-indexes.py`
 `cc-index` — (no description) — `bin/cc-index`
 `ccfm` — Apple's on-device LLM (FoundationModels). Self-building Swift, no deps. — `bin/ccfm`
 `chat` — open convey chat (Ink TUI) from anywhere. Code: ~/work/convey/chat (npm test there). — `bin/chat`
-`claude-checkpoint` — (no description) — `bin/claude-checkpoint`
+`claude-checkpoint` — same tool as `session-checkpoint` — `bin/claude-checkpoint`
 `claudest` — (no description) — `bin/claudest`
 `cloud-assets` — REPORT-CARD >> features/cloud-source-markdown.feature — `bin/cloud-assets`
 `cloud-brain` — (no description) — `bin/cloud-brain`
@@ -95,8 +92,8 @@ Regenerate: `python3 bin/gen-skill-indexes.py`
 `converse` — (no description) — `bin/converse`
 `converse-publish` — REPORT-CARD >> features/converse-to-obsidian.feature — `bin/converse-publish`
 `converse-to-obsidian` — REPORT-CARD >> features/converse-to-obsidian.feature — `bin/converse-to-obsidian`
-`convey` — (no description) — `bin/convey`
-`create-image` — image-create — generate an image with Apple's on-device Image Playground. — `bin/create-image`
+`convey` — link to a tool that lives in the convey repo — `bin/convey`
+`create-image` — same tool as `image-create` — `bin/create-image`
 `default-changer` — "the default changer": reassociate every file of an extension to an app. — `bin/default-changer`
 `describe-submit` — scene-describe an image via the Mac Mini's local VLM (Ollama), — `bin/describe-submit`
 `describe-worker` — (no description) — `bin/describe-worker`
@@ -118,7 +115,7 @@ Regenerate: `python3 bin/gen-skill-indexes.py`
 `eml-to-views` — (no description) — `bin/eml-to-views`
 `eppc-auth` — (no description) — `bin/eppc-auth`
 `eppc-probe` — (no description) — `bin/eppc-probe`
-`esarmbp` — (no description) — `bin/esarmbp`
+`esarmbp` — same tool as `fleet-host` — `bin/esarmbp`
 `extract-icons.sh` — Extract Apple app icons as PNG for Loupedeck Live — `bin/extract-icons.sh`
 `fa-analyze` — (no description) — `bin/fa-analyze`
 `fa-apple-skills` — (no description) — `bin/fa-apple-skills`
@@ -131,20 +128,19 @@ Regenerate: `python3 bin/gen-skill-indexes.py`
 `fa-wiki` — (no description) — `bin/fa-wiki`
 `fe-archivist` — Attach THIS terminal to the live FE Archivist Claude CLI on the Mini (tmux). Detach: Ctrl-b then d. — `bin/fe-archivist`
 `file-to-text` — file-to-text <path> — extract plain text from a file so a text-only LLM can — `bin/file-to-text`
-`filechat` — (no description) — `bin/filechat`
 `filee` — launch Filee.app into a folder (the files-as-boxes viewer, convey ladder rung 1). — `bin/filee`
 `film` — (no description) — `bin/film`
 `finances` — one word for the whole finances flow. — `bin/finances`
 `find-device` — the ONE body behind every find<key> command. The key comes from the name it — `bin/find-device`
 `find-my` — open Find My on a given tab. That is the WHOLE job, and it is the whole job — `bin/find-my`
 `finder-settings` — read & control Finder Settings (Preferences) via `defaults`. — `bin/finder-settings`
-`findme` — find-device — the ONE body behind every find<key> command. The key comes from the name it — `bin/findme`
-`findmy` — find-device — the ONE body behind every find<key> command. The key comes from the name it — `bin/findmy`
-`findolga` — find-device — the ONE body behind every find<key> command. The key comes from the name it — `bin/findolga`
-`findphone` — find-device — the ONE body behind every find<key> command. The key comes from the name it — `bin/findphone`
+`findme` — same tool as `find-device` — `bin/findme`
+`findmy` — same tool as `find-device` — `bin/findmy`
+`findolga` — same tool as `find-device` — `bin/findolga`
+`findphone` — same tool as `find-device` — `bin/findphone`
 `findterm` — (no description) — `bin/findterm`
 `findterm-tui` — (no description) — `bin/findterm-tui`
-`findwife` — find-device — the ONE body behind every find<key> command. The key comes from the name it — `bin/findwife`
+`findwife` — same tool as `find-device` — `bin/findwife`
 `fleet` — (no description) — `bin/fleet`
 `fleet-app` — (no description) — `bin/fleet-app`
 `fleet-files` — (no description) — `bin/fleet-files`
@@ -173,13 +169,12 @@ Regenerate: `python3 bin/gen-skill-indexes.py`
 `gdrive` — submit a Google Drive download to PakettiBot from any terminal. — `bin/gdrive`
 `gen-features-index.py` — (no description) — `bin/gen-features-index.py`
 `gen-skill-indexes.py` — (no description) — `bin/gen-skill-indexes.py`
-`generate-8bit-room` — (no description) — `bin/generate-8bit-room`
 `ghc` — GitHub Clone + Claude — `bin/ghc`
 `gimme` — thin shim to the canonical `convey gimme` verb (single source of truth — `bin/gimme`
-`git-feature-wall` — ZERO-TOKEN Apple-keynote "feature wall" from ANY git repo. — `bin/git-feature-wall`
+`git-feature-wall` — link to a tool that lives in the git-feature-wall repo — `bin/git-feature-wall`
 `guidance` — (no description) — `bin/guidance`
 `health-export` — (no description) — `bin/health-export`
-`hertsi` — (no description) — `bin/hertsi`
+`hertsi` — same tool as `fleet-host` — `bin/hertsi`
 `hey-sal` — (no description) — `bin/hey-sal`
 `hidprobe` — Apple-native USB HID inspector (IOHIDManager). Enumerate any HID — `bin/hidprobe`
 `homepod-now` — (no description) — `bin/homepod-now`
@@ -194,7 +189,7 @@ Regenerate: `python3 bin/gen-skill-indexes.py`
 `icdsizefolder` — (no description) — `bin/icdsizefolder`
 `icloud-drop` — (no description) — `bin/icloud-drop`
 `icloud-materialize.swift` — REPORT-CARD >> features/icdcopy.feature — `bin/icloud-materialize.swift`
-`icloudsize` — (no description) — `bin/icloudsize`
+`icloudsize` — same tool as `icdsize` — `bin/icloudsize`
 `image-create` — generate an image with Apple's on-device Image Playground. — `bin/image-create`
 `imessage` — (no description) — `bin/imessage`
 `imessage-send-file` — (no description) — `bin/imessage-send-file`
@@ -205,7 +200,7 @@ Regenerate: `python3 bin/gen-skill-indexes.py`
 `install-mail-flag-mailboxes` — (no description) — `bin/install-mail-flag-mailboxes`
 `install-sal-demo-library.sh` — One-command Sal Demo library installer. — `bin/install-sal-demo-library.sh`
 `invert` — non-destructive darkmode -> lightmode for an image OR a folder of images. — `bin/invert`
-`iphone` — find-device — the ONE body behind every find<key> command. The key comes from the name it — `bin/iphone`
+`iphone` — same tool as `find-device` — `bin/iphone`
 `iphone-clip` — get an iPhone photo onto the macOS clipboard, so Cmd-V pastes — `bin/iphone-clip`
 `iphone-import` — pull a full-resolution photo off a USB-tethered iPhone via — `bin/iphone-import`
 `iphone-latest` — grab the NEWEST photo off the USB-cabled iPhone, convert it — `bin/iphone-latest`
@@ -217,7 +212,6 @@ Regenerate: `python3 bin/gen-skill-indexes.py`
 `keelynet-energy-mailer` — (no description) — `bin/keelynet-energy-mailer`
 `keelynet-energy-mailer-cloudcity-runner` — (no description) — `bin/keelynet-energy-mailer-cloudcity-runner`
 `latex2unicode` — (no description) — `bin/latex2unicode`
-`lens` — (no description) — `bin/lens`
 `list-vocal-shortcuts.py` — (no description) — `bin/list-vocal-shortcuts.py`
 `loom-status` — report progress of loom-mirror running on CloudcityMacMini — `bin/loom-status`
 `loupedeck-import-dictation-commands.py` — (no description) — `bin/loupedeck-import-dictation-commands.py`
@@ -244,10 +238,10 @@ Regenerate: `python3 bin/gen-skill-indexes.py`
 `messages-staged-originals` — (no description) — `bin/messages-staged-originals`
 `metal-purge` — list, dry-run and delete Xcode's downloaded Metal Toolchains (~700 MB each). — `bin/metal-purge`
 `mic-record` — capture the default microphone to a WAV. Self-building Swift, no deps. — `bin/mic-record`
-`mlx` — here — chat with the Mini's MLX brain (Qwen3-4B), ARMED with the Apple — `bin/mlx`
+`mlx` — same tool as `mlx-here` — `bin/mlx`
 `mlx-agent` — (no description) — `bin/mlx-agent`
 `mlx-brain` — #mlx: only the MLX Qwen on the Mini (2026-12-05). — `bin/mlx-brain`
-`mlx-chat` — mlx-here — chat with the Mini's MLX brain (Qwen3-4B), ARMED with the Apple — `bin/mlx-chat`
+`mlx-chat` — same tool as `mlx-here` — `bin/mlx-chat`
 `mlx-drive-renoise` — zero-token English -> Renoise agent loop. — `bin/mlx-drive-renoise`
 `mlx-here` — chat with the Mini's MLX brain (Qwen3-4B), ARMED with the Apple — `bin/mlx-here`
 `mlx-relay` — (no description) — `bin/mlx-relay`
@@ -256,7 +250,7 @@ Regenerate: `python3 bin/gen-skill-indexes.py`
 `mp3` — turn any audio file into a 320 kbps MP3 with the same name, beside it. — `bin/mp3`
 `multi-brain` — (no description) — `bin/multi-brain`
 `musicmouse` — launch Laurie Spiegel's 1989 Music Mouse inside Mini vMac — `bin/musicmouse`
-`myphone` — find-device — the ONE body behind every find<key> command. The key comes from the name it — `bin/myphone`
+`myphone` — same tool as `find-device` — `bin/myphone`
 `ner-graph` — (no description) — `bin/ner-graph`
 `ner-graph-svg` — (no description) — `bin/ner-graph-svg`
 `network` — open System Settings ▸ Network. — `bin/network`
@@ -271,13 +265,12 @@ Regenerate: `python3 bin/gen-skill-indexes.py`
 `notes-variants` — (no description) — `bin/notes-variants`
 `notes-voices` — (no description) — `bin/notes-voices`
 `notify-iphone` — (no description) — `bin/notify-iphone`
-`obsidian-process` — (no description) — `bin/obsidian-process`
 `ocr-pdf-rebuild` — (no description) — `bin/ocr-pdf-rebuild`
 `ocr-triage` — (no description) — `bin/ocr-triage`
 `ocrs` — (no description) — `bin/ocrs`
 `ocrs-classic` — (no description) — `bin/ocrs-classic`
-`ocrs-tui` — (no description) — `bin/ocrs-tui`
-`olga` — (no description) — `bin/olga`
+`ocrs-tui` — same tool as `ocrs` — `bin/ocrs-tui`
+`olga` — same tool as `fleet-host` — `bin/olga`
 `overlay` — (no description) — `bin/overlay`
 `overlay-anchor-probe` — (no description) — `bin/overlay-anchor-probe`
 `overlay-ask` — (no description) — `bin/overlay-ask`
@@ -337,7 +330,6 @@ Regenerate: `python3 bin/gen-skill-indexes.py`
 `sal-index-download-targets.py` — (no description) — `bin/sal-index-download-targets.py`
 `sal-mirror.py` — (no description) — `bin/sal-mirror.py`
 `sal-paketti-demo.sh` — 60-second live demo of the Hey Sal × Paketti chain. — `bin/sal-paketti-demo.sh`
-`sal-qr` — (no description) — `bin/sal-qr`
 `sal-recover-downloads.py` — (no description) — `bin/sal-recover-downloads.py`
 `sal-resolve-podcast-mp3s.py` — (no description) — `bin/sal-resolve-podcast-mp3s.py`
 `sal-siri-install.sh` — Phase 6 — Install Sal's Siri-on-Mac router files into the user library. — `bin/sal-siri-install.sh`
@@ -345,7 +337,6 @@ Regenerate: `python3 bin/gen-skill-indexes.py`
 `sal-siri-match.py` — (no description) — `bin/sal-siri-match.py`
 `sal-siri-on-mac-rebuild.py` — (no description) — `bin/sal-siri-on-mac-rebuild.py`
 `sal-siri-read-recent-turns.py` — (no description) — `bin/sal-siri-read-recent-turns.py`
-`sal-take-photo` — (no description) — `bin/sal-take-photo`
 `sal-transcribe-podcasts.sh` — orchestrator for Sal Soghoian Apple Podcasts. — `bin/sal-transcribe-podcasts.sh`
 `sal-transcribe-youtube.sh` — submits the 16 Sal YouTube interviews to whisp — `bin/sal-transcribe-youtube.sh`
 `say-karaoke` — speak text + emit each word's char range as spoken (karaoke highlight). — `bin/say-karaoke`
@@ -362,9 +353,9 @@ Regenerate: `python3 bin/gen-skill-indexes.py`
 `session-checkpoint` — (no description) — `bin/session-checkpoint`
 `sessions` — (no description) — `bin/sessions`
 `sessions-recover` — (no description) — `bin/sessions-recover`
-`sestit` — (no description) — `bin/sestit`
+`sestit` — same tool as `terminal-session-titles` — `bin/sestit`
 `setup-finances-private.sh` — ONE-TIME setup of a private, password-protected — `bin/setup-finances-private.sh`
-`sgrep` — (no description) — `bin/sgrep`
+`sgrep` — same tool as `sessions` — `bin/sgrep`
 `shortcut-gen.py` — (no description) — `bin/shortcut-gen.py`
 `show` — (no description) — `bin/show`
 `sim-purge` — safe discovery, dry-run, and unmount/purging of iOS Simulator runtimes, — `bin/sim-purge`
@@ -376,8 +367,6 @@ Regenerate: `python3 bin/gen-skill-indexes.py`
 `speech-toggle` — pause ⇄ resume the speech currently being read aloud by — `bin/speech-toggle`
 `speech-transcribe` — on-device speech-to-text via Apple's Speech framework. — `bin/speech-transcribe`
 `splitscreen` — splitscreen 1 <cmd...> 2 <cmd...> [3 <cmd...>] — `bin/splitscreen`
-`splitview` — (no description) — `bin/splitview`
-`sponsors` — (no description) — `bin/sponsors`
 `spotlight-export.sh` — Compile workflow scripts to Spotlight-reachable .app bundles — `bin/spotlight-export.sh`
 `ssearch` — (no description) — `bin/ssearch`
 `stereo` — switch macOS accessibility audio to play stereo audio as stereo (disable mono) — `bin/stereo`
@@ -420,7 +409,7 @@ Regenerate: `python3 bin/gen-skill-indexes.py`
 `vision-ocr` — on-device OCR via Apple's Vision framework (Neural Engine). — `bin/vision-ocr`
 `vocal-shortcuts-router-verify.py` — (no description) — `bin/vocal-shortcuts-router-verify.py`
 `vocal-shortcuts-suggest.py` — (no description) — `bin/vocal-shortcuts-suggest.py`
-`voice-memos-exporter` — symlink-safe wrapper — `bin/voice-memos-exporter`
+`voice-memos-exporter` — same tool as `voice-memos-exporter/scripts/voice-memos-exporter` — `bin/voice-memos-exporter`
 `voicebox-clone` — build a Voicebox voice profile from a recording, via Syncthing. — `bin/voicebox-clone`
 `voicebox-clone-worker.py` — (no description) — `bin/voicebox-clone-worker.py`
 `voicebox-off` — Release the Voicebox active-speaker gate AND cut anything currently playing. — `bin/voicebox-off`
@@ -436,7 +425,7 @@ Regenerate: `python3 bin/gen-skill-indexes.py`
 `where` — zero-token file finder for merlib-dump. — `bin/where`
 `why-no-mount` — (no description) — `bin/why-no-mount`
 `wiki-generate.py` — SHIM → canonical copy in convey: ~/work/convey/bin/wiki-generate.py — `bin/wiki-generate.py`
-`wiki-index.py` — SHIM → canonical copy in convey (source of truth): ~/work/convey/bin/wiki-index.py — `bin/wiki-index.py`
+`wiki-index.py` — Rebuild wiki/INDEX.md — runs convey's wiki-index.py, or the bundled copy where convey is absent (GitHub). — `bin/wiki-index.py`
 `wiki-lint.py` — (no description) — `bin/wiki-lint.py`
 `wiki-rebuild.sh` — SHIM → canonical copy in convey: ~/work/convey/bin/wiki-rebuild.sh — `bin/wiki-rebuild.sh`
 `wiki-view.py` — SHIM → canonical copy in convey: ~/work/convey/bin/wiki-view.py — `bin/wiki-view.py`

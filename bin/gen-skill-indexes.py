@@ -14,11 +14,50 @@ Re-run after adding scripts. Wire into /workflow-catalog later.
 """
 from __future__ import annotations
 
+import os
 import re
+import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT_EXTS = {".applescript", ".scpt", ".sh", ".swift", ".py", ".js"}
+
+
+def git_modes() -> dict[Path, str]:
+    """{path: git mode} for every tracked or staged file; {} when git can't say.
+
+    The indexes are committed to a public repo and rebuilt both here and on GitHub, so they
+    may only depend on what git holds: never on untracked files or on links that resolve
+    on one machine only."""
+    try:
+        out = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-s", "-z"],
+                             capture_output=True, text=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return {}
+    modes = {}
+    for rec in out.split("\0"):
+        if rec:
+            meta, name = rec.split("\t", 1)
+            modes[ROOT / name] = meta.split()[0]
+    return modes
+
+
+MODES = git_modes()
+
+
+def listed(path: Path) -> bool:
+    return not MODES or path in MODES
+
+
+def link_note(path: Path) -> str:
+    """Same words on every machine for a tool that is a link."""
+    target = os.readlink(path)
+    if "/work/apple/" in target or not target.startswith("/"):
+        inside = target.split("/work/apple/", 1)[-1]
+        name = Path(inside).name if inside.startswith("bin/") or "/" not in inside else inside.removeprefix("../")
+        return f"same tool as `{name}`"
+    repo = target.split("/work/", 1)[-1].split("/", 1)[0]
+    return f"link to a tool that lives in the {repo} repo"
 
 
 def first_comment(path: Path) -> str:
@@ -87,7 +126,7 @@ def gen_workflows_index() -> str:
     for app_dir in apps:
         scripts = sorted(
             p for p in app_dir.iterdir()
-            if p.is_file() and p.suffix in SCRIPT_EXTS
+            if p.is_file() and p.suffix in SCRIPT_EXTS and listed(p)
         )
         if not scripts:
             continue
@@ -117,11 +156,12 @@ def gen_bin_index() -> str:
     bin_dir = ROOT / "bin"
     tools = sorted(
         p for p in bin_dir.iterdir()
-        if p.is_file() and (p.stat().st_mode & 0o111)
+        if (MODES.get(p) in ("100755", "120000") if MODES
+            else p.is_file() and (p.stat().st_mode & 0o111))
     )
     lines: list[str] = []
     for t in tools:
-        desc = first_comment(t)
+        desc = link_note(t) if t.is_symlink() else first_comment(t)
         # bin scripts often have `# toolname — description` on line 2; strip name
         m = re.match(rf"^{re.escape(t.name)}\s*[—\-:]\s*(.+)$", desc)
         if m:
@@ -149,7 +189,9 @@ def gen_dictionaries_index() -> str:
     lines: list[str] = []
     for app_dir in apps:
         name = app_dir.name
-        files = {p.name for p in app_dir.iterdir() if p.is_file()}
+        files = {p.name for p in app_dir.iterdir() if p.is_file() and listed(p)}
+        if MODES and not files:
+            continue
         # Detect what's present
         flags = []
         if f"{name}.md" in files:
@@ -202,13 +244,14 @@ def gen_exporters_index() -> str:
     exporters = sorted(
         d for d in ROOT.iterdir()
         if d.is_dir() and d.name.endswith("-exporter")
+        and (not MODES or any(d in p.parents for p in MODES))
     )
     lines: list[str] = []
     for ex in exporters:
         name = ex.name
         readme = ex / "README.md"
         desc = ""
-        if readme.exists():
+        if readme.exists() and listed(readme):
             try:
                 with readme.open(encoding="utf-8", errors="replace") as f:
                     for line in f:

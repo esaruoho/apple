@@ -16,6 +16,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - [AppleBar — what the session accomplished](#applebar-session) — `applebar-session.feature`
 - [The architecture of any repository, whitelabeled](#archof) — `archof.feature`
 - [Arm the Apple skill into the Mini's on-device chat brain](#arm-apple-skill) — `arm-apple-skill.feature`
+- [The index files rebuild the same way on this Mac and on GitHub](#auto-regen-indexes) — `auto-regen-indexes.feature`
 - [Tint one terminal tab without touching the shared profile](#background) — `background.feature`
 - [ccfm is ours, fm is Apple's](#ccfm-rename) — `ccfm-rename.feature`
 - [Cloud images carry readable reproducible source documents](#cloud-source-markdown) — `cloud-source-markdown.feature`
@@ -341,6 +342,20 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - Qwen3-4B thinking mode is verbose
 
 **Grade:** @built ×15 · @hw-verified ×11
+
+
+<a id="auto-regen-indexes"></a>
+## The index files rebuild the same way on this Mac and on GitHub
+
+`features/auto-regen-indexes.feature` · [session](auto-regen-indexes.session.md)
+
+**Behaviour (3 scenarios):**
+
+- GitHub can rebuild the wiki index without the private convey repo — `@sim-verified`
+- the bundled copy never goes stale — `@sim-verified`
+- the Mac and GitHub agree — `@sim-verified`
+
+**Grade:** @sim-verified ×3
 
 
 <a id="background"></a>
