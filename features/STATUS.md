@@ -30,7 +30,7 @@
 | dualcam | 6 | ✗ | — | ✓ | @built @hw-verified @note |
 | email-math-renderer | 3 | ✗ | — | — | @built @sim-verified |
 | filechat | 7 | ✗ | — | ✓ | @built @hw-verified @untested |
-| film | 4 | ✗ | — | ✓ | @built @hw-verified @untested |
+| film | 5 | ✗ | — | ✓ | @built @hw-verified @sim-verified @untested |
 | find-my | 10 | ✗ | — | ✓ | @built @dry-run-verified @hw-verified @note @verified |
 | finder-settings | 7 | ✗ | — | — | @built @note |
 | findterm-tui | 8 | ✗ | — | ✓ | @built @hw-verified @sim-verified @untested |

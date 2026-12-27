@@ -208,7 +208,7 @@
 - Tooling touched: INDEX.md
 - Cards touched (3): filechat.feature, lens.feature, obsidian-process.feature
 
-### `ebe24e72-7c34-4bc7-99ea-147a93f22aad`  (2026-12-20 → 2026-12-25)
+### `ebe24e72-7c34-4bc7-99ea-147a93f22aad`  (2026-12-20 → 2026-12-27)
 - Resume: `claude --resume ebe24e72-7c34-4bc7-99ea-147a93f22aad`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/ebe24e72-7c34-4bc7-99ea-147a93f22aad.jsonl
 - Tooling touched: .githooks/post-merge, .githooks/pre-commit, INDEX.md, STATUS.md, cards.conf, gen-sessions.py, gen-status.py, print-card.py, report-card-stamp.sh
@@ -244,13 +244,13 @@
 - Tooling touched: .githooks/post-merge, .githooks/pre-commit, INDEX.md, STATUS.md, cards.conf, gen-sessions.py, gen-status.py, print-card.py, report-card-stamp.sh
 - Cards touched (10): aimeat-roundtable.feature, app-audio-record.feature, apple-harness.feature, disk-valve.feature, filechat.feature, lens.feature, mp3.feature, obsidian-process.feature, transcript-vault-email-analysis.feature, voicememo-audio-tag-to-wav.feature
 
-### `7a3b0e8b-524d-4821-a9db-6227a2c937b3`  (2026-12-25 → 2026-12-26)
+### `7a3b0e8b-524d-4821-a9db-6227a2c937b3`  (2026-12-25 → 2026-12-27)
 - Resume: `claude --resume 7a3b0e8b-524d-4821-a9db-6227a2c937b3`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/7a3b0e8b-524d-4821-a9db-6227a2c937b3.jsonl
 - Tooling touched: .githooks/pre-commit, INDEX.md, STATUS.md, gen-sessions.py, gen-status.py, print-card.py, report-card-stamp.sh
 - Cards touched (14): aimeat-roundtable.feature, apple-harness.feature, disk-valve.feature, filechat.feature, film.feature, find-my.feature, lens.feature, notes-process.feature, obsidian-process.feature, safari-hogs.feature, session-checkpoint.feature, tab-hunt.feature, tabgroups.feature, transcript-vault-email-analysis.feature
 
-### `071bd43e-28f3-45d8-93b9-a30b6b186d3c`  (2026-12-26)
+### `071bd43e-28f3-45d8-93b9-a30b6b186d3c`  (2026-12-26 → 2026-12-27)
 - Resume: `claude --resume 071bd43e-28f3-45d8-93b9-a30b6b186d3c`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/071bd43e-28f3-45d8-93b9-a30b6b186d3c.jsonl
 - Tooling touched: .githooks/pre-commit, INDEX.md
@@ -289,5 +289,5 @@
 ### `c8d1eca7-de68-4d95-9391-9504ce0f560d`  (2026-12-26)
 - Resume: `claude --resume c8d1eca7-de68-4d95-9391-9504ce0f560d`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/c8d1eca7-de68-4d95-9391-9504ce0f560d.jsonl
-- Tooling touched: .githooks/pre-commit, INDEX.md
-- Cards touched (9): aimeat-roundtable.feature, apple-energy.feature, apple-harness.feature, disk-valve.feature, filechat.feature, findterm-tui.feature, lens.feature, obsidian-process.feature, transcript-vault-email-analysis.feature
+- Tooling touched: .githooks/pre-commit, INDEX.md, STATUS.md, gen-sessions.py, gen-status.py, print-card.py, report-card-stamp.sh
+- Cards touched (10): aimeat-roundtable.feature, apple-energy.feature, apple-harness.feature, disk-valve.feature, filechat.feature, findterm-tui.feature, lens.feature, obsidian-process.feature, session-checkpoint.feature, transcript-vault-email-analysis.feature

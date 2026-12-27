@@ -26,3 +26,14 @@ Feature: film — "show me this video" without the film on the laptop
     # ~/work/convey-packs/.stignore (local-only) ignores /eftv-*/**.mp4 etc. + /john-bedini/corpus/eftv-*/**.mp4
     # verified 2026-12-25: 3,966 files / 54.3 GB removed from the laptop after Syncthing marked them ignored;
     # global folder size unchanged (785.6 GB), Mini needBytes 0, film still streams (206).
+
+  @built @sim-verified
+  Scenario: The picker — `film` with no arguments
+    # cite: bin/film tui() on bin/_tui2026.py curses_theme/curses_box (rulebook wiki/concepts/tui-rulebook.md)
+    Given the film list loads from the Mini in a background thread
+    Then every film is listed, EFTV in episode order, each with who is in it (from the person packs' corpus/eftv-NN-<who> folders)
+    And typing filters by title, person or YouTube id ("bedini crystal" → EFTV 27 Crystal Battery Basics)
+    And the preview shows length + the opening words from the Mini's transcript
+    And ⏎ / double-click streams it in VLC, @ asks for a start time, a live bar shows position + the words being said
+    # verified 2026-12-27 headless in a 120×36 pty (pyte): list, preview, filter, arrows. ⏎ shares play() verified 2026-12-25.
+    # TODO: screenshot in Terminal.app and iTerm2 (rulebook §9).

@@ -4,6 +4,7 @@
 The full films live on CloudcityMacMini; host/film-serve (:8796, Cloudcity-Boot pane "Film Serve")
 serves them with byte ranges over Tailscale, so VLC can seek anywhere instantly.
 
+  film                       the picker: type to filter, ⏎ plays, @ plays from a time
   film list [words]          films whose title / pack / YouTube id matches (all if no words)
   film <words> [time]        open the best match in VLC, optionally at time (90, 1:30, 1:02:03)
   film now                   where VLC is: film, second, and the words being said right then
@@ -52,6 +53,22 @@ def match(words):
     return sorted(hits, key=lambda f: (not f["pack"].startswith("eftv-"), len(f["hay"])))
 
 
+def pretty(f):
+    """(title, group) a person can read: 'EFTV 7 · Tesla's Impulse Technology', 'EFTV'."""
+    pk, st = f.get("pack", ""), f["stem"]
+    m = re.match(r"eftv-0*(\d+)-(.*)", pk)
+    if m:
+        rest = re.sub(r"^(\d+-)?(energy-from-the-vacuum-)?(part-\d+-)?", "", m.group(2))
+        rest = re.sub(r"-(1080p|720p)$", "", rest).replace("-s-", "'s ").replace("-", " ").strip()
+        rest = " ".join(w[:1].upper() + w[1:] for w in rest.split())
+        return f"EFTV {int(m.group(1))} · {rest or 'Overview'}", "EFTV"
+    name = st.rsplit("__", 1)[0] if "__" in st else st
+    name = re.sub(r"[-_]+", " ", name).strip()
+    if re.fullmatch(r"[A-Za-z0-9 ]{11}", name) and " " not in name:
+        name = f"({name})"
+    return (name[:1].upper() + name[1:]) or st, (pk or "").replace("-", " ").title()
+
+
 def secs(t):
     p = [float(x) for x in t.split(":")]
     s = 0.0
@@ -83,6 +100,20 @@ def cmd_list(words):
         print(f"{f['id']:<14} {f['pack'][:44]:<44} {f['title'][:60]}")
 
 
+def play(f, at=None):
+    url = MINI + "/film/" + urllib.parse.quote(f["stem"])
+    args = [VLC, "--extraintf", "http", "--http-host", "127.0.0.1", "--http-port", str(PORT),
+            "--http-password", PW, "--no-video-title-show", "--meta-title", pretty(f)[0]]
+    if at:
+        args += ["--start-time", str(at)]
+    subprocess.run(["pkill", "-x", "VLC"], capture_output=True)
+    time.sleep(0.4)
+    subprocess.Popen(args + [url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    STATE.parent.mkdir(parents=True, exist_ok=True)
+    STATE.write_text(json.dumps(f))
+    return url
+
+
 def cmd_open(words):
     at = None
     if words and re.fullmatch(r"[\d:.]+", words[-1]) and len(words) > 1:
@@ -91,20 +122,11 @@ def cmd_open(words):
     if not hits:
         sys.exit(f"no film matches {' '.join(words)!r} — try: film list {' '.join(words)}")
     f = hits[0]
-    url = MINI + "/film/" + urllib.parse.quote(f["stem"])
-    args = [VLC, "--extraintf", "http", "--http-host", "127.0.0.1", "--http-port", str(PORT),
-            "--http-password", PW, "--no-video-title-show", "--meta-title", f["title"] or f["stem"]]
-    if at:
-        args += ["--start-time", str(at)]
-    subprocess.run(["pkill", "-x", "VLC"], capture_output=True)
-    time.sleep(0.5)
-    subprocess.Popen(args + [url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-    STATE.parent.mkdir(parents=True, exist_ok=True)
-    STATE.write_text(json.dumps(f))
-    print(f"▶ {f['title']}  ({f['pack']}, {f['id']})" + (f" from {hms(at)}" if at else ""))
+    url = play(f, at)
+    print(f"▶ {pretty(f)[0]}  ({f['id']})" + (f" from {hms(at)}" if at else ""))
     print(f"  streaming {url}")
     if len(hits) > 1:
-        print("  also matched: " + "; ".join(h["title"] for h in hits[1:6]))
+        print("  also matched: " + "; ".join(pretty(h)[0] for h in hits[1:6]))
 
 
 def cmd_now():
@@ -133,8 +155,199 @@ def cmd_say(words):
             print(f"{hms(W[i]['start'])}  …{' '.join(w['word'] for w in W[max(0,i-6):i+14])}…")
 
 
+# ── the picker (no arguments) ── rulebook: wiki/concepts/tui-rulebook.md ─────────────
+def tui():
+    import curses, threading
+    sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+    import _tui2026 as T
+    S = {"films": None, "err": None, "q": "", "sel": 0, "top": 0, "msg": "", "now": None,
+         "prev": {}, "ask": None, "playing": None, "quit": False}
+
+    def load():
+        try:
+            fs = films()
+            # who is in which EFTV episode: the person packs keep corpus/eftv-NN-<who> folders (text stays local)
+            who = {}
+            for d in (Path.home() / "work" / "convey-packs").glob("*/corpus/eftv-*"):
+                m = re.match(r"eftv-0*(\d+)", d.name)
+                if m and not d.parent.parent.name.startswith("eftv-"):
+                    who.setdefault(int(m.group(1)), set()).add(d.parent.parent.name.replace("-", " ").title())
+            for f in fs:
+                m = re.match(r"eftv-0*(\d+)", f.get("pack", ""))
+                f["who"] = ", ".join(sorted(who.get(int(m.group(1)), ()))) if m else ""
+                f["hay"] += " " + norm(f["who"])
+                f["t"], f["g"] = pretty(f)
+                if f["who"]: f["g"] = f["who"]
+                n = re.match(r"EFTV (\d+)", f["t"])
+                f["k"] = (0, int(n.group(1)), f["t"]) if n else (1, f["g"].lower(), f["t"].lower())
+                f["hay"] += " " + norm(f["t"] + " " + f["g"])
+            fs.sort(key=lambda f: f["k"])
+            S["films"] = fs
+        except Exception as e:
+            S["err"] = f"the Mini's film server didn't answer ({e.__class__.__name__}) — is CloudcityMacMini up?"
+
+    def preview(f):
+        k = f["stem"]
+        if k in S["prev"]: return
+        S["prev"][k] = None
+        def go():
+            try:
+                W = get("/words/" + urllib.parse.quote(k), timeout=20).get("words", [])
+                txt = " ".join(w["word"] for w in W[:90])
+                S["prev"][k] = (W[-1]["end"] if W else 0, txt or "(no transcript)")
+            except Exception:
+                S["prev"][k] = (0, "(no transcript on the Mini)")
+        threading.Thread(target=go, daemon=True).start()
+
+    def follow():
+        while not S["quit"]:
+            try:
+                st = vlc_status()
+                t = float(st.get("position", 0)) * float(st.get("length") or 0) or float(st.get("time", 0))
+                f = S["playing"] or (json.loads(STATE.read_text()) if STATE.exists() else None)
+                said = ""
+                if f:
+                    try: said = words_at(f["stem"], t, before=4, after=6)
+                    except Exception: pass
+                S["now"] = (pretty(f)[0] if f else "?", t, float(st.get("length") or 0), st.get("state"), said)
+            except Exception:
+                S["now"] = None
+            time.sleep(2)
+
+    threading.Thread(target=load, daemon=True).start()
+    threading.Thread(target=follow, daemon=True).start()
+
+    def shown():
+        fs = S["films"] or []
+        toks = norm(S["q"]).split()
+        if not toks: return fs
+        return [f for f in fs if all((re.search(rf"(^| )0*{t}( |$)", f["hay"]) if t.isdigit() else t in f["hay"]) for t in toks)]
+
+    def run(scr):
+        curses.curs_set(0); scr.keypad(True); scr.timeout(250)
+        curses.mousemask(curses.ALL_MOUSE_EVENTS | curses.REPORT_MOUSE_POSITION); curses.mouseinterval(0)
+        th = T.curses_theme({"green": "green", "peach": "peach"})
+        def put(y, x, txt, attr=0, w=None):
+            H, W = scr.getmaxyx()
+            if y < 0 or y >= H or x >= W: return x
+            txt = txt[: max(0, (w or W) - x - (1 if y == H - 1 else 0))]
+            try: scr.addstr(y, x, txt, attr)
+            except curses.error: pass
+            return x + len(txt)
+        last_click = (0, -1)
+        while True:
+            H, W = scr.getmaxyx(); scr.erase()
+            rows = shown()
+            S["sel"] = max(0, min(S["sel"], len(rows) - 1))
+            # top bar
+            put(0, 0, " " * W, th["bar"])
+            x = put(0, 1, " ▶ film ", th["bar_hi"])
+            n = "loading…" if S["films"] is None else f"{len(rows)} of {len(S['films'])} films"
+            put(0, x, f" streaming from CloudcityMacMini · {n}", th["bar_txt"])
+            # search line
+            put(2, 2, "search ", th["sub"]); put(2, 9, (S["q"] or "type to filter: eftv 7, bedini crystal, tesla…") + ("▏" if S["q"] else ""), th["hit"] if S["q"] else th["sub"])
+            # layout: list left, preview right
+            LW = W if W < 100 else int(W * 0.58)
+            top, bot = 4, H - 4
+            T.curses_box(lambda y, x, t, a: put(y, x, t, a), top - 1, bot, LW, " films ", th["title"], th["line"])
+            vis = bot - top
+            if S["sel"] < S["top"]: S["top"] = S["sel"]
+            if S["sel"] >= S["top"] + vis: S["top"] = S["sel"] - vis + 1
+            if S["err"]: put(top + 1, 3, S["err"], th["hit"])
+            for i, f in enumerate(rows[S["top"]: S["top"] + vis]):
+                y, j = top + i, S["top"] + i
+                on = j == S["sel"]
+                if on: put(y, 1, " " * (LW - 2), th["s_text"])
+                g = f["g"][:22]
+                put(y, 2, ("▶ " if on else "  "), th["s_hit"] if on else th["sub"])
+                put(y, 4, f["t"][: LW - len(g) - 9], th["s_text"] if on else th["text"])
+                put(y, LW - len(g) - 3, g, th["s_sub"] if on else th["sub"])
+            # preview
+            if W >= 100 and rows:
+                f = rows[S["sel"]]; preview(f)
+                PX = LW + 1; PW = W - PX
+                T.curses_box(lambda y, x, t, a: put(y, x + PX, t, a), top - 1, bot, PW, " preview ", th["title"], th["line"])
+                put(top, PX + 2, f["t"][: PW - 4], th["title"])
+                put(top + 1, PX + 2, f"{f['g']} · YouTube {f['id']}"[: PW - 4], th["sub"])
+                pv = S["prev"].get(f["stem"])
+                if pv is None: put(top + 3, PX + 2, "reading transcript…", th["sub"])
+                else:
+                    if pv[0]: put(top + 2, PX + 2, f"length {hms(pv[0])}", th["teal"])
+                    import textwrap
+                    for k, line in enumerate(textwrap.wrap("“" + pv[1] + "…”", PW - 5)[: bot - top - 5]):
+                        put(top + 4 + k, PX + 2, line, th["text"])
+            # now playing
+            nw = S["now"]
+            if nw:
+                title, t, ln, state, said = nw
+                frac = t / ln if ln else 0
+                x = put(H - 3, 2, "♪ " if state == "playing" else "❚❚ ", th["green"])
+                x = put(H - 3, x, f"{title}  {hms(t)} / {hms(ln)}  ", th["text"])
+                bw = max(0, W - x - 3); fill = int(bw * frac)
+                put(H - 3, x, "━" * fill, th["green"]); put(H - 3, x + fill, "─" * (bw - fill), th["line"])
+                put(H - 2, 4, ("“" + said + "”") if said else "", th["sub"])
+            elif S["msg"]:
+                put(H - 3, 2, S["msg"], th["teal"])
+            # keys / prompt
+            if S["ask"] is not None:
+                put(H - 1, 0, " " * W, th["bar"])
+                put(H - 1, 1, f" start at (e.g. 20:00, 1:02:03, 90): {S['ask']}▏  ⏎ play · esc cancel", th["bar_hi"])
+            else:
+                put(H - 1, 0, " " * W, th["bar"])
+                put(H - 1, 1, " ⏎ play   @ play from a time   ↑↓ wheel move   click pick   type filter   esc clear   ^C quit", th["bar_txt"])
+            scr.refresh()
+
+            try: k = scr.get_wch()
+            except curses.error: continue
+            if k == "\x03": return
+            if S["ask"] is not None:
+                if k in ("\n", "\r", curses.KEY_ENTER) and rows:
+                    at = secs(S["ask"]) if re.fullmatch(r"[\d:.]+", S["ask"] or "") else None
+                    S["playing"] = rows[S["sel"]]; play(rows[S["sel"]], at); S["ask"] = None
+                    S["msg"] = f"▶ {rows[S['sel']]['t']}" + (f" from {hms(at)}" if at else "")
+                elif k == "\x1b": S["ask"] = None
+                elif k in (curses.KEY_BACKSPACE, "\x7f", "\b"): S["ask"] = S["ask"][:-1]
+                elif isinstance(k, str) and (k.isdigit() or k in ":."): S["ask"] += k
+                continue
+            if k in (curses.KEY_UP,): S["sel"] -= 1
+            elif k in (curses.KEY_DOWN,): S["sel"] += 1
+            elif k == curses.KEY_PPAGE: S["sel"] -= vis
+            elif k == curses.KEY_NPAGE: S["sel"] += vis
+            elif k == curses.KEY_HOME: S["sel"] = 0
+            elif k == curses.KEY_END: S["sel"] = len(rows) - 1
+            elif k in ("\n", "\r", curses.KEY_ENTER) and rows:
+                S["playing"] = rows[S["sel"]]; play(rows[S["sel"]]); S["msg"] = f"▶ {rows[S['sel']]['t']}"
+            elif k == "@" and rows: S["ask"] = ""
+            elif k == "\x1b":
+                if S["q"]: S["q"] = ""; S["sel"] = 0
+            elif k in (curses.KEY_BACKSPACE, "\x7f", "\b"): S["q"] = S["q"][:-1]; S["sel"] = 0
+            elif k == curses.KEY_MOUSE:
+                try: _, mx, my, _, b = curses.getmouse()
+                except curses.error: continue
+                if b & getattr(curses, "BUTTON4_PRESSED", 0): S["sel"] -= 3
+                elif b & getattr(curses, "BUTTON5_PRESSED", 1 << 21): S["sel"] += 3
+                elif top <= my < bot and mx < LW:
+                    j = S["top"] + my - top
+                    if j < len(rows):
+                        if j == S["sel"] and last_click[1] == j and time.time() - last_click[0] < 0.5:
+                            S["playing"] = rows[j]; play(rows[j]); S["msg"] = f"▶ {rows[j]['t']}"
+                        S["sel"] = j; last_click = (time.time(), j)
+            elif k == curses.KEY_RESIZE: pass
+            elif isinstance(k, str) and k.isprintable(): S["q"] += k; S["sel"] = 0
+
+    os.environ.setdefault("ESCDELAY", "25")
+    try:
+        curses.wrapper(run)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        S["quit"] = True
+
+
 def main(a):
-    if not a or a[0] in ("-h", "--help"):
+    if not a:
+        tui(); return
+    if a[0] in ("-h", "--help"):
         print(__doc__); return
     {"list": lambda: cmd_list(a[1:]), "now": cmd_now, "say": lambda: cmd_say(a[1:])}.get(a[0], lambda: cmd_open(a))()
 

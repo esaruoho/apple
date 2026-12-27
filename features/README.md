@@ -537,14 +537,17 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 
 `features/film.feature`
 
-**Behaviour (4 scenarios):**
+**Behaviour (5 scenarios):**
 
 - Open a film by words, at a time, streamed from the Mini — `@built @hw-verified`
 - Claude follows along — `@built @hw-verified`
 - Find where words are said — `@built @untested`
 - EFTV video lives only on the Mini — `@built @hw-verified`
+- The picker — `film` with no arguments — `@built @sim-verified`
 
-**Grade:** @built ×4 · @hw-verified ×3 · @untested ×1
+**How it does it:** **Source files:** `bin/_tui2026.py`
+
+**Grade:** @built ×5 · @hw-verified ×3 · @sim-verified ×1 · @untested ×1
 
 
 <a id="find-my"></a>
