@@ -1,0 +1,237 @@
+#!/usr/bin/env python3
+"""saytv — say a word, the Apple TV draws it.
+
+  saytv on                 wake the Apple TV and open the SayTV app (the button)
+  saytv listen             listen on this Mac's microphone; say "circle", "red star", "clear"
+  saytv go                 on, then listen (one button does both)
+  saytv circle             send a word without speaking (any words: saytv blue heart)
+  saytv state              what the TV is showing right now
+  saytv find               look for SayTV on the network and remember where it is
+  saytv install            build the TV app and install it on the paired Apple TV
+
+  --preview                talk to SayTVPreview.app on this Mac instead of the TV
+  --host NAME[:PORT]       talk to this address
+
+tvOS apps get no microphone, so this Mac hears the word (on-device, host/host-listen)
+and sends it to the app over the home network (http://<tv>:8765/say?text=...).
+Card: features/saytv.feature
+"""
+import json, os, pty, re, select, socket, subprocess, sys, tempfile, time, urllib.parse, urllib.request
+from pathlib import Path
+
+REPO = Path(os.path.realpath(__file__)).parent.parent
+BUNDLE_ID = "org.esaruoho.saytv"
+SERVICE = "_saytv._tcp"
+PORT = 8765
+CONF = Path.home() / ".config" / "saytv" / "host"
+
+
+def die(msg, code=1):
+    print(f"saytv: {msg}", file=sys.stderr)
+    sys.exit(code)
+
+
+def dns_sd(args, seconds):
+    """Run a dns-sd query for a bounded time and return what it printed.
+    dns-sd never exits and only writes line by line to a terminal (to a pipe it
+    buffers and the output is lost), so it gets a pseudo-terminal."""
+    master, slave = pty.openpty()
+    p = subprocess.Popen(["dns-sd", *args], stdout=slave, stderr=subprocess.DEVNULL)
+    os.close(slave)
+    out = b""
+    end = time.time() + seconds
+    try:
+        while time.time() < end:
+            ready, _, _ = select.select([master], [], [], max(0, end - time.time()))
+            if ready:
+                try:
+                    out += os.read(master, 4096)
+                except OSError:
+                    break
+    finally:
+        p.terminate()
+        p.wait()
+        os.close(master)
+    return out.decode(errors="replace")
+
+
+def discover():
+    """Find SayTV instances advertised on the network → [(instance, host, port)]."""
+    found = []
+    names = []
+    for line in dns_sd(["-B", SERVICE, "local."], 2.5).splitlines():
+        if " Add " in line and SERVICE in line:
+            name = line.split(SERVICE + ".", 1)[1].strip()
+            if name and name not in names:
+                names.append(name)
+    for name in names:
+        out = dns_sd(["-L", name, SERVICE, "local."], 2.0)
+        m = re.search(r"can be reached at (\S+?)\.?:(\d+)", out)
+        if m:
+            found.append((name, m.group(1), int(m.group(2))))
+    return found
+
+
+def is_this_mac(host):
+    mine = {socket.gethostname().lower().rstrip("."), "localhost"}
+    try:
+        mine.add(subprocess.run(["scutil", "--get", "LocalHostName"], capture_output=True, text=True).stdout.strip().lower() + ".local")
+    except OSError:
+        pass
+    return host.lower().rstrip(".") in mine
+
+
+def target(opts, fresh=False):
+    if opts.get("preview"):
+        return ("localhost", PORT)
+    h = opts.get("host") or os.environ.get("SAYTV_HOST")
+    if not h and CONF.exists() and not fresh:
+        h = CONF.read_text().strip()
+    if h:
+        host, _, port = h.partition(":")
+        return (host, int(port or PORT))
+    tvs = [f for f in discover() if not is_this_mac(f[1])]
+    if not tvs:
+        die("SayTV is not on the network. Is the app open on the Apple TV?  (saytv on)\n"
+            "       To try it on this Mac instead: open saytv/SayTVPreview.app, then add --preview", 3)
+    name, host, port = tvs[0]
+    CONF.parent.mkdir(parents=True, exist_ok=True)
+    CONF.write_text(f"{host}:{port}\n")
+    print(f"saytv: found “{name}” at {host}:{port}", file=sys.stderr)
+    return (host, port)
+
+
+def get(tgt, path, timeout=3):
+    with urllib.request.urlopen(f"http://{tgt[0]}:{tgt[1]}{path}", timeout=timeout) as r:
+        return json.loads(r.read().decode())
+
+
+def say(opts, text, quiet=False):
+    path = "/say?text=" + urllib.parse.quote(text)
+    try:
+        st = get(target(opts), path)
+    except OSError:
+        if opts.get("preview") or opts.get("host"):
+            die("no answer. Is the app open?", 3)
+        st = get(target(opts, fresh=True), path)      # the TV's address may have changed
+    if not quiet:
+        shape = st.get("shape") or "nothing"
+        print(f"TV shows: {st.get('color', '')} {shape}".replace("white nothing", "nothing"))
+    return st
+
+
+def apple_tv():
+    """The paired Apple TV's CoreDevice identifier, or None."""
+    with tempfile.NamedTemporaryFile(suffix=".json") as f:
+        subprocess.run(["xcrun", "devicectl", "list", "devices", "--json-output", f.name],
+                       capture_output=True, text=True)
+        try:
+            devices = json.load(open(f.name))["result"]["devices"]
+        except (OSError, KeyError, ValueError):
+            return None
+    for d in devices:
+        hw = d.get("hardwareProperties", {})
+        if hw.get("deviceType") == "appleTV" or hw.get("platform") == "tvOS":
+            return d.get("identifier"), d.get("deviceProperties", {}).get("name", "Apple TV")
+    return None
+
+
+def on():
+    tv = apple_tv()
+    if not tv:
+        die("no Apple TV is paired with this Mac yet. Pair it once: saytv/README.md, “Pair the Apple TV”.", 2)
+    ident, name = tv
+    r = subprocess.run(["xcrun", "devicectl", "device", "process", "launch", "--device", ident, BUNDLE_ID],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        tail = (r.stderr or r.stdout).strip().splitlines()[-1:] or ["unknown error"]
+        die(f"could not open SayTV on {name}: {tail[0]}\n       Not installed yet?  saytv install", 4)
+    print(f"SayTV is open on {name}.")
+
+
+def listen(opts):
+    exe = REPO / "host" / "host-listen"
+    if not exe.exists():
+        subprocess.run(["xcrun", "swiftc", "-O", str(exe) + ".swift", "-o", str(exe)], check=True)
+    tgt = target(opts)
+    print(f"Listening. Say a shape or a colour; “clear” empties the screen. Ctrl-C stops.  → {tgt[0]}")
+    p = subprocess.Popen([str(exe), opts.get("locale", "en-US")], stdout=subprocess.PIPE, text=True)
+    last = None
+    try:
+        for line in p.stdout:
+            try:
+                ev = json.loads(line)
+            except ValueError:
+                continue
+            if "error" in ev:
+                die(ev["error"], 5)
+            text = ev.get("partial") or ev.get("final")
+            if not text:
+                continue
+            try:
+                st = say(opts, text, quiet=True)
+            except OSError as e:
+                print(f"  (TV did not answer: {e})")
+                continue
+            now = (st.get("shape"), st.get("color"))
+            if now != last:
+                last = now
+                print(f"  heard “{st.get('heard', text)}” → {now[1]} {now[0] or 'nothing'}")
+    except KeyboardInterrupt:
+        pass
+    finally:
+        p.terminate()
+
+
+def main():
+    args = sys.argv[1:]
+    opts = {}
+    words = []
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a == "--preview":
+            opts["preview"] = True
+        elif a == "--host" and i + 1 < len(args):
+            i += 1
+            opts["host"] = args[i]
+        elif a == "--locale" and i + 1 < len(args):
+            i += 1
+            opts["locale"] = args[i]
+        elif a in ("-h", "--help"):
+            print(__doc__)
+            return
+        else:
+            words.append(a)
+        i += 1
+    if not words:
+        print(__doc__)
+        return
+    cmd = words[0]
+    if cmd == "on":
+        on()
+    elif cmd == "listen":
+        listen(opts)
+    elif cmd == "go":
+        on()
+        time.sleep(2)
+        listen(opts)
+    elif cmd == "state":
+        print(json.dumps(get(target(opts), "/state")))
+    elif cmd == "find":
+        found = discover()
+        if not found:
+            die("nothing found. Is the app open on the Apple TV?", 3)
+        for name, host, port in found:
+            where = "this Mac (preview)" if is_this_mac(host) else "TV"
+            print(f"{name}\t{host}:{port}\t{where}")
+        if not opts.get("preview"):
+            target(opts, fresh=True)
+    elif cmd == "install":
+        sys.exit(subprocess.call([str(REPO / "saytv" / "build.sh"), "--install"]))
+    else:
+        say(opts, " ".join(words))
+
+
+if __name__ == "__main__":
+    main()

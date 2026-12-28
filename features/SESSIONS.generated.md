@@ -8,7 +8,7 @@
 > Metadata only -- no conversation content is copied into the repo. The list
 > reflects the machine it was generated on (transcripts are local).
 
-**45 card conversations** plugged in:
+**47 card conversations** plugged in:
 
 ### `43ae1728-acaa-4326-8b10-e9825474a294`  (2026-12-01 → 2026-12-03)
 - Resume: `claude --resume 43ae1728-acaa-4326-8b10-e9825474a294`
@@ -274,3 +274,15 @@
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/c8d1eca7-de68-4d95-9391-9504ce0f560d.jsonl
 - Tooling touched: .githooks/pre-commit, INDEX.md, STATUS.md, gen-sessions.py, gen-status.py, print-card.py, report-card-stamp.sh
 - Cards touched (10): aimeat-roundtable.feature, apple-energy.feature, apple-harness.feature, disk-valve.feature, filechat.feature, findterm-tui.feature, lens.feature, obsidian-process.feature, session-checkpoint.feature, transcript-vault-email-analysis.feature
+
+### `f3796ad5-4c12-460d-b70e-5398c2166aaa`  (2026-12-27)
+- Resume: `claude --resume f3796ad5-4c12-460d-b70e-5398c2166aaa`
+- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/f3796ad5-4c12-460d-b70e-5398c2166aaa.jsonl
+- Tooling touched: .githooks/pre-commit, INDEX.md
+- Cards touched (6): aimeat-roundtable.feature, disk-valve.feature, filechat.feature, lens.feature, obsidian-process.feature, transcript-vault-email-analysis.feature
+
+### `58a66dae-5774-4877-9f3f-0456f6f6072c`  (2026-12-28)
+- Resume: `claude --resume 58a66dae-5774-4877-9f3f-0456f6f6072c`
+- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/58a66dae-5774-4877-9f3f-0456f6f6072c.jsonl
+- Tooling touched: .githooks/pre-commit, INDEX.md
+- Cards touched (8): aimeat-roundtable.feature, dictation-button.feature, disk-valve.feature, filechat.feature, lens.feature, obsidian-process.feature, saytv.feature, transcript-vault-email-analysis.feature

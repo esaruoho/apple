@@ -85,6 +85,7 @@
 | rest-brain | 7 | ✗ | — | ✓ | @built @hw-verified @todo |
 | roulette | 4 | ✗ | — | ✓ | @built @hw-verified @untested |
 | safari-hogs | 10 | ✗ | — | ✓ | @built @hw-verified @untested |
+| saytv | 11 | ✗ | — | — | @built @sim-verified @todo @untested |
 | screen-audio-record | 20 | ✗ | — | ✓ | @built @hw-verified @note @untested |
 | secret-scan | 5 | ✗ | — | ✓ | @hw-verified @note |
 | sesh | 11 | ✗ | — | ✓ | @built @hw-verified @todo @untested |
@@ -103,7 +104,7 @@
 | ws-snapshot | 4 | ✗ | — | ✓ | @built @hw-verified @todo @untested |
 
 ## Tally (computed)
-- Cards: 91
+- Cards: 92
 - Build-verified: 9
 - Runtime-verified: 11 full + 5 partial
 - **Hardware-verified: 47**  ·  hardware-untested: 0

@@ -1,0 +1,200 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		5A0000000000000000000011 /* SayTVCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A0000000000000000000001 /* SayTVCore.swift */; };
+		5A0000000000000000000012 /* SayTVServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A0000000000000000000002 /* SayTVServer.swift */; };
+		5A0000000000000000000013 /* SayTVView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A0000000000000000000003 /* SayTVView.swift */; };
+		5A0000000000000000000014 /* SayTVApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A0000000000000000000004 /* SayTVApp.swift */; };
+		5A0000000000000000000015 /* SupportHelp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A0000000000000000000005 /* SupportHelp.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		5A0000000000000000000001 /* SayTVCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SayTVCore.swift; sourceTree = "<group>"; };
+		5A0000000000000000000002 /* SayTVServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SayTVServer.swift; sourceTree = "<group>"; };
+		5A0000000000000000000003 /* SayTVView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SayTVView.swift; sourceTree = "<group>"; };
+		5A0000000000000000000004 /* SayTVApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SayTVApp.swift; sourceTree = "<group>"; };
+		5A0000000000000000000005 /* SupportHelp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SupportHelp.swift; path = ../shared/SupportHelp.swift; sourceTree = "<group>"; };
+		5A0000000000000000000006 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		5A0000000000000000000007 /* SayTV.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SayTV.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		5A0000000000000000000021 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		5A0000000000000000000031 = {
+			isa = PBXGroup;
+			children = (
+				5A0000000000000000000001 /* SayTVCore.swift */,
+				5A0000000000000000000002 /* SayTVServer.swift */,
+				5A0000000000000000000003 /* SayTVView.swift */,
+				5A0000000000000000000004 /* SayTVApp.swift */,
+				5A0000000000000000000005 /* SupportHelp.swift */,
+				5A0000000000000000000006 /* Info.plist */,
+				5A0000000000000000000032 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		5A0000000000000000000032 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				5A0000000000000000000007 /* SayTV.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		5A0000000000000000000041 /* SayTV */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5A0000000000000000000061 /* Build configuration list for PBXNativeTarget "SayTV" */;
+			buildPhases = (
+				5A0000000000000000000022 /* Sources */,
+				5A0000000000000000000021 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = SayTV;
+			productName = SayTV;
+			productReference = 5A0000000000000000000007 /* SayTV.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		5A0000000000000000000051 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 2630;
+			};
+			buildConfigurationList = 5A0000000000000000000062 /* Build configuration list for PBXProject "SayTV" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 5A0000000000000000000031;
+			productRefGroup = 5A0000000000000000000032 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				5A0000000000000000000041 /* SayTV */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		5A0000000000000000000022 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5A0000000000000000000011 /* SayTVCore.swift in Sources */,
+				5A0000000000000000000012 /* SayTVServer.swift in Sources */,
+				5A0000000000000000000013 /* SayTVView.swift in Sources */,
+				5A0000000000000000000014 /* SayTVApp.swift in Sources */,
+				5A0000000000000000000015 /* SupportHelp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		5A0000000000000000000071 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = X5RGX55QYU;
+				INFOPLIST_FILE = Info.plist;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = org.esaruoho.saytv;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = appletvos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 17.0;
+			};
+			name = Debug;
+		};
+		5A0000000000000000000072 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = X5RGX55QYU;
+				INFOPLIST_FILE = Info.plist;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = org.esaruoho.saytv;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = appletvos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 17.0;
+			};
+			name = Release;
+		};
+		5A0000000000000000000073 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ENABLE_TESTABILITY = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = appletvos;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		5A0000000000000000000074 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				SDKROOT = appletvos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		5A0000000000000000000061 /* Build configuration list for PBXNativeTarget "SayTV" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5A0000000000000000000071 /* Debug */,
+				5A0000000000000000000072 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5A0000000000000000000062 /* Build configuration list for PBXProject "SayTV" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5A0000000000000000000073 /* Debug */,
+				5A0000000000000000000074 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 5A0000000000000000000051 /* Project object */;
+}

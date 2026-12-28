@@ -81,6 +81,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - [rest-brain — one registry says which brain answers each hashtag](#rest-brain) — `rest-brain.feature`
 - [roulette picks a session to read when too many are open](#roulette) — `roulette.feature`
 - [Identify which Safari tab is eating power, and act on it](#safari-hogs) — `safari-hogs.feature`
+- [Press a button, say "circle", a circle appears on the living-room Apple TV](#saytv) — `saytv.feature`
 - [Record screen + system audio to one .mov with no loopback driver](#screen-audio-record) — `screen-audio-record.feature`
 - [Refuse to commit an account id, bank last-4, key or token](#secret-scan) — `secret-scan.feature`
 - [The master session list is bootable with one word](#sesh) — `sesh.feature`
@@ -1739,6 +1740,28 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 **How it does it:** **Key procs:** `bin/safari-hogs`, `commands/safari-hogs.md`, `wiki/concepts/safari-tab-power.md`, `procs`, `tabs`, `front_tabs`, `cputime`, `BURN_JS`, `PROBE_JS`, `select`, `close`
 
 **Grade:** @built ×10 · @hw-verified ×8 · @untested ×1
+
+
+<a id="saytv"></a>
+## Press a button, say "circle", a circle appears on the living-room Apple TV
+
+`features/saytv.feature` · [session](saytv.session.md)
+
+**Behaviour (11 scenarios):**
+
+- spoken text becomes a picture — `@built @sim-verified`
+- the app takes the word over the network — `@built @sim-verified`
+- the picture is one big shape on black, dark, at 1920x1080 — `@built @sim-verified`
+- the tvOS app compiles — `@built @sim-verified`
+- the Mac finds the app by Bonjour (_saytv._tcp) — `@built @sim-verified`
+- Help shows the shared donation list at TV size — `@built @sim-verified`
+- `saytv listen` hears the word on the Mac microphone — `@built @untested`
+- `saytv on` opens the app on the Apple TV (devicectl process launch) — `@built @untested`
+- `saytv install` signs and installs on the Apple TV — `@built @untested`
+- a hardware button (Loupedeck / Stream Deck) runs `saytv go` — `@todo`
+- "Hey Siri, circle" from iPhone or HomePod (a Shortcut that opens http://<tv>:8765/say?text=circle) — `@todo`
+
+**Grade:** @built ×9 · @sim-verified ×6 · @todo ×2 · @untested ×3
 
 
 <a id="screen-audio-record"></a>

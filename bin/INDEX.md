@@ -340,6 +340,7 @@ Regenerate: `python3 bin/gen-skill-indexes.py`
 `sal-transcribe-podcasts.sh` — orchestrator for Sal Soghoian Apple Podcasts. — `bin/sal-transcribe-podcasts.sh`
 `sal-transcribe-youtube.sh` — submits the 16 Sal YouTube interviews to whisp — `bin/sal-transcribe-youtube.sh`
 `say-karaoke` — speak text + emit each word's char range as spoken (karaoke highlight). — `bin/say-karaoke`
+`saytv` — (no description) — `bin/saytv`
 `schedule-ping` — (no description) — `bin/schedule-ping`
 `screen-audio-record` — (no description) — `bin/screen-audio-record`
 `screen-frame-minus-toolbox` — screen-frame-minus-toolbox <screen-index> — `bin/screen-frame-minus-toolbox`

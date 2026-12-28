@@ -85,6 +85,7 @@ struct AppHelpView: View {
 /// Standard Help-menu command for every app: replaces the broken default
 /// ("Help isn't available") with a working "<App> Help" item (⌘?) that opens
 /// the shared panel. Use in the App scene's `.commands { AppHelpCommand(...) }`.
+#if !os(tvOS)   // tvOS has no menu bar; SayTV shows SupportLinks at TV size instead
 struct AppHelpCommand: Commands {
     let appName: String
     var body: some Commands {
@@ -96,3 +97,4 @@ struct AppHelpCommand: Commands {
         }
     }
 }
+#endif

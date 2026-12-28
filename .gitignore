@@ -144,3 +144,7 @@ dualcam/build/
 glassmirror/GlassMirror.app/
 /host/host-words
 spitting-image/SpittingImage.app/
+
+# SayTV (word → shape on the Apple TV): built products
+saytv/build/
+saytv/SayTVPreview.app/
