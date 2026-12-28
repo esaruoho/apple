@@ -59,10 +59,20 @@ Feature: tabgroups - see, untangle and edit Safari's Tab Groups
   @built @untested
   Scenario: Gather a shelf from the piles into a group
 
-  @built @untested
+  @built @hw-verified
   Scenario: Gather one site from the piles into a group
-    # site matching is tested and the dry run was checked on real tabs; no real move yet
-    # cite: bin/tabgroups on_site; bin/test-tabgroups
+    Given tabs of one site in several groups and in windows with loose tabs
+    When I run "tabgroups gather messenger.com <group> --yes"
+    Then exactly those tabs move, checked by address after every batch
+    # used for real 2026-12-28 on two sites; every other tab compared by id afterwards
+    # cite: bin/tabgroups on_site left_match move_native; bin/tabgroup-ax.swift move
+
+  @built @hw-verified
+  Scenario: Make a new Tab Group by name
+    When I run "tabgroups new <name> --yes"
+    Then an empty group with that name exists and the temporary window is closed
+    # gather making a missing group by itself uses the same code, only dry-run so far
+    # cite: bin/tabgroups new_group; bin/tabgroup-ax.swift create
 
   @built @sim-verified
   Scenario: A closed window's tabs can be listed again

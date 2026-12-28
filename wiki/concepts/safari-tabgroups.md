@@ -35,7 +35,7 @@ is named by topic. Repeats across two subject groups are left alone: that is fil
 - **Switching:** toolbar `TabGroupPickerButton` accepts AXPress. Its AXIdentifier ends in
   `TabGroup=<name>`, which confirms the switch. AXPress blocks while the menu is open: press from
   another thread, always AXCancel on failure.
-- **Shortcuts:** Open Tab Group, Move Tabs to Tab Group, Delete Tab Groups, New Empty Tab Group exist
+- **Shortcuts:** Open Tab Group, Move Tabs to Tab Group, Delete Tab Groups, Create Tab Group exist
   (`SafariSwift.framework` actionsdata). Not used so far.
 - **Never write SafariTabs.db.** Safari has it open and iCloud syncs it.
 
@@ -52,7 +52,15 @@ the group is showing and they can go with it. Safari's recently-closed list may 
 A tab's context menu has *Move to Tab Group*, reachable by `AXShowMenu` on the tab (identifiers `MoveTabTo<name>TabGroupMenuItem`).
 The tab keeps its database id, history and sleep. About one second each. Safari rebuilds the tab bar after every move, so
 re-read it each time; accessibility may list tabs right to left. Tabs cannot be multi-selected this way.
-Making a new named group from the background did not work (picker and File menu both tried).
+**Order trap:** in a window with pinned tabs, accessibility lists the ordinary tabs, then the pinned ones, then the tab
+in front, wherever that one really sits. AppleScript counts pinned tabs first. Titles lose a leading "The" or "Dr.".
+Many tabs share a title, so compare addresses after each move. A loose tab gets a new database id when it enters a group.
+
+## Making a group
+With the sidebar open: toolbar `NewTabGroupButton` ▸ `NewEmptyTabGroupMenuItem`, then the name field in the sidebar row has
+focus and accepts AXValue + AXConfirm (`tabgroup-ax create`). An open sidebar also **hides the picker button**, and
+setting AXSelected on a sidebar row does not switch groups, so the tool closes the sidebar of its own window, switches,
+and opens it again. Shortcuts' Create Tab Group action: `shortcuts sign` refuses it ("unsupported features").
 
 ## Rules learned
 - **Changing a group opens a Safari window for a moment.** Never while someone is watching something.

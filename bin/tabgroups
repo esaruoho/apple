@@ -22,6 +22,7 @@ CHANGE (drives Safari itself, never its database; shows what it would do unless 
   tabgroups answers [--max 5] --yes    save Google AI answers from search tabs to files
                                  (loads copies in a window of its own; closes none of your tabs)
   tabgroups merge <into> <from>... --yes      move every tab of the other groups into one group
+  tabgroups new <name> --yes                 make an empty Tab Group (gather makes its group too)
   tabgroups gather <shelf> <group> --yes     move one shelf (research, videos, ...) out of the piles into a group
   tabgroups gather <site> <group> --yes      the same for one site, such as messenger.com
                                  (merge and gather use Safari's own move: nothing reloads, about 1 s a tab)
@@ -723,6 +724,45 @@ def remove_tabs(group, items):
     return n
 
 
+def new_group(groups, name):
+    """Make an empty Tab Group in a temporary window, through the sidebar's own New Tab Group button."""
+    if any(g["title"].lower() == name.lower() for g in groups.values()):
+        raise RuntimeError(f"there is already a group called {name}")
+    if locked():
+        raise RuntimeError("the screen is locked, so Safari's menus are out of reach. Unlock the Mac and run this again.")
+    old, oldu = set(win_ids()), {w[0] for w in ax_windows()}
+    osa('tell application "Safari" to make new document')
+    end, wid, uid = time.time() + 8, set(), set()
+    while time.time() < end and not (len(wid) == 1 and len(uid) == 1):
+        time.sleep(.2)
+        wid, uid = set(win_ids()) - old, {w[0] for w in ax_windows()} - oldu
+    try:
+        if len(wid) != 1 or len(uid) != 1:
+            raise RuntimeError("could not open a temporary Safari window")
+        ax("create", uid.pop(), name)
+        time.sleep(1.5)                      # let Safari save the group before its window goes
+    finally:
+        for w in wid:
+            osa('on run a\ntell application "Safari" to close window id ((item 1 of a) as integer)\nend run', w)
+    for _ in range(20):
+        g = next((g for g in load()[0].values() if g["title"] == name), None)
+        if g:
+            return g
+        time.sleep(.5)
+    raise RuntimeError(f"Safari has not saved a group called {name}")
+
+
+def left_match(before, now, chosen, wait=4):
+    """True once exactly the chosen addresses are gone. Many tabs share a title, so titles prove nothing."""
+    end = time.time() + wait
+    while True:
+        if collections.Counter(before) - collections.Counter(now()) == chosen:
+            return True
+        if time.time() > end:
+            return False
+        time.sleep(.3)
+
+
 def move_native(group, to, want, limit=None):
     """Move tabs whose address passes want() with Safari's own Move to Tab Group. Returns how many."""
     exe = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "apple/tabgroup-ax"
@@ -737,8 +777,11 @@ end run"""
     sh = Showing(group)
     with sh as wid:
         if sh.temp:                 # an empty tab in front: no real page gets loaded, and the group never runs dry
+            blank = [i for i, u in enumerate(win_urls(wid), 1) if u == START]            # use the one from last time
             osa('on run a\ntell application "Safari"\nset w to window id ((item 1 of a) as integer)\n'
-                'set current tab of w to (make new tab at end of tabs of w)\nend tell\nend run', wid)
+                'if (item 2 of a) is "0" then\nset current tab of w to (make new tab at end of tabs of w)\n'
+                'else\nset current tab of w to tab ((item 2 of a) as integer) of w\nend if\nend tell\nend run',
+                wid, blank[-1] if blank else 0)
             time.sleep(1)
         misses = 0
         while misses < 3 and (limit is None or moved < limit):
@@ -754,10 +797,10 @@ end run"""
                 continue
             front = int(float(osa('on run a\ntell application "Safari" to get index of current tab of window id ((item 1 of a) as integer)\nend run', wid)))
             idx = [i for i in range(len(us), 0, -1) if i != front and us[i - 1] != START and want(us[i - 1])]
-            idx = idx[:min(40, limit - moved if limit else 40)]
+            idx = idx[:min(40 if moved else 1, limit - moved if limit else 40)]      # one first, checked, then the rest
             if not idx:
                 break
-            r = subprocess.run([str(exe), "move", sh.uid, to["title"]], input="".join(f"{i}\t{ns[i - 1]}\n" for i in idx),
+            r = subprocess.run([str(exe), "move", sh.uid, to["title"], str(front)], input="".join(f"{i}\t{ns[i - 1]}\n" for i in idx),
                                capture_output=True, text=True, timeout=300)
             n = 0
             for line in r.stdout.splitlines():
@@ -766,6 +809,9 @@ end run"""
                     n += 1
                     note("move", group, us[int(f[1]) - 1], ns[int(f[1]) - 1] + "  -> " + to["title"])
             moved += n
+            chosen = collections.Counter(us[int(f.split("\t")[1]) - 1] for f in r.stdout.splitlines() if f.startswith("moved"))
+            if not left_match(us, lambda: win_urls(wid), chosen):
+                raise RuntimeError(f"the tabs that left {group['name']} are not the ones chosen; stopped. See tabgroups log.")
             misses = 0 if n else misses + 1
             print(f"  {group['name']} -> {to['name']}: {moved} moved" + (f"   ({r.stderr.strip()})" if r.stderr.strip() else ""), flush=True)
             time.sleep(.5)
@@ -960,6 +1006,12 @@ def main():
         for x in L:
             print(f"{x['snap']}  {short(x['place'], 20):<20}  {short(x['title'], 60):<60}  {x['url'][:120]}")
         print(f"\n{len(L)} pages are in a snapshot but open nowhere now. Bring one back: tabgroups add <group> <url> --yes")
+    elif cmd == "new" and len(rest) == 1:
+        if not yes:
+            return print(f"Would make an empty Tab Group called {rest[0]}. Add --yes to do it.")
+        if busy():
+            sys.exit("Something is playing on this Mac, so Safari was left alone. Run this again when it has finished.")
+        print(f"Made: {new_group(groups, rest[0])['name']}")
     elif cmd in ("merge", "gather") and len(rest) > 1:
         if cmd == "merge":
             to, src, want = pick_group(groups, rest[0]), [pick_group(groups, x) for x in rest[1:]], lambda u: True
@@ -971,11 +1023,19 @@ def main():
                 if len(name) != 1:
                     sys.exit("Give a site such as messenger.com, or a shelf: " + ", ".join(n for n, _, _ in SHELVES))
                 ok = {t["url"] for t in tabs if shelf(t) == name[0]}
-            to, src = pick_group(groups, rest[1]), [g for g in groups.values() if g["pile"]]
+            src = [g for g in groups.values() if g["pile"]]
+            if any(rest[1] == str(g["id"]) or rest[1].lower() in g["name"].lower() for g in groups.values()):
+                to = pick_group(groups, rest[1])
+            else:
+                print(f"There is no group called {rest[1]}, so it will be made.")
+                if yes and busy():
+                    sys.exit("Something is playing on this Mac, so Safari was left alone. Run this again when it has finished.")
+                to = new_group(groups, rest[1]) if yes else dict(id=0, name=rest[1], title=rest[1], loose=False, pinned=False)
             want = lambda u: u in ok
         src = [g for g in src if g is not to]
         if to["loose"] or to["pinned"] or any(g["pinned"] for g in src):
             sys.exit("The target must be a named Tab Group, and pinned tabs stay put.")
+        src = [g for g in src if any(t["kind"] != "empty" and want(t["url"]) for t in g["tabs"])]     # open no window for nothing
         for g in src:
             print(f"  {g['name']} -> {to['name']}: {sum(t['kind'] != 'empty' and want(t['url']) for t in g['tabs'])} tabs")
         if not yes:

@@ -94,7 +94,7 @@
 | shell-toggles | 3 | ✗ | — | — | @built @verified |
 | spotlight-suggestions | 5 | ✗ | — | — | @built @note @verified |
 | tab-hunt | 2 | ✗ | — | ✓ | @built @hw-verified @untested |
-| tabgroups | 14 | ✗ | — | ✓ | @built @hw-verified @sim-verified @todo @untested |
+| tabgroups | 15 | ✗ | — | ✓ | @built @hw-verified @sim-verified @todo @untested |
 | transcript-vault-email-analysis | 4 | ✓ | ~ partial | — | @code-verified @runtime-untested @runtime-verified @stock |
 | usb-port-revive | 14 | ✗ | — | ✓ | @built @hw-verified @todo @untested |
 | voicebox-speak-toggle | 9 | ✗ | — | — | @built @note @verified |

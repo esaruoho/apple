@@ -12,7 +12,8 @@ Triggers: "too many tabs", "tab groups", "duplicate tabs", "clean up Safari", "w
 | See everything on one page | `bin/tabgroups see --open` (search box, by place, by shelf) |
 | "I closed the window and lost my tabs" | `bin/tabgroups lost` |
 | Combine groups | `bin/tabgroups merge <into> <from>… --yes` |
-| Put one site in one group to go through it | `bin/tabgroups gather messenger.com <group> --yes` (the group must exist) |
+| Put one site in one group to go through it | `bin/tabgroups gather messenger.com <group> --yes` (makes the group if needed) |
+| Make an empty group | `bin/tabgroups new <name> --yes` |
 | Put all research in one group | `bin/tabgroups gather research <group> --yes` (the group must exist) |
 | See all groups and piles | `bin/tabgroups` |
 | Why remove these repeats? | `bin/tabgroups dupes` (which copy stays, last-used dates) |
