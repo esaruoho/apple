@@ -24,6 +24,8 @@ Feature: The apple skill can write native Apple code from Apple's own guidance
   Scenario: `xcode-skills export` takes the skills straight from a local Xcode 27
     # bin/xcode-skills cmd_export: DEVELOPER_DIR + `xcrun agent skills export --output-dir <absolute>`
     # Only the "no Xcode 27 here" branch has run. The Mini has Xcode 27.0 beta with the `agent` tool.
+    # 2026-12-28: Apple's command, run on the Mini through the file bridge with Xcode closed, never returned
+    # ("running…" for 10 minutes, no files). Untried: the same with Xcode-beta open.
 
   @built @hw-verified
   Scenario: Apple's text never reaches the public repo

@@ -290,5 +290,5 @@
 ### `b9521394-91e4-4f8b-bb6a-886e109f5ef4`  (2026-12-28)
 - Resume: `claude --resume b9521394-91e4-4f8b-bb6a-886e109f5ef4`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/b9521394-91e4-4f8b-bb6a-886e109f5ef4.jsonl
-- Tooling touched: .githooks/pre-commit, INDEX.md
-- Cards touched (8): aimeat-roundtable.feature, disk-valve.feature, filechat.feature, lens.feature, metal-purge.feature, obsidian-process.feature, transcript-vault-email-analysis.feature, xcode-skills.feature
+- Tooling touched: .githooks/pre-commit, INDEX.md, STATUS.md
+- Cards touched (9): aimeat-roundtable.feature, apple-harness.feature, disk-valve.feature, filechat.feature, lens.feature, metal-purge.feature, obsidian-process.feature, transcript-vault-email-analysis.feature, xcode-skills.feature

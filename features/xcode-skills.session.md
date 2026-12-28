@@ -16,6 +16,8 @@ all the works required. so that we have a walking apple xcode skill that can cod
 - This laptop has Xcode 26.3 on macOS 15.8.3. It has no `agent` tool, and its `xcrun mcpbridge` crashes at
   launch (`Symbol not found … AppSandbox`), so Xcode's live MCP tools are not available here either.
 - The Mini (asked through the file bridge) runs macOS 27.0 with Xcode-beta 27.0 (27A5209h), which has `agent`.
+- Apple's export command, run on the Mini through the bridge with Xcode closed, did not return in 10 minutes
+  and wrote no files. Not tried with Xcode-beta open. So the installed copy is the public one, not first-party.
 - Two unrelated public repos carry the Xcode 27.3 (27C47) export. They match file for file; the one difference
   is the order of two frontmatter keys in one file.
 - A scan of the export for downloads, `sudo`, pipes into a shell and injection phrases found nothing. The first
