@@ -238,6 +238,34 @@ def _cancel_generation(gen_id: str) -> None:
         pass
 
 
+VOICEBOX_POWER = "/Users/esaruoho/work/comms/scripts/voicebox-power.sh"
+
+
+def ensure_voicebox_up() -> bool:
+    """Voicebox on the Mini is ON-DEMAND (2026-12-28): the guardian shuts it down when idle to
+    give its ~4 GB back, so before a job we start it ourselves and wait until it answers.
+    Report card: convey/features/voicebox-on-demand.feature. A machine without the power script
+    (the laptop) is left exactly as before. Python 3.9 compatible, like the rest of this file."""
+    try:
+        with urllib.request.urlopen(VB + "/profiles", timeout=5) as r:
+            if r.status == 200:
+                return True
+    except Exception:
+        pass
+    if not os.path.exists(VOICEBOX_POWER):
+        return False
+    log_event({"event": "wake", "voicebox": VB})
+    try:
+        import subprocess
+        rc = subprocess.run(["/bin/bash", VOICEBOX_POWER, "up"], timeout=240,
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
+    except Exception as e:
+        log_event({"event": "wake_failed", "error": str(e)})
+        return False
+    log_event({"event": "woke" if rc == 0 else "wake_failed", "rc": rc})
+    return rc == 0
+
+
 def process_one(job_path: Path):
     """Process a single job spec file. Returns (ok, message)."""
     try:
@@ -396,6 +424,11 @@ def main():
     while True:
         jobs = claim_jobs()
         heartbeat({"pending": len(jobs), "voicebox": VB})
+
+        if jobs and not ensure_voicebox_up():
+            # Could not wake Voicebox: leave the jobs IN the inbox (not failed) and try again.
+            time.sleep(POLL_SECONDS)
+            continue
 
         for job_path in jobs:
             # Take it out of the inbox first so Syncthing doesn't reflow it mid-process

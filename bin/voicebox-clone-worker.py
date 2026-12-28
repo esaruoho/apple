@@ -106,6 +106,33 @@ def _post_multipart(path: str, fields: dict, file_field: str, file_path: Path) -
         return json.loads(r.read())
 
 
+VOICEBOX_POWER = "/Users/esaruoho/work/comms/scripts/voicebox-power.sh"
+
+
+def ensure_voicebox_up() -> bool:
+    """Voicebox on the Mini is ON-DEMAND (2026-12-28): start it before a job and wait until it
+    answers. Same as apple/bin/voicebox-worker.py; report card
+    convey/features/voicebox-on-demand.feature. Python 3.9 compatible."""
+    try:
+        with urllib.request.urlopen(VB + "/profiles", timeout=5) as r:
+            if r.status == 200:
+                return True
+    except Exception:
+        pass
+    if not os.path.exists(VOICEBOX_POWER):
+        return False
+    log_event({"event": "wake", "voicebox": VB})
+    try:
+        import subprocess
+        rc = subprocess.run(["/bin/bash", VOICEBOX_POWER, "up"], timeout=240,
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
+    except Exception as e:
+        log_event({"event": "wake_failed", "error": str(e)})
+        return False
+    log_event({"event": "woke" if rc == 0 else "wake_failed", "rc": rc})
+    return rc == 0
+
+
 def process_one(job_path: Path):
     try:
         spec = json.loads(job_path.read_text())
@@ -194,6 +221,9 @@ def main():
     while True:
         jobs = claim_jobs()
         heartbeat({"pending": len(jobs), "voicebox": VB})
+        if jobs and not ensure_voicebox_up():
+            time.sleep(POLL_SECONDS)   # leave the jobs in the inbox; try again
+            continue
         for job_path in jobs:
             stage = job_path.with_suffix(job_path.suffix + ".inflight")
             try:
