@@ -2,4 +2,4 @@
 # rfz-brain — #rfz: Flubuild + MLX Qwen + ZBook + Apple FM, one labelled section each (2026-12-05).
 H="$(cd "$(dirname "$0")" && pwd)"
 # OFF 2026-12-28, was the first brain below: "Flubuild Qwen=notes-brain --only flubuild"
-exec "$H/multi-brain" "$@" "MLX Qwen=notes-brain --only mlx" "ZBook qwen3=zbook-brain" "Apple FM=fm"
+exec "$H/multi-brain" "$@" "MLX Qwen=notes-brain --only mlx" "ZBook gemma4 E4B=zbook-brain" "Apple FM=fm"

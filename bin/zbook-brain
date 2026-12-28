@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """zbook-brain — a notes-process brain: the question on stdin, the zbook's answer on stdout.
 
-The zbook = the HP ZBook 15 G4 at the workspace, running Ollama (qwen3:8b) on Tailscale.
+The zbook = the HP ZBook 15 G4 at the workspace, running Ollama (gemma4 E4B since 2026-12-28; qwen3:8b still installed) on Tailscale.
 Contract (notes-process --llm): prompt on stdin -> answer on stdout, exit 0;
 exit 75 = the zbook is unreachable/busy, notes-process parks the note and retries later.
 Optional: --system TEXT (earlier note text, passed by notes-process as context).
-Env: ZBOOK_HOST (default http://100.74.150.109:11434), ZBOOK_MODEL (default qwen3:8b).
+Env: ZBOOK_HOST (default http://100.74.150.109:11434), ZBOOK_MODEL (default gemma4:e4b-it-qat).
 
 REPORT-CARD >> ~/work/convey/projects/cloudcity/features/zbook-brain.feature
 """
@@ -18,7 +18,7 @@ import urllib.error
 import urllib.request
 
 HOST = os.environ.get('ZBOOK_HOST', 'http://100.74.150.109:11434').rstrip('/')
-MODEL = os.environ.get('ZBOOK_MODEL', 'qwen3:8b')
+MODEL = os.environ.get('ZBOOK_MODEL', 'gemma4:e4b-it-qat')
 
 
 def main():

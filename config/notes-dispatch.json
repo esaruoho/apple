@@ -17,6 +17,11 @@
       "llm": "ccfm",
       "label": "Apple FM"
     },
+    "#gemma": {
+      "llm": "zbook-brain",
+      "llm_timeout": 600,
+      "label": "gemma4 E4B (zbook)"
+    },
     "#zb": {
       "llm": "zbook-brain",
       "llm_timeout": 600,
