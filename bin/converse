@@ -306,7 +306,8 @@ def main():
         elif a == "--mlx":
             use_mlx = True; use_flubuild = False; i += 1
         elif a == "--flubuild":
-            use_mlx = False; use_flubuild = True; i += 1
+            sys.exit("converse: flubuild is switched off since 2026-12-28; use --mlx or --fm")
+            # use_mlx = False; use_flubuild = True; i += 1
         elif a == "--list":
             do_list = True; i += 1
         elif a == "--cwd":

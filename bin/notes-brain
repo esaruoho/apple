@@ -30,7 +30,11 @@ def audit(backend, state, **fields):
 try:
     if a.only not in (None, 'flubuild'):
         raise LookupError('skipped (--only)')
-    from convey.brain_routes import call_flubuild
+    from convey.brain_routes import call_flubuild, flubuild_enabled, FLUBUILD_OFF
+    if not flubuild_enabled():   # OFF 2026-12-28 → straight to MLX, no error noted
+        if a.only == 'flubuild':
+            sys.exit(FLUBUILD_OFF)
+        raise LookupError(FLUBUILD_OFF)
     msgs = ([{'role': 'system', 'content': a.system}] if a.system else []) + [{'role': 'user', 'content': prompt}]
     from convey.brain_routes import FLUBUILD_MODEL
     audit('flubuild', 'request', messages=msgs, model=FLUBUILD_MODEL, max_tokens=2048, temperature=0.3, timeout=a.timeout)

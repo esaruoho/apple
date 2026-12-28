@@ -180,6 +180,7 @@ def test_brain_records_full_backend_messages():
     from unittest.mock import patch
     module=types.ModuleType('convey.brain_routes')
     module.FLUBUILD_MODEL='test-model'
+    module.flubuild_enabled=lambda: True; module.FLUBUILD_OFF='off'
     module.call_flubuild=lambda messages, **kw: ('answer','test-route')
     prompt='First paragraph.\n' + 'body ' * 1500
     with tempfile.TemporaryDirectory() as d, \

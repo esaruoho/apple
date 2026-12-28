@@ -1080,6 +1080,9 @@ def _required_mlx(text, title, language=None):
                 pass
 
 def _required_bluefield(text, title, language=None):
+    # OFF 2026-12-28: while flubuild.json says enabled: false, mail goes out without this section.
+    if not brain_routes.flubuild_enabled():
+        return {"markdown": "", "model": "", "language": language or mail_language.target_language(text)}
     return document_brains.ensure_flubuild(text, title=title, language=language,
         validate=lambda t: not _looks_garbage(t) and not _has_leak(t) and not _is_reasoning_dump(t))
 
@@ -1093,7 +1096,9 @@ def research_email_material(question, context, text, *, space, wiki_ctx="", lens
     except document_brains.ContributionPending as exc:
         return REQUEUE_FAILED+"\x00"+str(exc), "bluefield-required-pending"
     viewpoint=VIEWPOINT if space == "free-energy" else ""
-    primary_text = text + "\n\nSECONDARY INPUT: independent MLX/Qwen analysis. Treat it as interpretation, not source evidence.\n\n" + required_mlx["markdown"] + "\n\nSECONDARY INPUT: independent Bluefield analysis. Treat it as model interpretation; ground conclusions in the source above.\n\n" + required_bluefield["markdown"]
+    primary_text = text + "\n\nSECONDARY INPUT: independent MLX/Qwen analysis. Treat it as interpretation, not source evidence.\n\n" + required_mlx["markdown"]
+    if required_bluefield["markdown"]:
+        primary_text += "\n\nSECONDARY INPUT: independent Bluefield analysis. Treat it as model interpretation; ground conclusions in the source above.\n\n" + required_bluefield["markdown"]
     token = mail_language.ACTIVE_LANGUAGE.set(required_bluefield["language"])
     try:
         answer, model=fm_research(question, context, primary_text, tries=tries, wiki_ctx=wiki_ctx,
@@ -1107,9 +1112,12 @@ def research_email_material(question, context, text, *, space, wiki_ctx="", lens
         if missing:
             return REQUEUE_NO_THINKING+"\x00missing document sections: "+", ".join(missing), model
     if not _is_requeue(answer):
-        answer = (required_mlx["markdown"] + "\n\n---\n\n" + required_bluefield["markdown"]
+        answer = (required_mlx["markdown"]
+                  + ("\n\n---\n\n" + required_bluefield["markdown"] if required_bluefield["markdown"] else "")
                   + "\n\n---\n\n## Cloudcity-LLM analysis and viewpoints\n\n" + answer)
-        model += "; independent MLX/" + required_mlx["model"] + "; independent Bluefield/" + required_bluefield["model"]
+        model += "; independent MLX/" + required_mlx["model"]
+        if required_bluefield["markdown"]:
+            model += "; independent Bluefield/" + required_bluefield["model"]
     return answer, model
 
 

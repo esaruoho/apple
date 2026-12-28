@@ -1,4 +1,6 @@
 {
+ "enabled": false,
+ "_enabled_doc": "Switched off 2026-12-28 (Esa): the machine is no longer available to us. Nothing contacts it while this is false. Set true to bring every caller back; menu entries commented out the same day say OFF 2026-12-28.",
  "_doc": "THE one place Flubuild's model lives. Read by convey/convey/brain_routes.py (FLUBUILD_*), which fm-converse, Converse.app (via fm-converse), notes-brain (#rest/#process), all-brain, rfz-brain and `convey bluefield` all use. Swap the model here, nowhere else. Env FM_FLUBUILD_MODEL etc. still overrides for one run.",
  "host": "bg-archivist",
  "model": "gemma4:26b",

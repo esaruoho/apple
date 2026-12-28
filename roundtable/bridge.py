@@ -423,7 +423,7 @@ def main() -> int:
     ap.add_argument("--folder", type=Path, default=DEFAULT_FOLDER)
     ap.add_argument("--convey", type=Path, default=DEFAULT_CONVEY)
     ap.add_argument("--seats", default=SEATS)
-    ap.add_argument("--brain", choices=["mlx", "flubuild"], default="mlx")
+    ap.add_argument("--brain", choices=["mlx"], default="mlx")  # "flubuild" OFF 2026-12-28
     ap.add_argument("--turns", type=int, default=0, help="0 = two full panel rounds")
     ap.add_argument("--poll", type=float, default=3)
     ap.add_argument("--stable-seconds", type=float, default=5)
