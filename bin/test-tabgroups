@@ -135,4 +135,7 @@ sh = lambda u: tg.shelf(dict(url=u, title="", kind=tg.kind(dict(url=u, title="")
 assert sh("https://chatgpt.com/c/1") == sh("https://ucalgary.academia.edu/x") == sh("https://www.researchgate.net/p") == "research"
 assert sh("https://web.archive.org/web/1/http://a.b") == sh("https://annas-archive.gl/md5/1") == "research"
 assert sh("https://youtu.be/" + Y) == "videos" and sh("file:///a.html") == "my own pages" and sh(A) == "everything else"
+# one site, all its addresses, and no look-alikes
+assert tg.on_site("https://www.messenger.com/t/1", "messenger.com") and tg.on_site("https://youtu.be/" + Y, "m.youtube.com")
+assert tg.on_site("https://x.academia.edu/p", "academia.edu") and not tg.on_site("https://notmessenger.com/", "messenger.com")
 print("tabgroups: all tests passed (fake Safari)")

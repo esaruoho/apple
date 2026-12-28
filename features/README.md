@@ -1920,7 +1920,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 
 `features/tabgroups.feature` · [session](tabgroups.session.md)
 
-**Behaviour (13 scenarios):**
+**Behaviour (14 scenarios):**
 
 - Look without touching Safari — `@built @hw-verified`
 - Switch a window to a named group with no keystrokes — `@built @hw-verified`
@@ -1932,13 +1932,14 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - One page has many addresses — `@built @hw-verified`
 - Merge groups without reloading a page — `@built @hw-verified`
 - Gather a shelf from the piles into a group — `@built @untested`
+- Gather one site from the piles into a group — `@built @untested`
 - A closed window's tabs can be listed again — `@built @sim-verified`
 - See every tab on one dark page — `@built @hw-verified`
 - File the remaining pages by subject — `@todo`
 
 **How it does it:** **Source files:** `bin/tabgroup-ax.swift`
 
-**Grade:** @built ×12 · @hw-verified ×8 · @sim-verified ×2 · @todo ×1 · @untested ×2
+**Grade:** @built ×13 · @hw-verified ×8 · @sim-verified ×2 · @todo ×1 · @untested ×3
 
 
 <a id="transcript-vault-email-analysis"></a>

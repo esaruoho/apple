@@ -23,6 +23,7 @@ CHANGE (drives Safari itself, never its database; shows what it would do unless 
                                  (loads copies in a window of its own; closes none of your tabs)
   tabgroups merge <into> <from>... --yes      move every tab of the other groups into one group
   tabgroups gather <shelf> <group> --yes     move one shelf (research, videos, ...) out of the piles into a group
+  tabgroups gather <site> <group> --yes      the same for one site, such as messenger.com
                                  (merge and gather use Safari's own move: nothing reloads, about 1 s a tab)
   tabgroups log                  everything this tool has added or removed
   tabgroups undo [N] --yes       reopen the last N removed tabs in their groups (default 1)
@@ -199,6 +200,11 @@ def load():
     groups = {k: g for k, g in groups.items()
               if g["tabs"] or g["title"] not in ("Local", "Private", "pinned")}
     return groups, tabs
+
+
+def on_site(url, site):
+    site = host("https://" + site.lower())
+    return host(url) == site or host(url).endswith("." + site)
 
 
 def pick_group(groups, want):
@@ -958,11 +964,14 @@ def main():
         if cmd == "merge":
             to, src, want = pick_group(groups, rest[0]), [pick_group(groups, x) for x in rest[1:]], lambda u: True
         else:
-            name = [n for n, _, _ in SHELVES if n.startswith(rest[0].lower())]
-            if len(name) != 1:
-                sys.exit("Shelves: " + ", ".join(n for n, _, _ in SHELVES))
+            if "." in rest[0]:                     # a site, such as messenger.com
+                ok = {t["url"] for t in tabs if on_site(t["url"], rest[0])}
+            else:
+                name = [n for n, _, _ in SHELVES if n.startswith(rest[0].lower())]
+                if len(name) != 1:
+                    sys.exit("Give a site such as messenger.com, or a shelf: " + ", ".join(n for n, _, _ in SHELVES))
+                ok = {t["url"] for t in tabs if shelf(t) == name[0]}
             to, src = pick_group(groups, rest[1]), [g for g in groups.values() if g["pile"]]
-            ok = {t["url"] for t in tabs if shelf(t) == name[0]}
             want = lambda u: u in ok
         src = [g for g in src if g is not to]
         if to["loose"] or to["pinned"] or any(g["pinned"] for g in src):

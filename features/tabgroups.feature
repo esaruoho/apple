@@ -59,6 +59,11 @@ Feature: tabgroups - see, untangle and edit Safari's Tab Groups
   @built @untested
   Scenario: Gather a shelf from the piles into a group
 
+  @built @untested
+  Scenario: Gather one site from the piles into a group
+    # site matching is tested and the dry run was checked on real tabs; no real move yet
+    # cite: bin/tabgroups on_site; bin/test-tabgroups
+
   @built @sim-verified
   Scenario: A closed window's tabs can be listed again
     Given a snapshot is taken at most every 15 minutes by session-checkpoint
