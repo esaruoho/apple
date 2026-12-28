@@ -40,6 +40,13 @@ on, and the SayTV window in front. The generator reads English: Finnish picture 
 built-in list, so an unusual Finnish word may not draw. The picture stays on the Mac; a SayTV app on an
 Apple TV gets the words only.
 
+## Typing
+The line at the bottom of the Mac window takes the same words, typed, in English or Finnish. A shape or
+a flag stays one; anything else ("kettu lumessa") is drawn as a picture. `saytv type …` does the same.
+
+## Two colours
+"sininen ja punainen kolmio" / "red and yellow star" gives a shape that is half one colour, half the other.
+
 ## Listening
 The Mac listens all the time and follows the language you speak: a sentence it did not understand in
 English is tried again in Finnish, and the other way round. The badge in the corner shows the language,

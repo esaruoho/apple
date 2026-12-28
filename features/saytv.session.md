@@ -65,6 +65,10 @@ sometimes did nothing, sometimes fast, sometimes slow: make it fast and proper.
   are swapped for English from a word list.
 - "off"/"pois" no longer clear the screen (ordinary talk wiped it).
 
+- Later the same day: typing was asked for (a line at the bottom of the window), and a six-year-old
+  asked for "sininen ja punainen kolmio" and "lila kolmio" and got neither: shapes now take two
+  colours, and "lila" and more Finnish colour words are known.
+
 ## RESULT
 - Files: saytv/ (SayTVCore, SayTVServer, SayTVView, SayTVApp, saytv-tests, airplay.applescript, Info.plist,
   SayTV.xcodeproj, build.sh, README.md), bin/saytv, commands/saytv.md, shared/SupportHelp.swift,

@@ -7,6 +7,7 @@
   saytv tvs                which Apple TVs AirPlay can see right now
   saytv circle             send a word without speaking (any words: saytv blue heart, saytv suomi)
   saytv draw a red fox     generate a picture (or say "draw a red fox" / "piirrä kettu")
+  saytv type kettu lumessa as if typed in the window: a shape, a flag, else a picture
   saytv lang fi|en         listening language (it also follows the language you speak)
   saytv state | status     what is on screen | whether it is listening
   saytv log                what it heard lately, and what it made of it
@@ -131,7 +132,8 @@ def describe(st):
         return "a picture of " + st["picture"]
     if st.get("flag"):
         return st["flag"]
-    return f"{st.get('color', '')} {st['shape']}" if st.get("shape") else "nothing"
+    two = f" and {st['color2']}" if st.get("color2") else ""
+    return f"{st.get('color', '')}{two} {st['shape']}" if st.get("shape") else "nothing"
 
 
 APP = REPO / "saytv" / "SayTV.app"
@@ -298,6 +300,8 @@ def main():
     elif cmd == "draw" and len(words) > 1:
         st = get(target(opts), "/draw?prompt=" + urllib.parse.quote(" ".join(words[1:])))
         print("Drawing: " + (st.get("picture") or ""))
+    elif cmd == "type" and len(words) > 1:
+        print(describe(get(target(opts), "/type?text=" + urllib.parse.quote(" ".join(words[1:])))))
     elif cmd == "status":
         print(get(target(opts), "/status").get("status", ""))
     elif cmd == "launch":

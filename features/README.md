@@ -1748,7 +1748,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 
 `features/saytv.feature` · [session](saytv.session.md)
 
-**Behaviour (22 scenarios):**
+**Behaviour (25 scenarios):**
 
 - one command puts SayTV on the Apple TV — `@built @hw-verified`
 - `saytv off` takes it off the TV — `@built @hw-verified`
@@ -1769,11 +1769,14 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - new look: dark canvas, glowing shape, caption as wide as the window, "is it hearing me" badge, app icon — `@built @sim-verified`
 - more words: rectangle, oval, pentagon, cross; Finnish endings ("kolmioon", "punaisen ympyrän") — `@built @sim-verified`
 - `saytv log` shows what was heard and what was made of it — `@built @sim-verified`
+- typing works like speaking, in English or Finnish (the line at the bottom of the Mac window, `saytv type …`) — `@built @hw-verified`
+- two colours: "sininen ja punainen kolmio" is a triangle half blue, half red — `@built @hw-verified`
+- "lila kolmio" is a purple triangle; also ruskea, harmaa, turkoosi, musta, sinipunainen — `@built @sim-verified`
 - a generated picture also reaches the SayTV app on an Apple TV (only its words are sent) — `@todo`
 - `saytv go <name>` picks one of several Apple TVs (Control Centre exposes no readable name; first one is taken) — `@todo`
 - a hardware button (Loupedeck / Stream Deck) runs `saytv go` — `@todo`
 
-**Grade:** @built ×19 · @hw-verified ×8 · @sim-verified ×7 · @todo ×3 · @untested ×4
+**Grade:** @built ×22 · @hw-verified ×10 · @sim-verified ×8 · @todo ×3 · @untested ×4
 
 
 <a id="screen-audio-record"></a>

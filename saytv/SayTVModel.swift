@@ -32,6 +32,8 @@ import Observation
     @ObservationIgnored var route: ((String) -> String?)?
     @ObservationIgnored var onShow: ((SayState) -> Void)?
     @ObservationIgnored var driver: AnyObject?
+    /// Typed text (Mac): a shape, a flag, or a picture to draw.
+    @ObservationIgnored var typed: ((String) -> Void)?
 
     @ObservationIgnored private var started = false
 

@@ -71,6 +71,22 @@ func check(_ cond: Bool, _ name: String) {
         check(SayState.englishPrompt("suomen lippu lumessa").text == "Finnish flag snow", "picture words: suomen lippu lumessa")
         check(SayState.wantsMore("näytä") && SayState.wantsMore("draw a") && !SayState.wantsMore("red circle"), "a picture sentence gets more time")
 
+        check(SayState.typedPicture("kettu lumessa") == "kettu lumessa", "typed: other words are a picture")
+        check(SayState.typedPicture("punainen tähti") == nil && SayState.typedPicture("red star") == nil, "typed: a shape stays a shape")
+        check(SayState.typedPicture("suomi") == nil && SayState.typedPicture("clear") == nil, "typed: a flag or clear is not a picture")
+        check(SayState.typedPicture("piirrä kettu") == "kettu" && SayState.typedPicture("a red fox") == "red fox" || SayState.typedPicture("a red fox") == "a red fox", "typed: draw word and fillers")
+
+        check(SayState.typedPicture("sininen ja punainen kolmio") == nil, "typed: two colours and a shape is a shape, not a picture")
+        var tom = SayState()
+        check(tom.apply("sininen ja punainen kolmio") && tom.shape == .triangle && tom.color == .blue && tom.color2 == .red, "two colours: sininen ja punainen kolmio")
+        check(tom.apply("lila kolmio") && tom.color == .purple && tom.color2 == nil, "lila kolmio is a purple triangle, one colour again")
+        check(tom.apply("red and yellow star") && tom.color == .red && tom.color2 == .yellow, "two colours: red and yellow star")
+        check(tom.apply("red no blue circle") && tom.color == .blue && tom.color2 == nil, "a correction is not two colours")
+        check(tom.apply("sinipunainen sydän") && tom.color == .blue && tom.color2 == .red, "sinipunainen is blue and red")
+        check(tom.apply("ruskea neliö") && tom.color == .brown && tom.apply("musta ympyrä") && tom.color == .black, "ruskea, musta")
+        var copy = SayState(); _ = SayHTTP.handle("GET \(SayState(shape: .triangle, color: .blue, color2: .red).setPath) HTTP/1.1\r\n\r\n", state: &copy)
+        check(copy.color2 == .red && copy.color == .blue, "/set carries the second colour to the TV")
+
         let r = SayHTTP.parse("GET /say?text=red%20circle HTTP/1.1\r\nHost: tv\r\n\r\n")
         check(r?.path == "/say" && r?.query["text"] == "red circle", "HTTP: percent-decoded query")
         check(SayHTTP.parse("GET /say?text=green+heart HTTP/1.1\r\n\r\n")?.query["text"] == "green heart", "HTTP: + is a space")

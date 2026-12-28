@@ -74,6 +74,7 @@ struct SayTVApp: App {
                                 note: "Listening and drawing happen on this Mac. Pictures use Apple Intelligence (Image Playground).")
                 }
             }
+            .overlay(alignment: .bottom) { TypeBar { model.typed?($0) } }
             .onReceive(NotificationCenter.default.publisher(for: .showAppHelp)) { _ in showHelp = true }
         #endif
     }
@@ -111,3 +112,37 @@ struct SayTVApp: App {
     }
     #endif
 }
+
+#if os(macOS)
+/// The line at the bottom of the Mac window: type instead of speaking, in English or Finnish.
+/// It has the keyboard from the start, so typing just works.
+struct TypeBar: View {
+    let send: (String) -> Void
+    @State private var text = ""
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "keyboard").foregroundStyle(.white.opacity(0.4))
+            TextField("Type it: red star, piirrä kettu lumessa, Suomi…", text: $text)
+                .textFieldStyle(.plain)
+                .font(.system(size: 15, weight: .medium, design: .rounded))
+                .foregroundStyle(.white)
+                .focused($focused)
+                .onSubmit {
+                    let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !t.isEmpty { send(t) }
+                    text = ""
+                    focused = true
+                }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .frame(maxWidth: 440)
+        .background(Capsule().fill(Color.black.opacity(0.35)))
+        .overlay(Capsule().strokeBorder(Color.white.opacity(focused ? 0.28 : 0.12), lineWidth: 1))
+        .padding(.bottom, 12)
+        .onAppear { focused = true }
+    }
+}
+#endif

@@ -45,14 +45,17 @@ enum SayShape: String, CaseIterable {
 }
 
 enum SayColor: String, CaseIterable {
-    case white, red, green, blue, yellow, orange, purple, pink
+    case white, red, green, blue, yellow, orange, purple, pink, brown, gray, turquoise, black
 
     static let words: [String: SayColor] = {
         var w = Dictionary(uniqueKeysWithValues: allCases.map { ($0.rawValue, $0) })
         // Finnish
         w.merge(["valkoinen": .white, "punainen": .red, "vihreä": .green, "sininen": .blue,
                  "keltainen": .yellow, "oranssi": .orange, "violetti": .purple, "liila": .purple,
-                 "pinkki": .pink, "vaaleanpunainen": .pink]) { a, _ in a }
+                 "pinkki": .pink, "vaaleanpunainen": .pink,
+                 "lila": .purple, "lilla": .purple, "purppura": .purple, "violet": .purple, "lilac": .purple,
+                 "ruskea": .brown, "harmaa": .gray, "grey": .gray, "turkoosi": .turquoise, "cyan": .turquoise,
+                 "vaaleansininen": .turquoise, "musta": .black, "mustan": .black]) { a, _ in a }
         return w
     }()
 
@@ -60,6 +63,8 @@ enum SayColor: String, CaseIterable {
     static let stems: [(String, SayColor)] = [
         ("valkoi", .white), ("punai", .red), ("vihre", .green), ("sinin", .blue), ("sinis", .blue),
         ("keltai", .yellow), ("oranssi", .orange), ("violet", .purple), ("pinki", .pink), ("vaaleanpunai", .pink),
+        ("lila", .purple), ("liila", .purple), ("lilla", .purple), ("purppura", .purple), ("ruskea", .brown), ("ruskei", .brown),
+        ("harmaa", .gray), ("turkoos", .turquoise), ("vaaleansini", .turquoise),
     ]
 
     static func named(_ word: String) -> SayColor? {
@@ -90,6 +95,8 @@ struct SayState: Equatable {
     /// The prompt of a generated picture shown instead of a shape, or nil.
     var picture: String? = nil
     var color: SayColor = .white
+    /// A second colour: "sininen ja punainen kolmio" is half blue, half red.
+    var color2: SayColor? = nil
     /// The last text that changed something (shown small on screen).
     var heard: String = ""
 
@@ -104,18 +111,33 @@ struct SayState: Equatable {
         let words = SayState.words(text)
         var next = self
         var understood = false
-        for w in words {
+        var lastColorAt = -9                       // where in the sentence the last colour word was
+        for (i, w) in words.enumerated() {
+            // "sinipunainen": two colours in one word
+            if w.hasPrefix("sinipunai") || w.hasPrefix("punasini") {
+                next.color = w.hasPrefix("sini") ? .blue : .red
+                next.color2 = w.hasPrefix("sini") ? .red : .blue
+                lastColorAt = i; understood = true; continue
+            }
             if let s = SayShape.named(w) { next.shape = s; next.flag = nil; next.picture = nil; understood = true }
             else if let f = SayFlag.words[w] { next.flag = f; next.shape = nil; next.picture = nil; understood = true }
-            else if let c = SayColor.named(w) { next.color = c; understood = true }
+            else if let c = SayColor.named(w) {
+                // "blue and red", "sininen ja punainen": the second colour joins the first
+                let joined = i >= 2 && lastColorAt == i - 2 && SayState.joiners.contains(words[i - 1])
+                if joined, c != next.color { next.color2 = c } else { next.color = c; next.color2 = nil }
+                lastColorAt = i
+                understood = true
+            }
             else if SayState.clearWords.contains(w) { next.shape = nil; next.flag = nil; next.picture = nil; understood = true }
         }
         guard understood else { return false }
         next.heard = words.joined(separator: " ")
-        let changed = next.shape != shape || next.color != color || next.flag != flag || next.picture != picture
+        let changed = next.shape != shape || next.color != color || next.color2 != color2 || next.flag != flag || next.picture != picture
         self = next
         return changed
     }
+
+    static let joiners: Set<String> = ["ja", "and", "plus", "sekä", "with"]
 
     static func words(_ text: String) -> [String] {
         text.lowercased().components(separatedBy: CharacterSet.letters.inverted).filter { !$0.isEmpty }
@@ -216,6 +238,17 @@ struct SayState: Equatable {
     /// the listener then waits longer before it decides the sentence has ended.
     static func wantsMore(_ text: String) -> Bool { drawIndex(words(text)) != nil }
 
+    /// Typed text says what it wants more plainly than speech: words that are not a shape,
+    /// colour, flag or "clear" are a picture to draw, with or without "draw" in front.
+    static func typedPicture(_ text: String) -> String? {
+        if let asked = imagePrompt(text) { return asked }
+        let w = words(text).filter { !fillers.contains($0) && !joiners.contains($0) }
+        guard !w.isEmpty, languageSwitch(text) == nil else { return nil }
+        if w.allSatisfy({ !understood($0).isEmpty }) { return nil }
+        if drawIndex(words(text)) != nil { return nil }
+        return words(text).joined(separator: " ")
+    }
+
     static func imagePrompt(_ text: String) -> String? {
         let w = words(text)
         guard let i = drawIndex(w) else { return nil }
@@ -247,6 +280,7 @@ struct SayState: Equatable {
         c.path = "/set"
         c.queryItems = [URLQueryItem(name: "shape", value: shape?.rawValue ?? ""),
                         URLQueryItem(name: "color", value: color.rawValue),
+                        URLQueryItem(name: "color2", value: color2?.rawValue ?? ""),
                         URLQueryItem(name: "flag", value: flag ?? ""),
                         URLQueryItem(name: "picture", value: picture ?? ""),
                         URLQueryItem(name: "heard", value: heard)]
@@ -258,7 +292,7 @@ struct SayState: Equatable {
         let h = heard.replacingOccurrences(of: "\"", with: "")
         let f = flag.map { "\"\($0)\"" } ?? "null"
         let p = picture.map { "\"\($0.replacingOccurrences(of: "\"", with: ""))\"" } ?? "null"
-        return "{\"shape\":\(s),\"color\":\"\(color.rawValue)\",\"flag\":\(f),\"picture\":\(p),\"heard\":\"\(h)\"}"
+        return "{\"shape\":\(s),\"color\":\"\(color.rawValue)\",\"color2\":\(color2.map { "\"\($0.rawValue)\"" } ?? "null"),\"flag\":\(f),\"picture\":\(p),\"heard\":\"\(h)\"}"
     }
 }
 
@@ -300,6 +334,7 @@ enum SayHTTP {
             var next = state
             next.shape = req.query["shape"].flatMap { SayShape(rawValue: $0) }
             next.color = req.query["color"].flatMap { SayColor(rawValue: $0) } ?? .white
+            next.color2 = req.query["color2"].flatMap { SayColor(rawValue: $0) }
             next.flag = req.query["flag"].flatMap { $0.isEmpty ? nil : $0 }
             next.picture = req.query["picture"].flatMap { $0.isEmpty ? nil : $0 }
             next.heard = req.query["heard"] ?? ""

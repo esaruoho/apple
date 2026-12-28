@@ -17,6 +17,10 @@ extension SayColor {
         case .orange: return Color(red: 1.0, green: 0.58, blue: 0.16)
         case .purple: return Color(red: 0.68, green: 0.42, blue: 1.0)
         case .pink: return Color(red: 1.0, green: 0.44, blue: 0.72)
+        case .brown: return Color(red: 0.62, green: 0.4, blue: 0.22)
+        case .gray: return Color(white: 0.6)
+        case .turquoise: return Color(red: 0.2, green: 0.85, blue: 0.85)
+        case .black: return Color(white: 0.13)
         }
     }
 }
@@ -144,7 +148,7 @@ struct Stage: View {
         VStack(spacing: 0) {
             ZStack {
                 if let shape = state.shape {
-                    ShapePicture(shape: shape, color: state.color.color, side: unit * 0.54)
+                    ShapePicture(shape: shape, color: state.color.color, second: state.color2?.color, side: unit * 0.54)
                         .id(shape)
                         .transition(.scale(scale: 0.3).combined(with: .opacity))
                 } else if let flag = state.flag {
@@ -167,11 +171,22 @@ struct Stage: View {
 struct ShapePicture: View {
     let shape: SayShape
     let color: Color
+    var second: Color? = nil          // two colours: left half and right half
     let side: CGFloat
+
+    private var paint: LinearGradient {
+        if let second {
+            return LinearGradient(stops: [.init(color: color, location: 0), .init(color: color, location: 0.5),
+                                          .init(color: second, location: 0.5), .init(color: second, location: 1)],
+                                  startPoint: .leading, endPoint: .trailing)
+        }
+        return LinearGradient(colors: [color.opacity(0.92), color], startPoint: .top, endPoint: .bottom)
+    }
 
     var body: some View {
         SayShapePath(shape: shape)
-            .fill(LinearGradient(colors: [color.opacity(0.92), color], startPoint: .top, endPoint: .bottom))
+            .fill(paint)
+            .overlay(SayShapePath(shape: shape).stroke(Color.white.opacity(0.35), lineWidth: side * 0.008))
             .overlay(
                 SayShapePath(shape: shape)
                     .fill(LinearGradient(colors: [.white.opacity(0.28), .clear], startPoint: .topLeading, endPoint: .center))

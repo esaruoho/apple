@@ -47,6 +47,16 @@ final class SayTVMac {
             meter.problem = problem
             meter.listening = problem == nil
         }
+        model.typed = { [weak self] text in
+            guard let self else { return }
+            if let prompt = SayState.typedPicture(text) {
+                self.log("typed “\(text)” → drawing “\(prompt)”")
+                self.draw(prompt)
+            } else {
+                self.log("typed “\(text)”")
+                self.model.hear(text)
+            }
+        }
         ear.onEvent = { [weak self] line in self?.log(line) }
         ear.patience = { SayState.wantsMore($0) ? 1.5 : 0.6 }     // "draw a …" gets time to finish
         ear.onLanguage = { code in
@@ -131,6 +141,9 @@ final class SayTVMac {
                   (try? png.write(to: URL(fileURLWithPath: path))) != nil
             else { return SayHTTP.response("{\"error\":\"could not write\"}") }
             return SayHTTP.response("{\"written\":true}")
+        case "/type":                              // as if typed into the window
+            model.typed?(req.query["text"] ?? "")
+            return SayHTTP.response(model.state.json)
         case "/log":
             let lines = events.map { "\"" + $0.replacingOccurrences(of: "\\", with: "").replacingOccurrences(of: "\"", with: "'") + "\"" }
             return SayHTTP.response("{\"log\":[" + lines.joined(separator: ",") + "]}")

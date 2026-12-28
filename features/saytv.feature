@@ -71,6 +71,16 @@ Feature: Press a button, say "circle", a circle appears on the living-room Apple
   Scenario: more words: rectangle, oval, pentagon, cross; Finnish endings ("kolmioon", "punaisen ympyrän")
   @built @sim-verified
   Scenario: `saytv log` shows what was heard and what was made of it
+  @built @hw-verified
+  Scenario: typing works like speaking, in English or Finnish (the line at the bottom of the Mac window, `saytv type …`)
+    # TypeBar in SayTVApp.swift; SayState.typedPicture: a shape or flag stays one, any other words are drawn as a picture.
+    # Seen in the window 2026-12-28 through /type; the keyboard itself was not pressed by the tester.
+  @built @hw-verified
+  Scenario: two colours: "sininen ja punainen kolmio" is a triangle half blue, half red
+    # SayState.color2 + joiners in SayTVCore.swift; ShapePicture(second:) in SayTVView.swift. Seen in the window, typed.
+    # Asked for by a six-year-old, by voice; not yet heard from a child's voice after the change.
+  @built @sim-verified
+  Scenario: "lila kolmio" is a purple triangle; also ruskea, harmaa, turkoosi, musta, sinipunainen
   @todo
   Scenario: a generated picture also reaches the SayTV app on an Apple TV (only its words are sent)
   @todo
