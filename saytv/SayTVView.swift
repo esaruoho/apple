@@ -29,7 +29,11 @@ final class SayTVModel: ObservableObject {
             }
             #endif
             if raw.hasPrefix("GET /status") {       // plain-language health line, for `saytv status`
-                let line = self.status.replacingOccurrences(of: "\"", with: "'")
+                var line = self.status.replacingOccurrences(of: "\"", with: "'")
+                #if os(macOS)
+                line += self.tvNames.isEmpty ? " · no SayTV app on a TV in sight"
+                                             : " · drawing on: " + self.tvNames.joined(separator: ", ")
+                #endif
                 return SayHTTP.response("{\"status\":\"\(line)\"}")
             }
             var s = self.state
@@ -39,14 +43,30 @@ final class SayTVModel: ObservableObject {
         }
         server.start()
         #if os(macOS)
+        relay.onChange = { [weak self] names in
+            guard let self else { return }
+            let fresh = !names.isEmpty && names != self.tvNames
+            self.tvNames = names
+            if fresh { self.relay.send(self.state.setPath) }     // a TV that just appeared gets the current picture
+        }
+        relay.start()
         startListening()
         watchScreens()
         #endif
     }
 
     private func show(_ s: SayState) {
-        if s != state { withAnimation(.spring(response: 0.45, dampingFraction: 0.7)) { state = s } }
+        guard s != state else { return }
+        withAnimation(.spring(response: 0.45, dampingFraction: 0.7)) { state = s }
+        #if os(macOS)
+        relay.send(s.setPath)          // every SayTV app on an Apple TV draws the same
+        #endif
     }
+
+    #if os(macOS)
+    let relay = SayTVRelay()
+    @Published var tvNames: [String] = []
+    #endif
 
     #if os(macOS)
     // The Mac app hears the word itself (tvOS gives apps no microphone, the Mac does).

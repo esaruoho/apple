@@ -1759,13 +1759,13 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - what was heard is written under the picture as wide as the screen allows — `@built @hw-verified`
 - Help shows the one shared donation list (Mac: AppHelpView; TV size: SayTVHelp from SupportLinks) — `@built @sim-verified`
 - the tvOS app compiles (saytv/build.sh --tv → BUILD SUCCEEDED, unsigned) — `@built @sim-verified`
+- the Mac app sends its picture to every SayTV app on an Apple TV — `@built @sim-verified`
 - the tvOS app installed on an Apple TV (saytv install / launch / --tv) — `@built @untested`
 - another Apple TV on another network — `@built @untested`
 - `saytv go <name>` picks one of several Apple TVs (Control Centre exposes no readable name; first one is taken) — `@todo`
 - a hardware button (Loupedeck / Stream Deck) runs `saytv go` — `@todo`
-- the Mac app forwards what it hears to a SayTV app running on the Apple TV — `@todo`
 
-**Grade:** @built ×12 · @hw-verified ×6 · @sim-verified ×3 · @todo ×3 · @untested ×3
+**Grade:** @built ×13 · @hw-verified ×6 · @sim-verified ×4 · @todo ×2 · @untested ×3
 
 
 <a id="screen-audio-record"></a>

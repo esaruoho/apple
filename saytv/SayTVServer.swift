@@ -58,3 +58,50 @@ final class SayTVServer {
         }
     }
 }
+
+#if os(macOS)
+/// The Mac app's link to SayTV apps running on Apple TVs: finds them by Bonjour
+/// (_saytv._tcp) on whatever network the Mac is on, and sends each one the picture.
+final class SayTVRelay {
+    private var browser: NWBrowser?
+    private(set) var tvs: [NWEndpoint] = []
+    /// Called on the main queue when the set of TVs changes, with their names.
+    var onChange: (([String]) -> Void)?
+
+    func start() {
+        let b = NWBrowser(for: .bonjour(type: SayTVServer.serviceType, domain: nil), using: .tcp)
+        b.browseResultsChangedHandler = { [weak self] results, _ in
+            let endpoints = results.map(\.endpoint)
+            let names: [String] = endpoints.compactMap {
+                if case let .service(name, _, _, _) = $0 { return name } else { return nil }
+            }
+            DispatchQueue.main.async {
+                self?.tvs = endpoints
+                self?.onChange?(names)
+            }
+        }
+        b.start(queue: .global(qos: .utility))
+        browser = b
+    }
+
+    /// Send one request path (e.g. SayState.setPath) to every TV.
+    func send(_ path: String) {
+        for tv in tvs {
+            let conn = NWConnection(to: tv, using: .tcp)
+            conn.stateUpdateHandler = { state in
+                switch state {
+                case .ready:
+                    let req = "GET \(path) HTTP/1.1\r\nHost: saytv\r\nConnection: close\r\n\r\n"
+                    conn.send(content: req.data(using: .utf8), completion: .contentProcessed { _ in
+                        conn.receive(minimumIncompleteLength: 1, maximumLength: 2048) { _, _, _, _ in conn.cancel() }
+                    })
+                case .failed, .cancelled: conn.cancel()
+                default: break
+                }
+            }
+            conn.start(queue: .global(qos: .userInitiated))
+        }
+    }
+}
+#endif
+

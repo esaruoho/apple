@@ -45,6 +45,17 @@ func check(_ cond: Bool, _ name: String) {
         check(SayHTTP.parse("GET /say?text=green+heart HTTP/1.1\r\n\r\n")?.query["text"] == "green heart", "HTTP: + is a space")
         check(SayHTTP.parse("garbage") == nil, "HTTP: garbage is rejected")
 
+        var src = SayState(); src.apply("punainen tähti")
+        var dst = SayState()
+        let (_, copied) = SayHTTP.handle("GET \(src.setPath) HTTP/1.1\r\n\r\n", state: &dst)
+        check(copied && dst == src, "/set copies a picture exactly (Finnish text survives the URL)")
+        src.apply("suomi")
+        _ = SayHTTP.handle("GET \(src.setPath) HTTP/1.1\r\n\r\n", state: &dst)
+        check(dst == src && dst.flag == "🇫🇮", "/set copies a flag")
+        src.apply("clear")
+        _ = SayHTTP.handle("GET \(src.setPath) HTTP/1.1\r\n\r\n", state: &dst)
+        check(dst.shape == nil && dst.flag == nil, "/set copies an empty screen")
+
         var t = SayState()
         let (resp, changed) = SayHTTP.handle("GET /say?text=circle HTTP/1.1\r\n\r\n", state: &t)
         check(changed && t.shape == .circle && resp.hasPrefix("HTTP/1.1 200") && resp.contains("\"shape\":\"circle\""), "HTTP: /say draws and answers JSON")

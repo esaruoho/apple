@@ -108,6 +108,17 @@ struct SayState: Equatable {
         return words(text).compactMap { map[$0] }.last
     }
 
+    /// This picture as a /set request path, for copying it to another SayTV.
+    var setPath: String {
+        var c = URLComponents()
+        c.path = "/set"
+        c.queryItems = [URLQueryItem(name: "shape", value: shape?.rawValue ?? ""),
+                        URLQueryItem(name: "color", value: color.rawValue),
+                        URLQueryItem(name: "flag", value: flag ?? ""),
+                        URLQueryItem(name: "heard", value: heard)]
+        return c.string ?? "/set"
+    }
+
     var json: String {
         let s = shape.map { "\"\($0.rawValue)\"" } ?? "null"
         let h = heard.replacingOccurrences(of: "\"", with: "")
@@ -148,6 +159,16 @@ enum SayHTTP {
         switch req.path {
         case "/say":
             let changed = state.apply(req.query["text"] ?? "")
+            return (response(state.json), changed)
+        case "/set":
+            // Exact copy of another SayTV's picture (the Mac app sends this to the TV app).
+            var next = state
+            next.shape = req.query["shape"].flatMap { SayShape(rawValue: $0) }
+            next.color = req.query["color"].flatMap { SayColor(rawValue: $0) } ?? .white
+            next.flag = req.query["flag"].flatMap { $0.isEmpty ? nil : $0 }
+            next.heard = req.query["heard"] ?? ""
+            let changed = next != state
+            state = next
             return (response(state.json), changed)
         case "/state", "/":
             return (response(state.json), false)

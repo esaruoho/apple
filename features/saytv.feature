@@ -39,6 +39,10 @@ Feature: Press a button, say "circle", a circle appears on the living-room Apple
   Scenario: Help shows the one shared donation list (Mac: AppHelpView; TV size: SayTVHelp from SupportLinks)
   @built @sim-verified
   Scenario: the tvOS app compiles (saytv/build.sh --tv → BUILD SUCCEEDED, unsigned)
+  @built @sim-verified
+  Scenario: the Mac app sends its picture to every SayTV app on an Apple TV
+    # SayTVRelay in saytv/SayTVServer.swift (NWBrowser _saytv._tcp); SayState.setPath + /set in SayTVCore.swift
+    # /set round trip is in saytv-tests.swift; the browse-and-send has not met a real TV app yet
   @built @untested
   Scenario: the tvOS app installed on an Apple TV (saytv install / launch / --tv)
     # needs the TV paired with Xcode once; never run on a real Apple TV
@@ -50,5 +54,3 @@ Feature: Press a button, say "circle", a circle appears on the living-room Apple
   Scenario: `saytv go <name>` picks one of several Apple TVs (Control Centre exposes no readable name; first one is taken)
   @todo
   Scenario: a hardware button (Loupedeck / Stream Deck) runs `saytv go`
-  @todo
-  Scenario: the Mac app forwards what it hears to a SayTV app running on the Apple TV

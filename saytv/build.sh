@@ -31,6 +31,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>1.0</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
+<key>NSBonjourServices</key><array><string>_saytv._tcp</string></array>
+<key>NSLocalNetworkUsageDescription</key><string>SayTV finds the SayTV app on your Apple TV and sends it the picture to draw.</string>
 <key>NSMicrophoneUsageDescription</key><string>SayTV listens for the word you say (circle, star…) and draws it.</string>
 <key>NSSpeechRecognitionUsageDescription</key><string>SayTV turns the word you say into a shape, on this Mac.</string>
 </dict></plist>
