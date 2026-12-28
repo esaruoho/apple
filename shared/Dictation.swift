@@ -18,7 +18,7 @@ import Speech
 import AVFoundation
 
 final class OnDeviceDictation: NSObject {
-    private let audioEngine = AVAudioEngine()
+    private var audioEngine = AVAudioEngine()
     private let recognizer: SFSpeechRecognizer?
 
     /// Pass a locale to force a language (SayTV listens for English words whatever
@@ -81,8 +81,18 @@ final class OnDeviceDictation: NSObject {
         }
         request = req
 
+        // A fresh engine every start: an engine keeps the input format it first saw, and when
+        // the audio devices change (AirPlay connecting, headphones, a new default input)
+        // installTap with the stale format throws an Objective-C exception, which Swift cannot
+        // catch: the app aborts. (SayTV crashed twice this way on 2026-12-28.)
+        audioEngine = AVAudioEngine()
         let input = audioEngine.inputNode
         let fmt = input.outputFormat(forBus: 0)
+        guard fmt.sampleRate > 0, fmt.channelCount > 0 else {
+            request = nil
+            onError?("No working microphone right now.")
+            return
+        }
         input.removeTap(onBus: 0)
         input.installTap(onBus: 0, bufferSize: 1024, format: fmt) { [weak self] buf, _ in
             self?.request?.append(buf)

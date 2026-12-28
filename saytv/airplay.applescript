@@ -47,7 +47,10 @@ on run argv
 				set devices to {}
 				repeat with d in my walk(window 1, "screen-mirroring-device-AirPlay", 4)
 					try
-						if (class of d) is checkbox then set end of devices to contents of d
+						-- the device's own control has value 0 (free) or 1 (connected): a checkbox when
+						-- free, a disclosure control when connected; its labels and buttons have neither
+						set v to (value of d) as text
+						if v is "0" or v is "1" then set end of devices to contents of d
 					end try
 				end repeat
 				if (count of devices) > 0 then exit repeat

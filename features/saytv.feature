@@ -13,6 +13,10 @@ Feature: Press a button, say "circle", a circle appears on the living-room Apple
   Scenario: `saytv off` takes it off the TV
     # leaves full screen first (/screen?home=1), then unticks the device; the AirPlay display was gone afterwards
   @built @hw-verified
+  Scenario: the app survives AirPlay connecting and disconnecting
+    # shared/Dictation.swift: fresh AVAudioEngine on every start (a stale input format aborted the app twice, 12:45 and 12:46)
+    # off → go → 45 s → off → go on 2026-12-28: still running, no new crash report
+  @built @hw-verified
   Scenario: the Mac app hears the word itself, in English
     # shared/Dictation.swift (OnDeviceDictation, now with a locale); SayTVView.swift startListening()
     # "red heart", "green circle", "blue square" played through the speakers were drawn; Esa: "i got a square circle triangle and a red heart"

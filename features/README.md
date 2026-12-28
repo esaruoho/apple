@@ -1747,10 +1747,11 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 
 `features/saytv.feature` · [session](saytv.session.md)
 
-**Behaviour (14 scenarios):**
+**Behaviour (15 scenarios):**
 
 - one command puts SayTV on the Apple TV — `@built @hw-verified`
 - `saytv off` takes it off the TV — `@built @hw-verified`
+- the app survives AirPlay connecting and disconnecting — `@built @hw-verified`
 - the Mac app hears the word itself, in English — `@built @hw-verified`
 - Finnish works: "keltainen sydän" → heart; `saytv lang fi` and saying "Finnish" switch the language — `@built @hw-verified`
 - saying "englanti" switches back to English — `@built @untested`
@@ -1764,7 +1765,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - a hardware button (Loupedeck / Stream Deck) runs `saytv go` — `@todo`
 - the Mac app forwards what it hears to a SayTV app running on the Apple TV — `@todo`
 
-**Grade:** @built ×11 · @hw-verified ×5 · @sim-verified ×3 · @todo ×3 · @untested ×3
+**Grade:** @built ×12 · @hw-verified ×6 · @sim-verified ×3 · @todo ×3 · @untested ×3
 
 
 <a id="screen-audio-record"></a>

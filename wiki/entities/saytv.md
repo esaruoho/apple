@@ -38,6 +38,7 @@ Card: [`features/saytv.feature`](../../features/saytv.feature). How to use: [`sa
 - **Two on-device recognitions at once silence each other** (kAFAssistantErrorDomain 1101 / 1110),
   whether they share a microphone tap or not. One language at a time.
 - **The English recogniser writes "Finnish" as "finish".** Both are switch words.
+- **An AVAudioEngine kept across an audio-device change crashes the app** when the tap is reinstalled (AirPlay connecting changes the devices; the exception is Objective-C, uncatchable in Swift). `shared/Dictation.swift` now makes a fresh engine on every start and refuses a 0 Hz input.
 - `dns-sd` buffers its output to a pipe and never exits: give it a pseudo-terminal, then SIGTERM.
 - A Mac **.app** that advertises Bonjour raises the local-network prompt; loopback-only does not.
 - `Commands` does not exist on tvOS: `AppHelpCommand` in `shared/SupportHelp.swift` is `#if !os(tvOS)`.
