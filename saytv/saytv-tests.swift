@@ -21,6 +21,25 @@ func check(_ cond: Bool, _ name: String) {
         check(s.apply("Triangle.") && s.shape == .triangle, "punctuation and capitals are fine")
         check(!s.apply("circular") && s.shape == .triangle, "no partial-word matches")
 
+        check(s.apply("punainen ympyrä") && s.shape == .circle && s.color == .red, "Finnish: punainen ympyrä")
+        check(s.apply("Sininen tähti!") && s.shape == .star && s.color == .blue, "Finnish: sininen tähti")
+        check(s.apply("neliö") && s.shape == .square, "Finnish: neliö")
+        check(s.apply("vihreä sydän") && s.shape == .heart && s.color == .green, "Finnish: vihreä sydän")
+        check(s.apply("tyhjennä") && s.shape == nil, "Finnish: tyhjennä empties the screen")
+        check(SayState.understood("well a circle and then neliö please") == ["circle", "neliö"], "understood: only the meaningful words")
+        check(SayState.understood("circle nelly") == SayState.understood("circle"), "understood: noise does not change the list")
+
+        check(SayState.languageSwitch("okay Finnish please") == "fi", "language: “Finnish” switches to fi")
+        check(SayState.languageSwitch("vaihda englanti") == "en", "language: “englanti” switches to en")
+        check(SayState.languageSwitch("a red circle") == nil, "language: ordinary words do not switch")
+
+        var fl = SayState()
+        check(fl.apply("suomi") && fl.flag == "🇫🇮" && fl.shape == nil, "flag: suomi shows the Finnish flag")
+        check(fl.apply("englanti") && fl.flag == "🇬🇧", "flag: englanti shows the British flag")
+        check(fl.apply("circle") && fl.flag == nil && fl.shape == .circle, "flag: a shape replaces the flag")
+        check(fl.apply("ruotsi") && fl.flag == "🇸🇪" && fl.shape == nil, "flag: a flag replaces the shape")
+        check(fl.apply("clear") && fl.flag == nil, "flag: clear removes it")
+
         let r = SayHTTP.parse("GET /say?text=red%20circle HTTP/1.1\r\nHost: tv\r\n\r\n")
         check(r?.path == "/say" && r?.query["text"] == "red circle", "HTTP: percent-decoded query")
         check(SayHTTP.parse("GET /say?text=green+heart HTTP/1.1\r\n\r\n")?.query["text"] == "green heart", "HTTP: + is a space")

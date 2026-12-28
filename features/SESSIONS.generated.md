@@ -284,5 +284,5 @@
 ### `58a66dae-5774-4877-9f3f-0456f6f6072c`  (2026-12-28)
 - Resume: `claude --resume 58a66dae-5774-4877-9f3f-0456f6f6072c`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/58a66dae-5774-4877-9f3f-0456f6f6072c.jsonl
-- Tooling touched: .githooks/pre-commit, INDEX.md
-- Cards touched (8): aimeat-roundtable.feature, dictation-button.feature, disk-valve.feature, filechat.feature, lens.feature, obsidian-process.feature, saytv.feature, transcript-vault-email-analysis.feature
+- Tooling touched: .githooks/pre-commit, INDEX.md, report-card-stamp.sh
+- Cards touched (9): aimeat-roundtable.feature, apple-harness.feature, dictation-button.feature, disk-valve.feature, filechat.feature, lens.feature, obsidian-process.feature, saytv.feature, transcript-vault-email-analysis.feature

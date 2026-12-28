@@ -20,8 +20,15 @@ final class SayTVServer {
         do {
             let params = NWParameters.tcp
             params.allowLocalEndpointReuse = true
+            #if os(macOS)
+            // The Mac app only takes words from this Mac (the saytv command), so it stays on
+            // loopback and does not advertise: no "find devices on local networks" prompt.
+            params.requiredInterfaceType = .loopback
+            #endif
             let l = try NWListener(using: params, on: NWEndpoint.Port(rawValue: SayTVServer.port)!)
+            #if os(tvOS)
             l.service = NWListener.Service(type: SayTVServer.serviceType)
+            #endif
             l.stateUpdateHandler = { [weak self] state in
                 DispatchQueue.main.async {
                     switch state {

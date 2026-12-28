@@ -41,7 +41,7 @@ tvOS Shortcuts are functional but constrained:
 
 - **Remote Siri target collision** — Apple TV often "wins" the "Hey Siri" race when it's the most recently-active device; disable "Hey Siri on Apple TV" if HomePod should handle it
 - **HomeKit hub election** — if multiple hubs (Apple TV, HomePod, iPad) are present, Apple decides which is primary; you can see this in Home app → Settings, but you can't force it programmatically in a stable way
-- **Own apps reach it over the home network** — an app we build can listen on a port; [SayTV](../entities/saytv.md) takes a spoken word from the Mac and draws it. tvOS apps get no microphone, so the listening happens elsewhere
+- **A Mac window on the TV with one command** — [SayTV](../entities/saytv.md): `saytv go` starts AirPlay by script, makes the TV a separate display and puts a window on it. No app on the TV. tvOS apps get no microphone, so anything spoken is heard on the Mac
 - **No file-drop pipeline** — the Syncthing-default channel doesn't extend here; Apple TV is not a target for the apple skill's file-bridge work
 - **App Store on tvOS** is its own catalog — App Intents you want must be installable as a tvOS app
 

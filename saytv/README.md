@@ -1,49 +1,69 @@
 # SayTV
 
-Say a word, the Apple TV in the living room draws it. "Circle" → a circle.
+Say a word, the screen draws it. "Circle" → a circle, "punainen tähti" → a red star, "suomi" → 🇫🇮.
+On the Mac, and on any Apple TV.
 
 Report card: [`../features/saytv.feature`](../features/saytv.feature) · wiki: [`../wiki/entities/saytv.md`](../wiki/entities/saytv.md)
 
-## How it works
-
-A tvOS app cannot use a microphone (the Speech framework is not in the tvOS SDK, and the
-Siri Remote's mic is Siri's only). So the Mac listens and the TV draws:
+## The button
 
 ```
-you say "circle" → Mac mic → on-device speech (host/host-listen)
-                 → bin/saytv → http://<apple-tv>:8765/say?text=circle → SayTV app → ●
+saytv go
 ```
 
-The TV app announces itself over Bonjour (`_saytv._tcp`), so `saytv` finds it without an address.
+Opens `SayTV.app` on the Mac, connects the Apple TV over AirPlay (this wakes the TV), makes it a
+separate display and puts the SayTV window on it, full screen. About 11 seconds. Then talk.
+`saytv off` takes it off the TV. Put `saytv go` on the hardware button.
 
-## Pair the Apple TV (once, at the TV)
+Nothing is installed on the TV, so it works with any Apple TV on whatever network the Mac is on.
+With several Apple TVs in reach it takes the first one Control Centre lists.
 
-1. Apple TV: **Settings ▸ Remotes and Devices ▸ Remote App and Devices**. Leave that screen open.
-2. Mac: **Xcode ▸ Window ▸ Devices and Simulators**. "Living Room AppleTV" appears under Discovered.
-   Click **Pair** and type the code the TV shows.
-3. `saytv install` — builds, signs and installs the app, then opens it.
-4. The first time, the TV asks whether SayTV may use the local network. Choose **Allow**.
+## Words
 
-## Use
+| | English | Finnish |
+|---|---|---|
+| Shapes | circle, square, triangle, star, heart, diamond, hexagon | ympyrä, neliö, kolmio, tähti, sydän, timantti, kuusikulmio |
+| Colours | white, red, green, blue, yellow, orange, purple, pink | valkoinen, punainen, vihreä, sininen, keltainen, oranssi, violetti, pinkki |
+| Empty | clear | tyhjennä |
+| Flags | Finland, English, Sweden, Germany, France, Japan… | suomi, englanti, ruotsi, saksa, ranska, japani… |
+
+What was heard is written under the picture, as large as the screen allows.
+
+The Mac listens in **one language at a time** (macOS runs one on-device recognition at a time).
+Say "Finnish" or "englanti" to switch (the flag shows), or `saytv lang fi` / `saytv lang en`.
+The choice is remembered.
+
+## Commands
 
 | Command | What it does |
 |---|---|
-| `saytv on` | open SayTV on the Apple TV (put this on the hardware button) |
-| `saytv listen` | Mac microphone on; say "circle", "red star", "clear" |
-| `saytv go` | `on`, then `listen` |
-| `saytv circle` | send a word without speaking |
-| `saytv state` | what the TV shows now |
+| `saytv go` / `saytv off` | on the Apple TV / off it |
+| `saytv tvs` | AirPlay receivers in reach |
+| `saytv blue heart` | send words without speaking |
+| `saytv lang fi` | listening language |
+| `saytv state` · `saytv status` | what is shown · whether it is listening |
 
-Words: circle, square, triangle, star, heart, diamond, hexagon · white, red, green, blue, yellow,
-orange, purple, pink · "clear". Play/Pause on the Siri Remote shows Help.
+First run: macOS asks once for Microphone and Speech Recognition (for SayTV), and the program
+that runs `saytv go` needs Accessibility (it presses Screen Mirroring in Control Centre, because
+Apple offers no command for that).
 
-## Try it without the TV
+## The other route: an app on the Apple TV itself
 
-`./build.sh`, open `SayTVPreview.app` (same view, in a Mac window), then `saytv --preview listen`.
-`SayTVPreview --render "red heart" out.png` draws one 1920×1080 frame to a file.
+The same Swift files build a tvOS app (`SayTV.xcodeproj`). It needs no Mac screen sharing, but:
+a TV app gets no microphone, so the Mac still hears the word and sends it
+(`http://<tv>:8765/say?text=…`, found by Bonjour `_saytv._tcp`); and each Apple TV must be paired
+with Xcode once before the app can be installed on it.
+
+1. Apple TV: **Settings ▸ Remotes and Devices ▸ Remote App and Devices**. Leave it open.
+2. Mac: **Xcode ▸ Window ▸ Devices and Simulators** ▸ the TV ▸ **Pair**, type the code from the TV.
+3. `saytv install`, then `saytv launch`; `saytv --tv circle` sends a word to it.
+
+Not yet run on a real Apple TV.
 
 ## Files
 
-`SayTVCore.swift` words → picture, and the HTTP parsing (tested by `saytv-tests.swift`) ·
-`SayTVServer.swift` listener + Bonjour · `SayTVView.swift` the picture · `SayTVApp.swift` the app
-for tvOS and macOS · `SayTV.xcodeproj` tvOS target · `../bin/saytv` the Mac command.
+`SayTVCore.swift` words → picture, flags, HTTP parsing (tested by `saytv-tests.swift`) ·
+`SayTVView.swift` the picture, the Mac's listening and its move to the TV screen ·
+`SayTVServer.swift` the listener · `SayTVApp.swift` the app for macOS and tvOS ·
+`airplay.applescript` Screen Mirroring on/off · `build.sh` · `../bin/saytv` the command.
+`SayTV --render "red heart" out.png` draws one 1920×1080 frame to a file.

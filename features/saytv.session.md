@@ -4,7 +4,7 @@
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/58a66dae-5774-4877-9f3f-0456f6f6072c.jsonl
 - Session ID: `58a66dae-5774-4877-9f3f-0456f6f6072c`
 - Resume: `claude --resume 58a66dae-5774-4877-9f3f-0456f6f6072c`
-- Built 2026-12-28, about 12:17 to 12:30 EET.
+- Built 2026-12-28, about 12:17 to 13:00 EET.
 - Card: [saytv.feature](saytv.feature)
 
 ## What was asked
@@ -28,9 +28,31 @@ circle showing".
 - The app decides what the words mean; senders pass text through.
 - The same Swift files build the tvOS app and a Mac preview window, so the picture can be checked without the TV.
 
+## Second round, same session
+Esa: "no, you need to run this so that it just works. and it needs to be able to run when i am on another
+network with another appletv." Then, while it was being built: "does the preview window now work on the macOS
+too, where i can have an empty window, i say something, and it appears on the screen", "make it also work in
+finnish", "you keep saying 'englanti' - that should show the flags that are related to these names", "why doesn't
+it show the text under the object at the highest width possible", "why can't we just have it directly be a
+canvas on either macOS and AppleTV and show it".
+
+- The route changed to **AirPlay**: the Mac app listens and draws, and its window goes to the Apple TV as a
+  separate display. Nothing is installed on the TV, so no pairing and any Apple TV. The tvOS app stays as the
+  second route.
+- There is no command or API to start Screen Mirroring; `saytv/airplay.applescript` presses it in Control Centre,
+  finding controls by identifier. Three traps: a variable called `action` is a System Events class inside the
+  tell block (every comparison false: a "dump" run connected instead); `entire contents` returns nothing on that
+  panel (walk `UI elements` by hand); a panel still closing counts as a window and then vanishes (retry).
+- AirPlay connects as a mirror. `CGConfigureDisplayMirrorOfDisplay(…, kCGNullDirectDisplay)` turns it into a
+  separate display from inside the app.
+- Two on-device speech recognitions at once silence each other, with one microphone tap or two. So: one
+  language at a time, switched by voice or `saytv lang`.
+- The Mac app listens on loopback only and does not advertise, so it raises no local-network prompt.
+- The tvOS project's team was wrong (the certificate's name suffix, not its team): now 4V23QQYP9T.
+
 ## RESULT
-- Files: saytv/ (SayTVCore, SayTVServer, SayTVView, SayTVApp, saytv-tests, Info.plist, SayTV.xcodeproj, build.sh,
-  README.md), bin/saytv, commands/saytv.md, shared/SupportHelp.swift, wiki/entities/saytv.md,
-  wiki/devices/AppleTV.md, .gitignore.
+- Files: saytv/ (SayTVCore, SayTVServer, SayTVView, SayTVApp, saytv-tests, airplay.applescript, Info.plist,
+  SayTV.xcodeproj, build.sh, README.md), bin/saytv, commands/saytv.md, shared/SupportHelp.swift,
+  shared/Dictation.swift, wiki/entities/saytv.md, wiki/devices/AppleTV.md, .gitignore.
 - direct-push, no PR. Commits: `git log -- features/saytv.feature`.
-- Not done: nothing has run on the real Apple TV yet (pairing is a step at the TV).
+- Verified on the real Apple TV through AirPlay. The tvOS app has still not run on a TV.

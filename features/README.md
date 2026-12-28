@@ -1747,21 +1747,24 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 
 `features/saytv.feature` · [session](saytv.session.md)
 
-**Behaviour (11 scenarios):**
+**Behaviour (14 scenarios):**
 
+- one command puts SayTV on the Apple TV — `@built @hw-verified`
+- `saytv off` takes it off the TV — `@built @hw-verified`
+- the Mac app hears the word itself, in English — `@built @hw-verified`
+- Finnish works: "keltainen sydän" → heart; `saytv lang fi` and saying "Finnish" switch the language — `@built @hw-verified`
+- saying "englanti" switches back to English — `@built @untested`
 - spoken text becomes a picture — `@built @sim-verified`
-- the app takes the word over the network — `@built @sim-verified`
-- the picture is one big shape on black, dark, at 1920x1080 — `@built @sim-verified`
-- the tvOS app compiles — `@built @sim-verified`
-- the Mac finds the app by Bonjour (_saytv._tcp) — `@built @sim-verified`
-- Help shows the shared donation list at TV size — `@built @sim-verified`
-- `saytv listen` hears the word on the Mac microphone — `@built @untested`
-- `saytv on` opens the app on the Apple TV (devicectl process launch) — `@built @untested`
-- `saytv install` signs and installs on the Apple TV — `@built @untested`
+- what was heard is written under the picture as wide as the screen allows — `@built @hw-verified`
+- Help shows the one shared donation list (Mac: AppHelpView; TV size: SayTVHelp from SupportLinks) — `@built @sim-verified`
+- the tvOS app compiles (saytv/build.sh --tv → BUILD SUCCEEDED, unsigned) — `@built @sim-verified`
+- the tvOS app installed on an Apple TV (saytv install / launch / --tv) — `@built @untested`
+- another Apple TV on another network — `@built @untested`
+- `saytv go <name>` picks one of several Apple TVs (Control Centre exposes no readable name; first one is taken) — `@todo`
 - a hardware button (Loupedeck / Stream Deck) runs `saytv go` — `@todo`
-- "Hey Siri, circle" from iPhone or HomePod (a Shortcut that opens http://<tv>:8765/say?text=circle) — `@todo`
+- the Mac app forwards what it hears to a SayTV app running on the Apple TV — `@todo`
 
-**Grade:** @built ×9 · @sim-verified ×6 · @todo ×2 · @untested ×3
+**Grade:** @built ×11 · @hw-verified ×5 · @sim-verified ×3 · @todo ×3 · @untested ×3
 
 
 <a id="screen-audio-record"></a>

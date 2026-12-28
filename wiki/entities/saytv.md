@@ -1,34 +1,46 @@
 ---
-description: SayTV — say a word on the Mac, the living-room Apple TV draws it (tvOS app + bin/saytv)
+description: SayTV — say a word (English or Finnish), the Mac and any Apple TV draw it; `saytv go` puts it on the TV over AirPlay
 ---
 # SayTV
 
-Say "circle" and the Apple TV shows a circle. A tvOS app in `saytv/`, driven from the Mac by
-[`bin/saytv`](../../bin/saytv). Card: [`features/saytv.feature`](../../features/saytv.feature).
-Setup and commands: [`saytv/README.md`](../../saytv/README.md).
+Say "circle" and a circle appears; "punainen tähti" a red star; "suomi" the Finnish flag.
+`saytv go` puts it on the Apple TV. App and scripts in `saytv/`, command [`bin/saytv`](../../bin/saytv).
+Card: [`features/saytv.feature`](../../features/saytv.feature). How to use: [`saytv/README.md`](../../saytv/README.md).
 
 ## Shape of it
 
-- **The TV cannot listen.** The tvOS SDK has no Speech framework and apps get no microphone. The Mac
-  hears the word (`host/host-listen`, on-device) and sends text.
-- **One GET carries the word:** `http://<tv>:8765/say?text=red%20circle`. `/state` reads the screen.
-  Any sender works: the Mac command, a Shortcut ("Get Contents of URL"), Siri running that Shortcut.
-- **The app owns the vocabulary** (`SayTVCore.swift`). Senders pass whole transcripts; the last shape,
-  colour or "clear" word wins.
-- **Found by Bonjour** (`_saytv._tcp`); the address is remembered in `~/.config/saytv/host`.
-- **Opened from the Mac** with `xcrun devicectl device process launch` (same route as iPhone apps,
-  see [iphone-app-launch-devicectl](../concepts/iphone-app-launch-devicectl.md)). The TV must be paired
-  with Xcode once.
+- **The Mac listens and draws** (`SayTV.app`, on-device speech through `shared/Dictation.swift`).
+  An Apple TV app cannot: the tvOS SDK has no Speech framework and apps get no microphone.
+- **AirPlay carries the picture.** `saytv go` presses Screen Mirroring in Control Centre
+  (`saytv/airplay.applescript`), the app turns the mirror into a separate display and goes full
+  screen on it. Nothing is installed on the TV, so any Apple TV on any network works, and
+  connecting wakes the TV.
+- **The app owns the vocabulary** (`SayTVCore.swift`): shapes, colours, flags, in English and Finnish.
+  Senders pass whole transcripts; the last meaningful word wins.
+- **One HTTP port, 8765**: `/say?text=`, `/state`, `/status`, `/lang?set=fi`, `/screen`. On the Mac
+  it is loopback only.
+- **Second route:** the same files build a tvOS app that takes words over the network. It needs
+  the TV paired with Xcode once, per TV.
 
 ## Things that cost a wrong turn
 
-- `dns-sd` never exits and buffers its output to a pipe, so a bounded read gets nothing. Give it a
-  pseudo-terminal (`pty.openpty()`), then SIGTERM.
-- A Mac **.app** that advertises Bonjour is held back by the "find devices on local networks" prompt
-  until allowed; port 8765 still answers on localhost. A bare command-line binary is not asked.
+- **No API starts AirPlay screen mirroring.** Control Centre scripting is the way. Find controls by
+  `AXIdentifier` (`com.apple.menuextra.controlcenter`, `controlcenter-screen-mirroring`,
+  `screen-mirroring-device-AirPlay:<uuid>`), never by label: the label changes with language and
+  with state ("Control Centre, Microphone is in use").
+- **`action` is a System Events class.** A variable with that name inside `tell process` makes every
+  `if action is "…"` false. A debugging run connected to the TV because of it.
+- **`entire contents` is empty on the Control Centre panel.** Walk `UI elements` level by level.
+- **A closing panel still counts as a window**, then vanishes. Look, and reopen if it is gone.
+- **The device checkbox has no readable name.** Names for `saytv tvs` come from Bonjour (`_airplay._tcp`).
+- **AirPlay arrives as a mirror.** `CGConfigureDisplayMirrorOfDisplay(config, id, kCGNullDirectDisplay)`
+  makes it a separate display, with no UI.
+- **Two on-device recognitions at once silence each other** (kAFAssistantErrorDomain 1101 / 1110),
+  whether they share a microphone tap or not. One language at a time.
+- **The English recogniser writes "Finnish" as "finish".** Both are switch words.
+- `dns-sd` buffers its output to a pipe and never exits: give it a pseudo-terminal, then SIGTERM.
+- A Mac **.app** that advertises Bonjour raises the local-network prompt; loopback-only does not.
 - `Commands` does not exist on tvOS: `AppHelpCommand` in `shared/SupportHelp.swift` is `#if !os(tvOS)`.
-  On the TV, Help lists `SupportLinks` as text (a TV has no browser).
-- No tvOS simulator is installed. The Mac preview (`SayTVPreview.app`, same Swift files) stands in;
-  `--render "<words>" out.png` writes a frame to look at.
+- A development certificate's team is its **OU**, not the code in brackets after the name.
 
 Related: [AppleTV](../devices/AppleTV.md).

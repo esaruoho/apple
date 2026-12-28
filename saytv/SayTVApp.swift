@@ -1,7 +1,9 @@
 // SayTV — say a word, the TV draws it. This file is the app for BOTH targets:
-//   tvOS  → the real thing on the Apple TV (SayTV.xcodeproj)
-//   macOS → SayTVPreview.app, the same view in a window, for testing without a TV
-//           (also: SayTVPreview --render "red circle" out.png draws one frame to a file)
+//   macOS → SayTV.app: listens on the Mac's microphone and draws in its window. Send the
+//           Mac's screen to an Apple TV over AirPlay ("saytv go") and the window moves
+//           there, full screen. Needs nothing installed on the TV, so any Apple TV works.
+//           (also: SayTV --render "red circle" out.png draws one frame to a file)
+//   tvOS  → the same picture as an app on the Apple TV itself (needs pairing + install)
 //
 // FEATURE-CARD >> features/saytv.feature
 import SwiftUI
@@ -48,11 +50,11 @@ struct SayTVApp: App {
                 Button { showHelp.toggle() } label: { Image(systemName: "questionmark.circle") }
                     .popover(isPresented: $showHelp) {
                         AppHelpView(appName: "SayTV",
-                                    tagline: "Say a word and the Apple TV draws it. This window is the Mac preview of the TV app.",
-                                    usage: [("tv", "saytv on — wake the Apple TV and open SayTV"),
-                                            ("mic", "saytv listen — say “circle”, “red star”, “clear”"),
+                                    tagline: "Say a word and it is drawn here. Send it to an Apple TV with AirPlay and the TV shows it.",
+                                    usage: [("mic", "Say “circle”, “red star”, “blue heart”, “clear”"),
+                                            ("tv", "saytv go — show this on the Apple TV (AirPlay, any Apple TV)"),
                                             ("keyboard", "saytv circle — send a word without speaking")],
-                                    note: "tvOS apps cannot use a microphone, so the Mac listens and sends the word.")
+                                    note: "The Mac listens (on-device) because Apple TV apps get no microphone.")
                     }
             }
             .onReceive(NotificationCenter.default.publisher(for: .showAppHelp)) { _ in showHelp = true }

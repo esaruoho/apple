@@ -1,40 +1,50 @@
-# Report card: SayTV: say a word, the Apple TV draws it (2026-12-28)
+# Report card: SayTV: say a word, the Mac and the Apple TV draw it (2026-12-28)
 # Session: features/saytv.session.md
-# Innards: saytv/ (tvOS app + Mac preview), bin/saytv (Mac command)
+# Innards: saytv/ (Mac app + tvOS app + AirPlay script), bin/saytv (the command)
 Feature: Press a button, say "circle", a circle appears on the living-room Apple TV
+  @built @hw-verified
+  Scenario: one command puts SayTV on the Apple TV
+    # bin/saytv go → saytv/SayTV.app + saytv/airplay.applescript (Control Centre ▸ Screen Mirroring, by identifier)
+    # SayTVView.swift unmirror() + placeWindow(): AirPlay mirror → separate display → window full screen there
+    When `saytv go` is run with "Living Room AppleTV" asleep on the network
+    Then after about 11 s the app reports its window full screen on "Living Room AppleTV (AirPlay)"
+    And a capture of that display shows the picture with no window bar (green heart, 2026-12-28)
+  @built @hw-verified
+  Scenario: `saytv off` takes it off the TV
+    # leaves full screen first (/screen?home=1), then unticks the device; the AirPlay display was gone afterwards
+  @built @hw-verified
+  Scenario: the Mac app hears the word itself, in English
+    # shared/Dictation.swift (OnDeviceDictation, now with a locale); SayTVView.swift startListening()
+    # "red heart", "green circle", "blue square" played through the speakers were drawn; Esa: "i got a square circle triangle and a red heart"
+  @built @hw-verified
+  Scenario: Finnish works: "keltainen sydän" → heart; `saytv lang fi` and saying "Finnish" switch the language
+    # one language at a time: two on-device recognitions at once silence each other (kAFAssistantErrorDomain 1101/1110)
+  @built @untested
+  Scenario: saying "englanti" switches back to English
+    # in SayState.languageSwitch and tested there; the one spoken trial (synthetic voice) was not picked up
   @built @sim-verified
   Scenario: spoken text becomes a picture
     # saytv/SayTVCore.swift SayState.apply; saytv/saytv-tests.swift (run first by saytv/build.sh)
-    Given the words "a circle"
-    Then the screen shows a circle; "blue star" a blue star; "clear" nothing; unknown words change nothing
-    And in a growing transcript the last shape word wins
+    Then "a circle" shows a circle; "blue star" a blue star; "punainen ympyrä" a red circle; "clear"/"tyhjennä" nothing
+    And a language or country name shows its flag ("suomi" 🇫🇮, "englanti" 🇬🇧, "ruotsi" 🇸🇪)
+    And in a growing transcript the last word wins, and noise words do not re-apply old ones
+  @built @hw-verified
+  Scenario: what was heard is written under the picture as wide as the screen allows
+    # SayTVView.swift; seen on rendered frames and on the TV display capture
   @built @sim-verified
-  Scenario: the app takes the word over the network
-    # saytv/SayTVServer.swift (NWListener, port 8765); SayHTTP in SayTVCore.swift
-    When `saytv --preview blue star` is sent to SayTVPreview.app on the Mac
-    Then GET /state answers {"shape":"star","color":"blue"}
+  Scenario: Help shows the one shared donation list (Mac: AppHelpView; TV size: SayTVHelp from SupportLinks)
   @built @sim-verified
-  Scenario: the picture is one big shape on black, dark, at 1920x1080
-    # saytv/SayTVView.swift; checked by eye on SayTVPreview --render frames (circle, empty, help)
-  @built @sim-verified
-  Scenario: the tvOS app compiles
-    # saytv/SayTV.xcodeproj; `saytv/build.sh --tv` → BUILD SUCCEEDED, arm64 appletvos, unsigned
-  @built @sim-verified
-  Scenario: the Mac finds the app by Bonjour (_saytv._tcp)
-    # bin/saytv discover(); verified against a command-line advertiser, not yet against the TV
-  @built @sim-verified
-  Scenario: Help shows the shared donation list at TV size
-    # SayTVHelp in SayTVView.swift reads SupportLinks from shared/SupportHelp.swift; Mac preview uses AppHelpView
+  Scenario: the tvOS app compiles (saytv/build.sh --tv → BUILD SUCCEEDED, unsigned)
   @built @untested
-  Scenario: `saytv listen` hears the word on the Mac microphone
-    # bin/saytv listen → host/host-listen (existing on-device recogniser); not run in the build session
+  Scenario: the tvOS app installed on an Apple TV (saytv install / launch / --tv)
+    # needs the TV paired with Xcode once; never run on a real Apple TV
   @built @untested
-  Scenario: `saytv on` opens the app on the Apple TV (devicectl process launch)
-    # needs the Apple TV paired with Xcode; whether launch also wakes a sleeping TV is unknown
-  @built @untested
-  Scenario: `saytv install` signs and installs on the Apple TV
-    # saytv/build.sh --install; team X5RGX55QYU, automatic signing
+  Scenario: another Apple TV on another network
+    # nothing in the AirPlay route names a device or a network; tried with one Apple TV only.
+    # A TV that is not on the same Apple account may show a code to type on the Mac: not handled.
+  @todo
+  Scenario: `saytv go <name>` picks one of several Apple TVs (Control Centre exposes no readable name; first one is taken)
   @todo
   Scenario: a hardware button (Loupedeck / Stream Deck) runs `saytv go`
   @todo
-  Scenario: "Hey Siri, circle" from iPhone or HomePod (a Shortcut that opens http://<tv>:8765/say?text=circle)
+  Scenario: the Mac app forwards what it hears to a SayTV app running on the Apple TV

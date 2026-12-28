@@ -1,7 +1,7 @@
 ---
-description: Say a word, the Apple TV draws it. Open the SayTV app on the Apple TV, listen on the Mac mic, or send a word.
+description: Say a word, the Mac and the Apple TV draw it. go = put SayTV on the Apple TV over AirPlay; off; send words; switch language.
 allowed-tools: Bash
-argument-hint: on | listen | go | state | find | install | <words> [--preview]
+argument-hint: go | off | tvs | lang fi|en | state | status | <words>
 ---
 
 Run the apple-skill `saytv` tool on `$ARGUMENTS` (default: show usage).

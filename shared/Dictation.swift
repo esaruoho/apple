@@ -19,8 +19,16 @@ import AVFoundation
 
 final class OnDeviceDictation: NSObject {
     private let audioEngine = AVAudioEngine()
-    private let recognizer = SFSpeechRecognizer(locale: Locale.current)
-        ?? SFSpeechRecognizer(locale: Locale(identifier: "en_US"))
+    private let recognizer: SFSpeechRecognizer?
+
+    /// Pass a locale to force a language (SayTV listens for English words whatever
+    /// the Mac's region is); nil keeps the old behaviour: the Mac's own locale.
+    init(locale: Locale? = nil) {
+        recognizer = locale.flatMap { SFSpeechRecognizer(locale: $0) }
+            ?? SFSpeechRecognizer(locale: Locale.current)
+            ?? SFSpeechRecognizer(locale: Locale(identifier: "en_US"))
+        super.init()
+    }
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
 

@@ -1,19 +1,21 @@
 #!/usr/bin/env python3
 """saytv — say a word, the Apple TV draws it.
 
-  saytv on                 wake the Apple TV and open the SayTV app (the button)
-  saytv listen             listen on this Mac's microphone; say "circle", "red star", "clear"
-  saytv go                 on, then listen (one button does both)
-  saytv circle             send a word without speaking (any words: saytv blue heart)
-  saytv state              what the TV is showing right now
-  saytv find               look for SayTV on the network and remember where it is
-  saytv install            build the TV app and install it on the paired Apple TV
+  saytv go [name]          THE BUTTON: open SayTV and put it on the Apple TV (AirPlay).
+                           Any Apple TV on the network you are on; [name] picks one of several.
+  saytv off                take it off the TV again
+  saytv tvs                which Apple TVs AirPlay can see right now
+  saytv circle             send a word without speaking (any words: saytv blue heart, saytv suomi)
+  saytv lang fi|en         listening language (or just say "suomi" / "English")
+  saytv state | status     what is on screen | whether it is listening
 
-  --preview                talk to SayTVPreview.app on this Mac instead of the TV
+  saytv install            the other route: SayTV as an app ON the Apple TV (needs the TV paired
+                           with Xcode; see saytv/README.md). Then: saytv launch, and --tv to send words to it.
+  --tv                     talk to the app on the Apple TV instead of the Mac app
   --host NAME[:PORT]       talk to this address
 
-tvOS apps get no microphone, so this Mac hears the word (on-device, host/host-listen)
-and sends it to the app over the home network (http://<tv>:8765/say?text=...).
+SayTV.app on the Mac listens (on-device speech, English or Finnish) and draws. AirPlay shows
+it on the TV as a separate display, so nothing is installed on the TV and any Apple TV works.
 Card: features/saytv.feature
 """
 import json, os, pty, re, select, socket, subprocess, sys, tempfile, time, urllib.parse, urllib.request
@@ -82,7 +84,7 @@ def is_this_mac(host):
 
 
 def target(opts, fresh=False):
-    if opts.get("preview"):
+    if not opts.get("tv") and not opts.get("host"):
         return ("localhost", PORT)
     h = opts.get("host") or os.environ.get("SAYTV_HOST")
     if not h and CONF.exists() and not fresh:
@@ -92,8 +94,7 @@ def target(opts, fresh=False):
         return (host, int(port or PORT))
     tvs = [f for f in discover() if not is_this_mac(f[1])]
     if not tvs:
-        die("SayTV is not on the network. Is the app open on the Apple TV?  (saytv on)\n"
-            "       To try it on this Mac instead: open saytv/SayTVPreview.app, then add --preview", 3)
+        die("the SayTV app is not open on any Apple TV on this network.  (saytv launch)", 3)
     name, host, port = tvs[0]
     CONF.parent.mkdir(parents=True, exist_ok=True)
     CONF.write_text(f"{host}:{port}\n")
@@ -111,13 +112,74 @@ def say(opts, text, quiet=False):
     try:
         st = get(target(opts), path)
     except OSError:
-        if opts.get("preview") or opts.get("host"):
+        if opts.get("host"):
             die("no answer. Is the app open?", 3)
-        st = get(target(opts, fresh=True), path)      # the TV's address may have changed
+        if opts.get("tv"):
+            st = get(target(opts, fresh=True), path)  # the TV's address may have changed
+        else:
+            open_app()
+            st = get(target(opts), path)
     if not quiet:
-        shape = st.get("shape") or "nothing"
-        print(f"TV shows: {st.get('color', '')} {shape}".replace("white nothing", "nothing"))
+        print("Showing: " + describe(st))
     return st
+
+
+def describe(st):
+    if st.get("flag"):
+        return st["flag"]
+    return f"{st.get('color', '')} {st['shape']}" if st.get("shape") else "nothing"
+
+
+APP = REPO / "saytv" / "SayTV.app"
+AIRPLAY = REPO / "saytv" / "airplay.applescript"
+
+
+def open_app():
+    """Open SayTV.app on this Mac (build it first if it is not there) and wait until it answers."""
+    if not APP.exists():
+        subprocess.run([str(REPO / "saytv" / "build.sh")], check=True, stdout=subprocess.DEVNULL)
+    subprocess.run(["open", "-g", str(APP)], check=True)
+    for _ in range(40):
+        try:
+            return get(("localhost", PORT), "/state", timeout=1)
+        except OSError:
+            time.sleep(0.25)
+    die("SayTV.app did not start.", 4)
+
+
+def airplay(verb, name=""):
+    r = subprocess.run(["osascript", str(AIRPLAY), verb, name], capture_output=True, text=True, timeout=60)
+    return (r.stdout.strip() or r.stderr.strip())
+
+
+def go(name=""):
+    open_app()
+    out = airplay("on", name)
+    if out.startswith(("OK", "ALREADY ON")):
+        # the app notices the new display, makes it a separate one and goes full screen there
+        for _ in range(30):
+            time.sleep(0.5)
+            scr = get(("localhost", PORT), "/screen?tv=1" if _ % 8 == 0 else "/screen")
+            if scr.get("fullscreen") and "AirPlay" in scr.get("window_on", ""):
+                print(f"SayTV is on {scr['window_on'].replace(' (AirPlay)', '')}. Say a shape.")
+                return
+        print("AirPlay is connected, but the SayTV window has not moved to the TV yet.")
+    elif out == "NONE":
+        die("AirPlay sees no Apple TV on this network. SayTV is open on the Mac and listening.", 3)
+    elif out == "NO MATCH":
+        die(f"no Apple TV called “{name}”. Try: saytv tvs", 3)
+    else:
+        die(f"could not start AirPlay: {out}\n       (first time: allow Accessibility for the app that runs saytv)", 4)
+
+
+def off():
+    try:
+        get(("localhost", PORT), "/screen?home=1", timeout=2)
+        time.sleep(1.5)
+    except OSError:
+        pass
+    out = airplay("off")
+    print("Off the TV." if out.startswith("OK") else ("It was not on a TV." if out == "ALREADY OFF" else out))
 
 
 def apple_tv():
@@ -136,7 +198,7 @@ def apple_tv():
     return None
 
 
-def on():
+def launch():
     tv = apple_tv()
     if not tv:
         die("no Apple TV is paired with this Mac yet. Pair it once: saytv/README.md, “Pair the Apple TV”.", 2)
@@ -190,8 +252,10 @@ def main():
     i = 0
     while i < len(args):
         a = args[i]
-        if a == "--preview":
-            opts["preview"] = True
+        if a == "--tv":
+            opts["tv"] = True
+        elif a == "--preview":
+            pass                      # old flag: the Mac app is the default now
         elif a == "--host" and i + 1 < len(args):
             i += 1
             opts["host"] = args[i]
@@ -208,13 +272,27 @@ def main():
         print(__doc__)
         return
     cmd = words[0]
-    if cmd == "on":
-        on()
+    if cmd in ("go", "on"):
+        go(" ".join(words[1:]))
+    elif cmd == "off":
+        off()
+    elif cmd == "tvs":
+        # AirPlay receivers by their Bonjour names (Control Centre's list gives no readable names)
+        mine = subprocess.run(["scutil", "--get", "ComputerName"], capture_output=True, text=True).stdout.strip()
+        names = []
+        for line in dns_sd(["-B", "_airplay._tcp", "local."], 2.5).splitlines():
+            if " Add " in line and "_airplay._tcp." in line:
+                n = line.split("_airplay._tcp.", 1)[1].strip()
+                if n and n != mine and n not in names:
+                    names.append(n)
+        print("\n".join(names) if names else "No AirPlay receiver in sight.")
+    elif cmd == "lang" and len(words) > 1:
+        print(json.dumps(get(target(opts), "/lang?set=" + words[1][:2].lower())))
+    elif cmd == "status":
+        print(get(target(opts), "/status").get("status", ""))
+    elif cmd == "launch":
+        launch()
     elif cmd == "listen":
-        listen(opts)
-    elif cmd == "go":
-        on()
-        time.sleep(2)
         listen(opts)
     elif cmd == "state":
         print(json.dumps(get(target(opts), "/state")))
@@ -225,8 +303,8 @@ def main():
         for name, host, port in found:
             where = "this Mac (preview)" if is_this_mac(host) else "TV"
             print(f"{name}\t{host}:{port}\t{where}")
-        if not opts.get("preview"):
-            target(opts, fresh=True)
+        opts["tv"] = True
+        target(opts, fresh=True)
     elif cmd == "install":
         sys.exit(subprocess.call([str(REPO / "saytv" / "build.sh"), "--install"]))
     else:
