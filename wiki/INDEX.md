@@ -177,6 +177,7 @@
 - `concepts/window-snap.md` — **Window Snap — Tile Any App's Windows Into An Auto-Sized Grid** — Standalone window-tiling engine. Same binary called from terminal, /snap slash, AppleToolbox menu, and dock snap (whi...
 - `concepts/windowserver-watchdog-logout.md` — **The HID Stall — WindowServer watchdog logout (cursor freeze → black screen → login window)** — Long-uptime Cmd-Tab cursor freezes and black-screen logouts are one WindowServer failure (HID queue behind a stalled main thread, killed by watchdogd at 40 s). Evidence, Apple's public record, miti...
 - `concepts/wwsd-decision-tree.md` — **What Would Sal Do? — macOS Automation Decision Tree** — "The power of the computer should reside in the hands of the one using it." — Sal Soghoian
+- `concepts/xcode-agent-skills.md` — **Apple's agent skills from Xcode** — Apple ships its own agent skills inside Xcode 27 (`xcrun agent skills export`). How this repo gets them, where they live, what works outside Xcode, and what does not on macOS 15.
 - `concepts/xpc-atlas.md` — **XPC Automation Atlas — macOS Sequoia** — The hidden automation layer beneath AppleScript. 2,359 XPC services mapped.
 
 ## `lessons/` — didactic / narrative — runbooks and curriculum

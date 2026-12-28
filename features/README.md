@@ -97,6 +97,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - [A Voice Memo tagged #audio becomes a .wav sample on disk](#voicememo-audio-tag-to-wav) — `voicememo-audio-tag-to-wav.feature`
 - [ws-ping measures WindowServer responsiveness, the thing a HID Stall actually is](#ws-ping) — `ws-ping.feature`
 - [Record the WindowServer metrics that precede a stall](#ws-snapshot) — `ws-snapshot.feature`
+- [The apple skill can write native Apple code from Apple's own guidance](#xcode-skills) — `xcode-skills.feature`
 
 
 <a id="aimeat-email-pdf"></a>
@@ -2062,6 +2063,27 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - Footprint via `footprint` (needs root) — not used; top MEM is the non-root equivalent — `@todo`
 
 **Grade:** @built ×2 · @hw-verified ×2 · @todo ×1 · @untested ×1
+
+
+<a id="xcode-skills"></a>
+## The apple skill can write native Apple code from Apple's own guidance
+
+`features/xcode-skills.feature` · [session](xcode-skills.session.md)
+
+**Behaviour (10 scenarios):**
+
+- `xcode-skills fetch` installs Apple's skills on a Mac without Xcode 27 — `@built @hw-verified`
+- the cross-check ignores frontmatter key order and nothing else — `@built @sim-verified`
+- a file that downloads something or pipes into a shell stops the install — `@built @sim-verified`
+- `xcode-skills export` takes the skills straight from a local Xcode 27 — `@built @untested`
+- Apple's text never reaches the public repo — `@built @hw-verified`
+- `/xcode` is a skill Claude Code lists, and the apple skill routes Swift work to it — `@built @hw-verified`
+- `xcode-skills doctor` says which Xcode tools work on this Mac — `@built @hw-verified`
+- a native app is written by reading the routed Apple skill first — `@designed @untested`
+- Xcode's live tools (build, tests, previews, documentation search) over `xcrun mcpbridge` — `@todo`
+- device-interaction's touch tools outside Xcode's own agent — `@todo`
+
+**Grade:** @built ×7 · @designed ×1 · @hw-verified ×4 · @sim-verified ×2 · @todo ×2 · @untested ×2
 
 
 ---

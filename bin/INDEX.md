@@ -393,6 +393,7 @@ Regenerate: `python3 bin/gen-skill-indexes.py`
 `test-tabgroups` — (no description) — `bin/test-tabgroups`
 `test-vault-tools.sh` — end-to-end smoke for the vault + apple ML toolchain. — `bin/test-vault-tools.sh`
 `test-wav-paths.py` — (no description) — `bin/test-wav-paths.py`
+`test-xcode-skills` — (no description) — `bin/test-xcode-skills`
 `text-to-pdf` — render text/markdown to a paginated US-Letter PDF (pure Core Text, — `bin/text-to-pdf`
 `thought-archive.py` — (no description) — `bin/thought-archive.py`
 `toolbox-goto` — open AppleToolbox --live at a given folder. — `bin/toolbox-goto`
@@ -435,5 +436,6 @@ Regenerate: `python3 bin/gen-skill-indexes.py`
 `ws-ping` — (no description) — `bin/ws-ping`
 `ws-snapshot` — one TSV row of the WindowServer health metrics that matter before a stall. — `bin/ws-snapshot`
 `ws-watch` — the ONE WindowServer watcher. Replaces running ws-ping, ws-snapshot --loop, — `bin/ws-watch`
+`xcode-skills` — (no description) — `bin/xcode-skills`
 `xpc-probe.py` — (no description) — `bin/xpc-probe.py`
 `zbook-brain` — (no description) — `bin/zbook-brain`

@@ -148,3 +148,8 @@ spitting-image/SpittingImage.app/
 # SayTV (word → shape on the Apple TV): built products
 saytv/build/
 saytv/SayTV.app/
+
+# Apple-authored agent skills exported from Xcode (bin/xcode-skills). Apple text,
+# not licensed for redistribution: local only. The router xcode/SKILL.md IS committed.
+xcode/apple-skills/
+xcode/apple-skills.new/

@@ -102,10 +102,11 @@
 | voicememo-audio-tag-to-wav | 4 | ✗ | — | ✓ | @built @hw-verified @untested-on-real-tag |
 | ws-ping | 2 | ✗ | — | — | @built @untested |
 | ws-snapshot | 4 | ✗ | — | ✓ | @built @hw-verified @todo @untested |
+| xcode-skills | 10 | ✗ | — | ✓ | @built @designed @hw-verified @sim-verified @todo @untested |
 
 ## Tally (computed)
-- Cards: 92
+- Cards: 93
 - Build-verified: 9
 - Runtime-verified: 11 full + 5 partial
-- **Hardware-verified: 48**  ·  hardware-untested: 0
+- **Hardware-verified: 49**  ·  hardware-untested: 0
 

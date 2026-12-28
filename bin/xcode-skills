@@ -1,0 +1,405 @@
+#!/usr/bin/env python3
+"""xcode-skills — get Apple's own agent skills (shipped inside Xcode 27) and
+keep them where the apple skill can read them.
+
+Report card: features/xcode-skills.feature
+Router that uses the store: xcode/SKILL.md   Wiki: wiki/concepts/xcode-agent-skills.md
+
+  xcode-skills status            what is installed, from where, and what this Mac can do
+  xcode-skills list              installed skills, one line each
+  xcode-skills path <skill>      print the SKILL.md path of one skill
+  xcode-skills export            export from a local Xcode 27+ (the real source)
+  xcode-skills fetch             no Xcode 27 here: take a public export, cross-checked
+  xcode-skills verify            re-hash the store against PROVENANCE.json
+  xcode-skills doctor            which Xcode tools work on this Mac
+
+Apple's text is not licensed for redistribution and this repo is public, so the
+store (xcode/apple-skills/) is gitignored. Only this tool and the router are committed.
+"""
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+STORE = REPO / "xcode" / "apple-skills"
+PROVENANCE = STORE / "PROVENANCE.json"
+
+# Two independent public exports. `fetch` installs only what both agree on.
+PRIMARY = "https://github.com/tatsuz0u/xcode-skills"      # flat, tagged by Xcode build
+SECOND = "https://github.com/mariusfanu/xcode-skills"     # plugins/xcode-skills/skills/
+SECOND_SUBDIR = "plugins/xcode-skills/skills"
+
+# Strings that have no business in a guidance file. A hit stops the install.
+RISKY = ("curl ", "wget ", "sudo ", "rm -rf", "base64 -d", "ignore previous",
+         "ignore all previous")
+# Piping into a shell, as a whole word: "| sh" yes, a table column "| Shape" no.
+RISKY_RE = re.compile(r"\|\s*(?:ba|z)?sh\b")
+
+# Skills that call tools only Xcode's own agent has (not plain Claude Code).
+NEEDS_XCODE_TOOLS = {
+    "device-interaction": "DeviceInteraction* / DeviceEventSynthesize tools (Xcode 27 agent only)",
+    "audit-xcode-security-settings": "GetTargetBuildSettings + Xcode* file tools; "
+                                     "without them, read settings with `xcodebuild -showBuildSettings`",
+}
+
+
+def run(cmd, env=None, timeout=120):
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, env=env, timeout=timeout)
+        return p.returncode, (p.stdout or "") + (p.stderr or "")
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return 127, str(e)
+
+
+# ── pure logic (tested by bin/test-xcode-skills) ────────────────────────────
+
+def split_frontmatter(text):
+    """-> (dict of top-level keys -> raw value text, body). No YAML library."""
+    if not text.startswith("---"):
+        return {}, text
+    lines = text.split("\n")
+    end = None
+    for i in range(1, len(lines)):
+        if lines[i].strip() == "---":
+            end = i
+            break
+    if end is None:
+        return {}, text
+    keys, cur = {}, None
+    for ln in lines[1:end]:
+        m = re.match(r"^([A-Za-z_][\w-]*):(.*)$", ln)
+        if m and not ln.startswith((" ", "\t")):
+            cur = m.group(1)
+            keys[cur] = m.group(2).strip()
+        elif cur is not None:
+            keys[cur] += "\n" + ln.rstrip()
+    return keys, "\n".join(lines[end + 1:])
+
+
+def canonical(text):
+    """Same skill text regardless of frontmatter key order (the two public
+    exports differ only in that)."""
+    keys, body = split_frontmatter(text)
+    if not keys:
+        return text
+    return "\n".join("%s: %s" % (k, keys[k]) for k in sorted(keys)) + "\n---\n" + body
+
+
+def description_of(text):
+    keys, _ = split_frontmatter(text)
+    d = keys.get("description", "").strip()
+    if d[:1] in "|>":
+        d = " ".join(x.strip() for x in d[1:].split("\n") if x.strip())
+    return d.strip().strip('"')
+
+
+def risky_hits(text):
+    low = text.lower()
+    hits = [r for r in RISKY if r in low]
+    if RISKY_RE.search(low):
+        hits.append("| sh")
+    return hits
+
+
+def skill_dirs(root):
+    root = Path(root)
+    return sorted(p for p in root.iterdir() if (p / "SKILL.md").is_file()) if root.is_dir() else []
+
+
+def tree_files(root):
+    root = Path(root)
+    return sorted(p.relative_to(root).as_posix() for p in root.rglob("*")
+                  if p.is_file() and ".git/" not in p.as_posix() and p.name != ".DS_Store")
+
+
+def compare_trees(a, b):
+    """Compare two export trees skill by skill. -> (agree, problems)."""
+    fa = {f for f in tree_files(a) if "/" in f}
+    fb = {f for f in tree_files(b) if "/" in f}
+    problems = []
+    for f in sorted(fa ^ fb):
+        problems.append("only in one export: " + f)
+    for f in sorted(fa & fb):
+        ba, bb = (Path(a) / f).read_bytes(), (Path(b) / f).read_bytes()
+        if ba == bb:
+            continue
+        if f.endswith(".md"):
+            ta, tb = ba.decode("utf-8", "replace"), bb.decode("utf-8", "replace")
+            if canonical(ta) == canonical(tb):
+                continue
+        problems.append("differs: " + f)
+    return (not problems), problems
+
+
+def sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+# ── Xcode discovery ─────────────────────────────────────────────────────────
+
+def xcodes():
+    out = []
+    for app in sorted(Path("/Applications").glob("Xcode*.app")):
+        dev = app / "Contents" / "Developer"
+        if not dev.is_dir():
+            continue
+        ver = "?"
+        try:
+            import plistlib
+            with open(app / "Contents" / "version.plist", "rb") as fh:
+                pl = plistlib.load(fh)
+            ver = "%s (%s)" % (pl.get("CFBundleShortVersionString", "?"), pl.get("ProductBuildVersion", "?"))
+        except (OSError, ValueError):
+            pass
+        env = dict(os.environ, DEVELOPER_DIR=str(dev))
+        rc, _ = run(["xcrun", "--find", "agent"], env=env, timeout=30)
+        out.append({"app": str(app), "dev": str(dev), "version": ver, "has_agent": rc == 0})
+    return out
+
+
+def exporting_xcode(want=None):
+    for x in xcodes():
+        if want and Path(want).resolve() != Path(x["app"]).resolve():
+            continue
+        if x["has_agent"]:
+            return x
+    return None
+
+
+# ── install ─────────────────────────────────────────────────────────────────
+
+def install(src, provenance):
+    """Scan, then replace the store with the skills under src."""
+    dirs = skill_dirs(src)
+    if not dirs:
+        sys.exit("no skills found under %s (no <name>/SKILL.md)" % src)
+    bad = []
+    for d in dirs:
+        for f in d.rglob("*"):
+            if f.is_file() and f.suffix in (".md", ".py", ".sh", ".json", ".txt"):
+                hits = risky_hits(f.read_text("utf-8", "replace"))
+                if hits:
+                    bad.append("%s: %s" % (f.relative_to(src), ", ".join(hits)))
+    if bad:
+        print("STOPPED — these files contain commands a guidance file should not:", file=sys.stderr)
+        for b in bad:
+            print("  " + b, file=sys.stderr)
+        sys.exit(2)
+    tmp = STORE.with_name("apple-skills.new")
+    if tmp.exists():
+        shutil.rmtree(tmp)
+    tmp.mkdir(parents=True)
+    for d in dirs:
+        shutil.copytree(d, tmp / d.name)
+    files = {}
+    for rel in tree_files(tmp):
+        files[rel] = sha256(tmp / rel)
+    provenance = dict(provenance, installed=time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+                      skills=[d.name for d in dirs], files=files)
+    (tmp / "PROVENANCE.json").write_text(json.dumps(provenance, indent=1) + "\n")
+    if STORE.exists():
+        shutil.rmtree(STORE)
+    tmp.rename(STORE)
+    print("installed %d skills into %s" % (len(dirs), STORE))
+
+
+def clone(url, dest, ref=None):
+    cmd = ["git", "clone", "-q", "--depth", "1"]
+    if ref:
+        cmd += ["--branch", ref]
+    rc, out = run(cmd + [url, str(dest)], timeout=300)
+    if rc != 0:
+        sys.exit("git clone %s failed:\n%s" % (url, out.strip()))
+    rc, head = run(["git", "-C", str(dest), "rev-parse", "HEAD"])
+    return head.strip()
+
+
+def latest_tag(url):
+    rc, out = run(["git", "ls-remote", "--tags", "--refs", url], timeout=60)
+    tags = [ln.split("refs/tags/")[1] for ln in out.splitlines() if "refs/tags/" in ln]
+
+    def key(t):
+        return [int(n) for n in re.findall(r"\d+", t.split("-")[0])]
+    return sorted(tags, key=key)[-1] if tags else None
+
+
+# ── commands ────────────────────────────────────────────────────────────────
+
+def cmd_export(args):
+    want = args[args.index("--xcode") + 1] if "--xcode" in args else None
+    x = exporting_xcode(want)
+    if not x:
+        print("No Xcode here has the `agent` tool (it arrives with Xcode 27).")
+        for c in xcodes():
+            print("  %s  %s" % (c["version"], c["app"]))
+        print("Run `xcode-skills fetch` instead, or run `export` on a Mac with Xcode 27.")
+        return 1
+    env = dict(os.environ, DEVELOPER_DIR=x["dev"])
+    with tempfile.TemporaryDirectory() as td:
+        out = Path(td) / "out"          # absolute: a relative --output-dir fails
+        rc, log = run(["xcrun", "agent", "skills", "export", "--output-dir", str(out)], env=env, timeout=300)
+        print(log.strip())
+        if rc != 0 or not skill_dirs(out):
+            print("export failed (exit %d)" % rc)
+            return 1
+        install(out, {"source": "xcrun agent skills export", "xcode": x["version"], "xcode_app": x["app"]})
+    return 0
+
+
+def cmd_fetch(args):
+    tag = latest_tag(PRIMARY)
+    with tempfile.TemporaryDirectory() as td:
+        a, b = Path(td) / "a", Path(td) / "b"
+        ha = clone(PRIMARY, a, tag)
+        hb = clone(SECOND, b)
+        shutil.rmtree(a / ".git", ignore_errors=True)
+        second = b / SECOND_SUBDIR
+        agree, problems = compare_trees(a, second)
+        print("primary: %s @ %s (%s)" % (PRIMARY, tag or "HEAD", ha[:10]))
+        print("second:  %s (%s)" % (SECOND, hb[:10]))
+        if not agree:
+            print("The two exports do NOT match (%d differences):" % len(problems))
+            for p in problems[:30]:
+                print("  " + p)
+            if "--force" not in args:
+                print("Nothing installed. Compare them by hand, or pass --force to take the primary.")
+                return 1
+        else:
+            print("both exports match, file for file")
+        install(a, {"source": "public export (unofficial copy of Apple's text)",
+                    "primary": PRIMARY, "primary_tag": tag, "primary_commit": ha,
+                    "second": SECOND, "second_commit": hb, "exports_agree": agree,
+                    "xcode": tag or "unknown"})
+    return 0
+
+
+def load_prov():
+    try:
+        return json.loads(PROVENANCE.read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def cmd_list(args):
+    dirs = skill_dirs(STORE)
+    if not dirs:
+        print("no skills installed — run `xcode-skills export` or `xcode-skills fetch`")
+        return 1
+    for d in dirs:
+        desc = description_of((d / "SKILL.md").read_text("utf-8", "replace"))
+        mark = "*" if d.name in NEEDS_XCODE_TOOLS else " "
+        print("%s %-46s %s" % (mark, d.name, desc[:150]))
+    print("\n* needs tools that only Xcode's own agent has; see `xcode-skills doctor`")
+    return 0
+
+
+def cmd_path(args):
+    if not args:
+        sys.exit("usage: xcode-skills path <skill>")
+    p = STORE / args[0] / "SKILL.md"
+    if not p.is_file():
+        sys.exit("no such skill: %s (see `xcode-skills list`)" % args[0])
+    print(p)
+    return 0
+
+
+def cmd_verify(args):
+    prov = load_prov()
+    if not prov:
+        print("no PROVENANCE.json — nothing installed")
+        return 1
+    want = prov.get("files", {})
+    have = {f: sha256(STORE / f) for f in tree_files(STORE) if f != "PROVENANCE.json"}
+    changed = sorted(f for f in want if f in have and have[f] != want[f])
+    missing = sorted(f for f in want if f not in have)
+    extra = sorted(f for f in have if f not in want)
+    for label, group in (("changed", changed), ("missing", missing), ("extra", extra)):
+        for f in group:
+            print("%s: %s" % (label, f))
+    ok = not (changed or missing or extra)
+    print("%d files, %s" % (len(want), "all match what was installed" if ok else "store differs from what was installed"))
+    return 0 if ok else 1
+
+
+def cmd_doctor(args):
+    rc, osv = run(["sw_vers", "-productVersion"])
+    print("macOS %s" % osv.strip())
+    xs = xcodes()
+    if not xs:
+        print("no Xcode in /Applications")
+    for x in xs:
+        print("Xcode %s  %s" % (x["version"], x["app"]))
+        env = dict(os.environ, DEVELOPER_DIR=x["dev"])
+        print("  skills export (`xcrun agent`): %s" % ("yes" if x["has_agent"] else "no — needs Xcode 27"))
+        rc, out = run(["xcrun", "mcpbridge", "--help"], env=env, timeout=30)
+        if rc == 0:
+            print("  Xcode MCP tools (`xcrun mcpbridge`): starts")
+        else:
+            why = "missing system symbol — this Xcode's bridge needs a newer macOS" if "Symbol not found" in out else out.strip().split("\n")[0][:120]
+            print("  Xcode MCP tools (`xcrun mcpbridge`): BROKEN here (%s)" % why)
+        rc, out = run(["xcrun", "xctrace", "version"], env=env, timeout=30)
+        print("  xctrace: %s" % (out.strip().split("\n")[0] if rc == 0 else "not working"))
+        rc, out = run(["xcrun", "simctl", "list", "runtimes", "-j"], env=env, timeout=60)
+        try:
+            n = len(json.loads(out).get("runtimes", []))
+        except ValueError:
+            n = 0
+        print("  simulator runtimes installed: %s" % (n if n else "none"))
+        rc, out = run(["xcrun", "swift", "--version"], env=env, timeout=30)
+        m = re.search(r"Swift version ([\d.]+)", out)
+        print("  Swift: %s" % (m.group(1) if m else "?"))
+    return 0
+
+
+def cmd_status(args):
+    prov = load_prov()
+    dirs = skill_dirs(STORE)
+    if prov and dirs:
+        print("installed: %d Apple skills, from Xcode %s" % (len(dirs), prov.get("xcode", "?")))
+        print("  source:    %s" % prov.get("source"))
+        if prov.get("primary"):
+            print("  taken from %s @ %s; cross-checked with %s: %s" % (
+                prov["primary"], prov.get("primary_tag"), prov.get("second"),
+                "match" if prov.get("exports_agree") else "DID NOT MATCH"))
+        print("  installed: %s" % prov.get("installed"))
+        print("  store:     %s  (gitignored)" % STORE)
+    else:
+        print("installed: nothing yet — run `xcode-skills export` (Xcode 27 here) or `xcode-skills fetch`")
+    x = exporting_xcode()
+    if x:
+        print("this Mac can export its own: Xcode %s" % x["version"])
+    else:
+        vs = ", ".join(c["version"] for c in xcodes()) or "none"
+        print("this Mac cannot export its own (Xcode here: %s; export needs 27+)" % vs)
+    return 0
+
+
+COMMANDS = {"status": cmd_status, "list": cmd_list, "path": cmd_path, "export": cmd_export,
+            "fetch": cmd_fetch, "verify": cmd_verify, "doctor": cmd_doctor}
+
+
+def main(argv):
+    if not argv or argv[0] in ("-h", "--help", "help"):
+        print(__doc__.strip())
+        return 0
+    fn = COMMANDS.get(argv[0])
+    if not fn:
+        print("unknown command: %s\n" % argv[0], file=sys.stderr)
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    return fn(argv[1:]) or 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
