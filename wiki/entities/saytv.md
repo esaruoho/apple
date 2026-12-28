@@ -45,3 +45,8 @@ Card: [`features/saytv.feature`](../../features/saytv.feature). How to use: [`sa
 - A development certificate's team is its **OU**, not the code in brackets after the name.
 
 Related: [AppleTV](../devices/AppleTV.md).
+- **Opened in the background (`open -g`) a SwiftUI app gets no window**, so anything started in `.onAppear` never starts. Start it in the App's `init`.
+- **One recognition at a time also means in time**: start the next one before the last has closed and it comes back empty at once. Wait for `task.state == .completed`.
+- **A fixed "silence means the sentence ended" is wrong in a room with sound**: end on "the words stopped changing", and give an unfinished sentence ("draw a …") longer.
+- **`ImageCreator` only draws while the app is in front**, takes English only, and needs about 4 s here.
+- **Test voices and the user speaking at once** make every measurement meaningless: read `saytv log` instead.

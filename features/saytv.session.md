@@ -50,9 +50,25 @@ canvas on either macOS and AppleTV and show it".
 - The Mac app listens on loopback only and does not advertise, so it raises no local-network prompt.
 - The tvOS project's team was wrong (the certificate's name suffix, not its team): now 4V23QQYP9T.
 
+## Third round, same session (2026-12-28, at the workspace)
+Asked: make it beautiful; make the Mac canvas itself work, with generated pictures; "suomi"/"Finnish"
+sometimes did nothing, sometimes fast, sometimes slow: make it fast and proper.
+- The slowness was the listener: it stopped and started a recognition per sentence, in one language.
+  Now `shared/ContinuousDictation.swift` keeps one microphone engine running and replays a sentence
+  it did not understand through the other language.
+- The new build first opened with no window and no listening when started in the background: listening
+  now starts with the app, and `saytv` opens it in front.
+- `saytv log` was added to see what it hears. It showed Esa's own live attempts: slow speech was cut
+  into pieces after 0.6 s, a 2 s cut-in lost words, "piirrä" came out as "Kiira". All three changed;
+  those last changes are tested as logic only.
+- Pictures: ImageCreator works inside the app (about 4 s), refuses Finnish, so Finnish picture words
+  are swapped for English from a word list.
+- "off"/"pois" no longer clear the screen (ordinary talk wiped it).
+
 ## RESULT
 - Files: saytv/ (SayTVCore, SayTVServer, SayTVView, SayTVApp, saytv-tests, airplay.applescript, Info.plist,
   SayTV.xcodeproj, build.sh, README.md), bin/saytv, commands/saytv.md, shared/SupportHelp.swift,
-  shared/Dictation.swift, wiki/entities/saytv.md, wiki/devices/AppleTV.md, .gitignore.
+  shared/Dictation.swift, shared/ContinuousDictation.swift, saytv/SayTVModel.swift, saytv/SayTVMac.swift,
+  wiki/entities/saytv.md, wiki/devices/AppleTV.md, .gitignore.
 - direct-push, no PR. Commits: `git log -- features/saytv.feature`.
 - Verified on the real Apple TV through AirPlay. The tvOS app has still not run on a TV.

@@ -7,8 +7,8 @@
 # Card: ../features/saytv.feature. Core tests run FIRST; nothing is built if one fails.
 set -e
 cd "$(dirname "$0")"
-SRC="SayTVCore.swift SayTVServer.swift SayTVView.swift SayTVApp.swift ../shared/SupportHelp.swift"
-MACSRC="$SRC ../shared/Dictation.swift"
+SRC="SayTVCore.swift SayTVServer.swift SayTVModel.swift SayTVView.swift SayTVApp.swift ../shared/SupportHelp.swift"
+MACSRC="$SRC SayTVMac.swift ../shared/ContinuousDictation.swift"
 BUNDLE_ID="org.esaruoho.saytv"
 
 echo "==> Core tests..."
@@ -20,7 +20,7 @@ echo "==> SayTV.app (Mac)..."
 APP="SayTV.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS"
-xcrun swiftc -O -parse-as-library $MACSRC -o "$APP/Contents/MacOS/SayTV"
+xcrun swiftc -O -parse-as-library -target arm64-apple-macos14.0 $MACSRC -o "$APP/Contents/MacOS/SayTV"
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -30,13 +30,20 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <key>CFBundleName</key><string>SayTV</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>1.0</string>
-<key>LSMinimumSystemVersion</key><string>13.0</string>
+<key>LSMinimumSystemVersion</key><string>14.0</string>
+<key>CFBundleIconFile</key><string>SayTV</string>
 <key>NSBonjourServices</key><array><string>_saytv._tcp</string></array>
 <key>NSLocalNetworkUsageDescription</key><string>SayTV finds the SayTV app on your Apple TV and sends it the picture to draw.</string>
 <key>NSMicrophoneUsageDescription</key><string>SayTV listens for the word you say (circle, star…) and draws it.</string>
 <key>NSSpeechRecognitionUsageDescription</key><string>SayTV turns the word you say into a shape, on this Mac.</string>
 </dict></plist>
 PLIST
+# The icon is drawn by the app itself, every size at its own size, then packed.
+ICONSET="$(mktemp -d)/SayTV.iconset"
+"$APP/Contents/MacOS/SayTV" --icon "$ICONSET"
+mkdir -p "$APP/Contents/Resources"
+iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/SayTV.icns"
+
 # A stable signature keeps the microphone / speech permissions across rebuilds (ad-hoc re-asks every time).
 ID="$(security find-identity -v -p codesigning | awk -F'"' '/Apple Development/ {print $2; exit}')"
 codesign --force --sign "${ID:--}" "$APP" >/dev/null 2>&1 || codesign --force --sign - "$APP"

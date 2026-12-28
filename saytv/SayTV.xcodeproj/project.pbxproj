@@ -10,6 +10,7 @@
 		5A0000000000000000000011 /* SayTVCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A0000000000000000000001 /* SayTVCore.swift */; };
 		5A0000000000000000000012 /* SayTVServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A0000000000000000000002 /* SayTVServer.swift */; };
 		5A0000000000000000000013 /* SayTVView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A0000000000000000000003 /* SayTVView.swift */; };
+		5A0000000000000000000018 /* SayTVModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A0000000000000000000008 /* SayTVModel.swift */; };
 		5A0000000000000000000014 /* SayTVApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A0000000000000000000004 /* SayTVApp.swift */; };
 		5A0000000000000000000015 /* SupportHelp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A0000000000000000000005 /* SupportHelp.swift */; };
 /* End PBXBuildFile section */
@@ -18,6 +19,7 @@
 		5A0000000000000000000001 /* SayTVCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SayTVCore.swift; sourceTree = "<group>"; };
 		5A0000000000000000000002 /* SayTVServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SayTVServer.swift; sourceTree = "<group>"; };
 		5A0000000000000000000003 /* SayTVView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SayTVView.swift; sourceTree = "<group>"; };
+		5A0000000000000000000008 /* SayTVModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SayTVModel.swift; sourceTree = "<group>"; };
 		5A0000000000000000000004 /* SayTVApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SayTVApp.swift; sourceTree = "<group>"; };
 		5A0000000000000000000005 /* SupportHelp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SupportHelp.swift; path = ../shared/SupportHelp.swift; sourceTree = "<group>"; };
 		5A0000000000000000000006 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -41,6 +43,7 @@
 				5A0000000000000000000001 /* SayTVCore.swift */,
 				5A0000000000000000000002 /* SayTVServer.swift */,
 				5A0000000000000000000003 /* SayTVView.swift */,
+				5A0000000000000000000008 /* SayTVModel.swift */,
 				5A0000000000000000000004 /* SayTVApp.swift */,
 				5A0000000000000000000005 /* SupportHelp.swift */,
 				5A0000000000000000000006 /* Info.plist */,
@@ -110,6 +113,7 @@
 				5A0000000000000000000011 /* SayTVCore.swift in Sources */,
 				5A0000000000000000000012 /* SayTVServer.swift in Sources */,
 				5A0000000000000000000013 /* SayTVView.swift in Sources */,
+				5A0000000000000000000018 /* SayTVModel.swift in Sources */,
 				5A0000000000000000000014 /* SayTVApp.swift in Sources */,
 				5A0000000000000000000015 /* SupportHelp.swift in Sources */,
 			);

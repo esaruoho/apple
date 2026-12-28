@@ -33,6 +33,18 @@ The Mac listens in **one language at a time** (macOS runs one on-device recognit
 Say "Finnish" or "englanti" to switch (the flag shows), or `saytv lang fi` / `saytv lang en`.
 The choice is remembered.
 
+## Pictures
+Say "draw a fox in the snow" or "piirrä kettu lumessa" (or `saytv draw a fox in the snow`) and the Mac
+generates a picture with Apple's Image Playground, in a few seconds. It needs Apple Intelligence switched
+on, and the SayTV window in front. The generator reads English: Finnish picture words are swapped from a
+built-in list, so an unusual Finnish word may not draw. The picture stays on the Mac; a SayTV app on an
+Apple TV gets the words only.
+
+## Listening
+The Mac listens all the time and follows the language you speak: a sentence it did not understand in
+English is tried again in Finnish, and the other way round. The badge in the corner shows the language,
+a level dot and the words as they arrive. `saytv log` prints what it heard and what it made of it.
+
 ## Commands
 
 | Command | What it does |

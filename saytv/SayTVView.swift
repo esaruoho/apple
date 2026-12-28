@@ -1,217 +1,22 @@
-// SayTVView — what the TV shows: one big shape on black. Shared by the tvOS app
-// and the Mac preview (same code, so a Mac screenshot shows what the TV draws).
+// SayTVView — the canvas: one big picture on a dark, softly lit background, with what
+// was heard written large underneath. The same views draw on the Mac and on the Apple TV.
+// Each region is its own View with narrow inputs (Apple's SwiftUI guidance), so the
+// microphone level ticking many times a second redraws only the small badge.
 //
 // FEATURE-CARD >> features/saytv.feature
 import SwiftUI
 
-final class SayTVModel: ObservableObject {
-    @Published var state = SayState()
-    @Published var status = "starting…"
-    let server = SayTVServer()
-
-    func start() {
-        server.onStatus = { [weak self] s in if self?.status == "starting…" { self?.status = s } }
-        server.onRequest = { [weak self] raw in
-            guard let self else { return SayHTTP.response("{}") }
-            #if os(macOS)
-            if raw.hasPrefix("GET /screen") {
-                if raw.contains("home=1"), let w = NSApp.windows.first(where: { $0.canBecomeMain }),
-                   w.styleMask.contains(.fullScreen) { w.toggleFullScreen(nil) }
-                if raw.contains("tv=1") { self.placeWindow() }
-                let screens = NSScreen.screens.map { "\"\($0.localizedName)\"" }.joined(separator: ",")
-                let full = NSApp.windows.first(where: { $0.canBecomeMain })?.styleMask.contains(.fullScreen) ?? false
-                let on = NSApp.windows.first(where: { $0.canBecomeMain })?.screen?.localizedName ?? ""
-                return SayHTTP.response("{\"screens\":[\(screens)],\"window_on\":\"\(on)\",\"fullscreen\":\(full)}")
-            }
-            if raw.hasPrefix("GET /lang"), let req = SayHTTP.parse(raw), let code = req.query["set"] {
-                self.setLanguage(code)
-                return SayHTTP.response("{\"language\":\"\(self.active)\"}")
-            }
-            #endif
-            if raw.hasPrefix("GET /status") {       // plain-language health line, for `saytv status`
-                var line = self.status.replacingOccurrences(of: "\"", with: "'")
-                #if os(macOS)
-                line += self.tvNames.isEmpty ? " · no SayTV app on a TV in sight"
-                                             : " · drawing on: " + self.tvNames.joined(separator: ", ")
-                #endif
-                return SayHTTP.response("{\"status\":\"\(line)\"}")
-            }
-            var s = self.state
-            let (reply, _) = SayHTTP.handle(raw, state: &s)
-            self.show(s)
-            return reply
-        }
-        server.start()
-        #if os(macOS)
-        relay.onChange = { [weak self] names in
-            guard let self else { return }
-            let fresh = !names.isEmpty && names != self.tvNames
-            self.tvNames = names
-            if fresh { self.relay.send(self.state.setPath) }     // a TV that just appeared gets the current picture
-        }
-        relay.start()
-        startListening()
-        watchScreens()
-        #endif
-    }
-
-    private func show(_ s: SayState) {
-        guard s != state else { return }
-        withAnimation(.spring(response: 0.45, dampingFraction: 0.7)) { state = s }
-        #if os(macOS)
-        relay.send(s.setPath)          // every SayTV app on an Apple TV draws the same
-        #endif
-    }
-
-    #if os(macOS)
-    let relay = SayTVRelay()
-    @Published var tvNames: [String] = []
-    #endif
-
-    #if os(macOS)
-    // The Mac app hears the word itself (tvOS gives apps no microphone, the Mac does).
-    // shared/Dictation.swift is the one on-device speech engine; Speech ends a request
-    // after about a minute and after each final result, so it is restarted for ever.
-    // macOS runs ONE on-device recognition at a time (a second one silences the first:
-    // kAFAssistantErrorDomain 1101/1110), so there is one language at a time. Say "suomi" /
-    // "Finnish" or "englanti" / "English" to switch, or `saytv lang fi`. The choice is kept.
-    private struct Language { let code, name, locale, hint: String }
-    private let languages = [
-        Language(code: "en", name: "English", locale: "en-US", hint: "say a shape · say “Finnish” for suomi"),
-        Language(code: "fi", name: "suomi", locale: "fi-FI", hint: "sano muoto · sano “englanti” for English"),
-    ]
-    private var ears: [String: OnDeviceDictation] = [:]
-    private var active = "en"
-    private var lastUnderstood: [String] = []
-    private var recycle: Timer?
-
-    private func startListening() {
-        active = ProcessInfo.processInfo.environment["SAYTV_LANG"]
-            ?? UserDefaults.standard.string(forKey: "language") ?? "en"
-        if !languages.contains(where: { $0.code == active }) { active = "en" }
-        for lang in languages {
-            let d = OnDeviceDictation(locale: Locale(identifier: lang.locale))
-            ears[lang.code] = d
-            d.onText = { [weak self] text, isFinal in
-                guard let self, self.active == lang.code else { return }
-                let understood = SayState.understood(text)
-                if understood != self.lastUnderstood {       // only genuinely new words count
-                    self.lastUnderstood = understood
-                    var s = self.state
-                    s.apply(text)
-                    self.show(s)                             // a language name shows its flag…
-                    if let other = SayState.languageSwitch(text), other != self.active {
-                        self.setLanguage(other)              // …and switches the listening language
-                        return
-                    }
-                }
-                if isFinal { d.stop() }
-            }
-            d.onError = { [weak self] msg in
-                guard let self, self.active == lang.code else { return }
-                self.status = msg.replacingOccurrences(of: "\n", with: " ")
-            }
-            d.onStateChange = { [weak self] running in
-                guard let self else { return }
-                if running { self.status = "listening in \(lang.name): \(lang.hint)" }
-                else {
-                    self.lastUnderstood = []
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { self.listenNow() }
-                }
-            }
-        }
-        ears[active]?.authorizeThenStart()
-        recycle = Timer.scheduledTimer(withTimeInterval: 40, repeats: true) { [weak self] _ in
-            guard let self, let d = self.ears[self.active] else { return }
-            if d.isRunning { d.stop() } else { d.start() }      // stop() restarts through onStateChange
-        }
-    }
-
-    /// Start the active language's ear, unless one is already running.
-    private func listenNow() {
-        guard !ears.values.contains(where: { $0.isRunning }) else { return }
-        ears[active]?.start()
-    }
-
-    func setLanguage(_ code: String) {
-        guard languages.contains(where: { $0.code == code }) else { return }
-        active = code
-        UserDefaults.standard.set(code, forKey: "language")
-        let running = ears.values.filter { $0.isRunning }
-        if running.isEmpty { listenNow() } else { running.forEach { $0.stop() } }   // stop → restart in the new language
-    }
-
-    // When a second screen appears (an Apple TV over AirPlay, "use as separate display"),
-    // the window goes there, full screen. When it goes away, the window comes back.
-    private func watchScreens() {
-        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
-                                               object: nil, queue: .main) { [weak self] _ in
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self?.placeWindow() }
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in self?.placeWindow() }
-    }
-
-    /// AirPlay connects as a MIRROR of the Mac's screen: the TV would show the whole Mac and
-    /// the Mac would be taken over by this window. Turn it into a separate display instead
-    /// (public CoreGraphics call, same as "Use As Separate Display"). True when it changed something.
-    private func unmirror() -> Bool {
-        var count: UInt32 = 0
-        var ids = [CGDirectDisplayID](repeating: 0, count: 8)
-        guard CGGetOnlineDisplayList(8, &ids, &count) == .success, count > 1 else { return false }
-        let online = ids.prefix(Int(count))
-        guard online.contains(where: { CGDisplayIsInMirrorSet($0) != 0 }) else { return false }
-        var config: CGDisplayConfigRef?
-        guard CGBeginDisplayConfiguration(&config) == .success else { return false }
-        for id in online { CGConfigureDisplayMirrorOfDisplay(config, id, kCGNullDirectDisplay) }
-        return CGCompleteDisplayConfiguration(config, .forSession) == .success
-    }
-
-    private func placeWindow() {
-        if unmirror() {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in self?.placeWindow() }
-            return
-        }
-        guard let w = NSApp.windows.first(where: { $0.canBecomeMain }) else { return }
-        let external = NSScreen.screens.first { screen in
-            guard let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
-            else { return false }
-            return CGDisplayIsBuiltin(id) == 0
-        }
-        let full = w.styleMask.contains(.fullScreen)
-        if let external {
-            guard w.screen != external else {
-                w.toolbar?.isVisible = false
-                if !full { w.toggleFullScreen(nil) }
-                return
-            }
-            if full {                       // leave full screen first, then move on the next pass
-                w.toggleFullScreen(nil)
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.placeWindow() }
-                return
-            }
-            w.toolbar?.isVisible = false            // nothing but the picture on the TV
-            w.setFrame(external.frame.insetBy(dx: 100, dy: 100), display: true)
-            w.orderFrontRegardless()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { w.toggleFullScreen(nil) }
-        } else {
-            if full { w.toggleFullScreen(nil) }
-            w.toolbar?.isVisible = true
-        }
-    }
-    #endif
-}
-
 extension SayColor {
     var color: Color {
         switch self {
-        case .white: return .white
-        case .red: return Color(red: 1.0, green: 0.25, blue: 0.25)
-        case .green: return Color(red: 0.25, green: 0.9, blue: 0.4)
-        case .blue: return Color(red: 0.3, green: 0.55, blue: 1.0)
-        case .yellow: return Color(red: 1.0, green: 0.88, blue: 0.2)
-        case .orange: return Color(red: 1.0, green: 0.6, blue: 0.15)
-        case .purple: return Color(red: 0.7, green: 0.4, blue: 1.0)
-        case .pink: return Color(red: 1.0, green: 0.45, blue: 0.75)
+        case .white: return Color(white: 0.97)
+        case .red: return Color(red: 1.0, green: 0.27, blue: 0.3)
+        case .green: return Color(red: 0.2, green: 0.86, blue: 0.45)
+        case .blue: return Color(red: 0.25, green: 0.55, blue: 1.0)
+        case .yellow: return Color(red: 1.0, green: 0.84, blue: 0.2)
+        case .orange: return Color(red: 1.0, green: 0.58, blue: 0.16)
+        case .purple: return Color(red: 0.68, green: 0.42, blue: 1.0)
+        case .pink: return Color(red: 1.0, green: 0.44, blue: 0.72)
         }
     }
 }
@@ -243,6 +48,17 @@ struct SayShapePath: Shape {
         case .star: return polygon(5, radius: side / 2, inner: side * 0.2)
         case .diamond: return polygon(4, radius: side / 2)
         case .hexagon: return polygon(6, radius: side / 2, rotate: 0)
+        case .pentagon: return polygon(5, radius: side / 2).offsetBy(dx: 0, dy: side * 0.03)
+        case .rectangle:
+            return Path(CGRect(x: r.minX - side * 0.22, y: r.minY + side * 0.16, width: side * 1.44, height: side * 0.68))
+        case .oval:
+            return Path(ellipseIn: CGRect(x: r.minX - side * 0.22, y: r.minY + side * 0.14, width: side * 1.44, height: side * 0.72))
+        case .cross:
+            let t = side * 0.3
+            var p = Path()
+            p.addRect(CGRect(x: c.x - t / 2, y: r.minY, width: t, height: side))
+            p.addRect(CGRect(x: r.minX, y: c.y - t / 2, width: side, height: t))
+            return p
         case .heart:
             var p = Path()
             let w = r.width, h = r.height, x = r.minX, y = r.minY
@@ -264,56 +80,242 @@ struct SayShapePath: Shape {
 }
 
 struct SayTVView: View {
-    @ObservedObject var model: SayTVModel
+    let model: SayTVModel
     var showHelp: Bool = false
 
     var body: some View {
         GeometryReader { geo in
             let unit = min(geo.size.width, geo.size.height)
             ZStack {
-                Color.black.ignoresSafeArea()
-                if model.state.shape == nil && model.state.flag == nil {
-                    VStack(spacing: unit * 0.03) {
-                        Text("SayTV").font(.system(size: unit * 0.09, weight: .bold))
-                        Text("Say a shape: " + SayShape.allCases.map(\.rawValue).joined(separator: " · "))
-                            .font(.system(size: unit * 0.032))
-                        Text(model.status).font(.system(size: unit * 0.022)).opacity(0.5)
-                    }
-                    .foregroundColor(.white)
-                    .multilineTextAlignment(.center)
+                CanvasBackground(tint: tint, unit: unit)
+                if model.state.isEmpty {
+                    IdleScreen(unit: unit)
                 } else {
-                    // The picture on top, and under it what was heard, as wide as the screen allows.
-                    VStack(spacing: 0) {
-                        ZStack {
-                            if let shape = model.state.shape {
-                                SayShapePath(shape: shape)
-                                    .fill(model.state.color.color)
-                                    .frame(width: unit * 0.56, height: unit * 0.56)
-                                    .id(shape)
-                                    .transition(.scale(scale: 0.2).combined(with: .opacity))
-                            } else if let flag = model.state.flag {
-                                Text(flag)
-                                    .font(.system(size: unit * 0.5))
-                                    .id(flag)
-                                    .transition(.scale(scale: 0.2).combined(with: .opacity))
-                            }
-                        }
-                        .frame(width: geo.size.width, height: geo.size.height * 0.68)
-                        Text(model.state.heard)
-                            .font(.system(size: geo.size.height * 0.24, weight: .bold))
-                            .minimumScaleFactor(0.05)
-                            .lineLimit(1)
-                            .foregroundColor(.white)
-                            .padding(.horizontal, geo.size.width * 0.03)
-                            .frame(width: geo.size.width, height: geo.size.height * 0.28)
-                            .padding(.bottom, geo.size.height * 0.04)
-                    }
+                    Stage(state: model.state, image: model.image, problem: model.pictureProblem, size: geo.size)
                 }
+                EarBadge(meter: model.meter, unit: unit)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .padding(unit * 0.035)
+                TVBadge(names: model.tvNames, unit: unit)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                    .padding(unit * 0.035)
                 if showHelp { SayTVHelp(unit: unit) }
             }
             .frame(width: geo.size.width, height: geo.size.height)
         }
         .preferredColorScheme(.dark)
+    }
+
+    /// The light behind the picture takes the picture's colour.
+    private var tint: Color {
+        if model.state.shape != nil { return model.state.color.color }
+        if model.state.flag != nil { return Color(red: 0.3, green: 0.5, blue: 0.9) }
+        if model.state.picture != nil { return Color(red: 0.6, green: 0.4, blue: 0.95) }
+        return Color(red: 0.32, green: 0.3, blue: 0.75)
+    }
+}
+
+/// Near-black, with a soft pool of the picture's colour in the middle.
+struct CanvasBackground: View {
+    let tint: Color
+    let unit: CGFloat
+
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [Color(red: 0.05, green: 0.05, blue: 0.09), .black],
+                           startPoint: .top, endPoint: .bottom)
+            RadialGradient(colors: [tint.opacity(0.30), tint.opacity(0.08), .clear],
+                           center: UnitPoint(x: 0.5, y: 0.4), startRadius: 0, endRadius: unit * 0.95)
+        }
+        .ignoresSafeArea()
+        .animation(.easeInOut(duration: 0.6), value: tint)
+    }
+}
+
+/// The picture on top and, under it, what was heard, as wide as the screen allows.
+struct Stage: View {
+    let state: SayState
+    let image: CGImage?
+    let problem: String?
+    let size: CGSize
+
+    var body: some View {
+        let unit = min(size.width, size.height)
+        VStack(spacing: 0) {
+            ZStack {
+                if let shape = state.shape {
+                    ShapePicture(shape: shape, color: state.color.color, side: unit * 0.54)
+                        .id(shape)
+                        .transition(.scale(scale: 0.3).combined(with: .opacity))
+                } else if let flag = state.flag {
+                    Text(flag)
+                        .font(.system(size: unit * 0.5))
+                        .shadow(color: .black.opacity(0.5), radius: unit * 0.03, y: unit * 0.015)
+                        .id(flag)
+                        .transition(.scale(scale: 0.3).combined(with: .opacity))
+                } else if state.picture != nil {
+                    GeneratedPicture(image: image, problem: problem, side: unit * 0.6)
+                        .transition(.opacity)
+                }
+            }
+            .frame(width: size.width, height: size.height * 0.68)
+            Caption(text: state.heard, size: size)
+        }
+    }
+}
+
+struct ShapePicture: View {
+    let shape: SayShape
+    let color: Color
+    let side: CGFloat
+
+    var body: some View {
+        SayShapePath(shape: shape)
+            .fill(LinearGradient(colors: [color.opacity(0.92), color], startPoint: .top, endPoint: .bottom))
+            .overlay(
+                SayShapePath(shape: shape)
+                    .fill(LinearGradient(colors: [.white.opacity(0.28), .clear], startPoint: .topLeading, endPoint: .center))
+            )
+            .frame(width: side, height: side)
+            .shadow(color: color.opacity(0.55), radius: side * 0.12)
+            .shadow(color: .black.opacity(0.45), radius: side * 0.03, y: side * 0.025)
+    }
+}
+
+/// A generated picture, or the wait for it.
+struct GeneratedPicture: View {
+    let image: CGImage?
+    let problem: String?
+    let side: CGFloat
+
+    var body: some View {
+        if let image {
+            Image(decorative: image, scale: 1)
+                .resizable()
+                .scaledToFit()
+                .frame(width: side, height: side)
+                .clipShape(RoundedRectangle(cornerRadius: side * 0.07, style: .continuous))
+                .shadow(color: .black.opacity(0.6), radius: side * 0.05, y: side * 0.03)
+        } else {
+            VStack(spacing: side * 0.06) {
+                Image(systemName: problem == nil ? "sparkles" : "exclamationmark.triangle")
+                    .font(.system(size: side * 0.3))
+                    .symbolEffect(.pulse, isActive: problem == nil)
+                    .foregroundStyle(problem == nil ? Color.white.opacity(0.85) : Color.orange)
+                Text(problem ?? "drawing…")
+                    .font(.system(size: side * 0.06, weight: .medium, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.7))
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: side * 1.4)
+            }
+        }
+    }
+}
+
+struct Caption: View {
+    let text: String
+    let size: CGSize
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: size.height * 0.22, weight: .heavy, design: .rounded))
+            .minimumScaleFactor(0.05)
+            .lineLimit(1)
+            .foregroundStyle(.white)
+            .shadow(color: .black.opacity(0.6), radius: size.height * 0.01, y: size.height * 0.006)
+            .padding(.horizontal, size.width * 0.04)
+            .frame(width: size.width, height: size.height * 0.27)
+            .padding(.bottom, size.height * 0.05)
+    }
+}
+
+/// Nothing said yet: the name, the shapes it knows, and what to say.
+struct IdleScreen: View {
+    let unit: CGFloat
+    private static let ribbon: [(SayShape, SayColor)] = [
+        (.circle, .red), (.square, .orange), (.triangle, .yellow), (.star, .green),
+        (.heart, .pink), (.diamond, .blue), (.hexagon, .purple),
+    ]
+
+    var body: some View {
+        VStack(spacing: unit * 0.045) {
+            Text("SayTV")
+                .font(.system(size: unit * 0.16, weight: .heavy, design: .rounded))
+                .foregroundStyle(LinearGradient(colors: [.white, Color(white: 0.72)], startPoint: .top, endPoint: .bottom))
+            HStack(spacing: unit * 0.035) {
+                ForEach(Self.ribbon, id: \.0) { item in
+                    ShapePicture(shape: item.0, color: item.1.color, side: unit * 0.075)
+                }
+            }
+            VStack(spacing: unit * 0.012) {
+                Text("Say “circle”, “red star”, “Finland” — or “draw a fox in the snow”")
+                Text("Sano “ympyrä”, “punainen tähti”, “Suomi” — tai “piirrä kettu lumessa”")
+                    .foregroundStyle(.white.opacity(0.55))
+            }
+            .font(.system(size: unit * 0.03, weight: .medium, design: .rounded))
+            .foregroundStyle(.white.opacity(0.85))
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, unit * 0.06)
+        }
+    }
+}
+
+/// Top-left: is it hearing me? A dot that swells with your voice, the language it is
+/// listening in, and the words as they arrive.
+struct EarBadge: View {
+    let meter: EarMeter
+    let unit: CGFloat
+
+    var body: some View {
+        if meter.listening || meter.problem != nil {
+            HStack(spacing: unit * 0.014) {
+                ZStack {
+                    Circle().fill(dot.opacity(0.25))
+                        .frame(width: unit * 0.05, height: unit * 0.05)
+                        .scaleEffect(0.6 + CGFloat(meter.level) * 0.9)
+                    Circle().fill(dot).frame(width: unit * 0.02, height: unit * 0.02)
+                }
+                .frame(width: unit * 0.05, height: unit * 0.05)
+                .animation(.easeOut(duration: 0.12), value: meter.level)
+                Text(meter.language == "fi" ? "🇫🇮" : "🇬🇧").font(.system(size: unit * 0.03))
+                Text(line)
+                    .font(.system(size: unit * 0.026, weight: .medium, design: .rounded))
+                    .foregroundStyle(meter.problem == nil ? Color.white.opacity(0.75) : Color.orange)
+                    .lineLimit(1)
+                    .truncationMode(.head)
+            }
+            .padding(.vertical, unit * 0.012)
+            .padding(.leading, unit * 0.012)
+            .padding(.trailing, unit * 0.028)
+            .background(Capsule().fill(Color.white.opacity(0.08)))
+            .overlay(Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
+            .frame(maxWidth: unit * 1.1, alignment: .leading)
+        }
+    }
+
+    private var dot: Color { meter.problem == nil ? Color(red: 0.3, green: 0.9, blue: 0.5) : .orange }
+    private var line: String {
+        if let problem = meter.problem { return problem }
+        if !meter.partial.isEmpty { return meter.partial }
+        return meter.language == "fi" ? "kuuntelen" : "listening"
+    }
+}
+
+/// Top-right: the Apple TVs that are drawing the same picture.
+struct TVBadge: View {
+    let names: [String]
+    let unit: CGFloat
+
+    var body: some View {
+        if !names.isEmpty {
+            Label(names.joined(separator: ", "), systemImage: "tv")
+                .font(.system(size: unit * 0.026, weight: .medium, design: .rounded))
+                .foregroundStyle(.white.opacity(0.75))
+                .padding(.vertical, unit * 0.014)
+                .padding(.horizontal, unit * 0.024)
+                .background(Capsule().fill(Color.white.opacity(0.08)))
+                .overlay(Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
+        }
     }
 }
 
@@ -324,12 +326,13 @@ struct SayTVHelp: View {
     let unit: CGFloat
     var body: some View {
         VStack(alignment: .leading, spacing: unit * 0.018) {
-            Text("SayTV Help").font(.system(size: unit * 0.05, weight: .bold))
+            Text("SayTV Help").font(.system(size: unit * 0.05, weight: .heavy, design: .rounded))
             Text("Say a word on the Mac and it is drawn here.")
             Text("Shapes: " + SayShape.allCases.map(\.rawValue).joined(separator: ", "))
             Text("Colours: " + SayColor.allCases.map(\.rawValue).joined(separator: ", "))
             Text("Suomeksi: ympyrä, neliö, kolmio, tähti, sydän, timantti, kuusikulmio · punainen, sininen… · tyhjennä")
             Text("Flags / liput: suomi, englanti, ruotsi, saksa, ranska, japani…")
+            Text("Pictures / kuvat: “draw a fox in the snow” · “piirrä kettu lumessa”")
             Text("“clear” empties the screen. Play/Pause closes this help.")
             Text("SUPPORT ESA — free, unpaid work")
                 .font(.system(size: unit * 0.022, weight: .bold)).opacity(0.6)
@@ -339,9 +342,36 @@ struct SayTVHelp: View {
                     .font(.system(size: unit * 0.024))
             }
         }
-        .font(.system(size: unit * 0.028))
+        .font(.system(size: unit * 0.028, design: .rounded))
         .foregroundColor(.white)
         .padding(unit * 0.05)
-        .background(RoundedRectangle(cornerRadius: unit * 0.03).fill(Color(white: 0.12)))
+        .background(RoundedRectangle(cornerRadius: unit * 0.04, style: .continuous).fill(Color(white: 0.12).opacity(0.96)))
+    }
+}
+
+/// The app icon, drawn in code: Apple's rounded square (824 of 1024, see
+/// wiki/concepts/macos-app-icon-sizing.md) with a spoken circle and voice bars.
+struct SayTVIcon: View {
+    let size: CGFloat
+
+    var body: some View {
+        let shape = size * 0.8047          // 824 / 1024
+        ZStack {
+            RoundedRectangle(cornerRadius: shape * 0.2237, style: .continuous)
+                .fill(LinearGradient(colors: [Color(red: 0.36, green: 0.3, blue: 0.95), Color(red: 0.86, green: 0.28, blue: 0.72)],
+                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+            VStack(spacing: shape * 0.075) {
+                Circle().fill(.white).frame(width: shape * 0.44, height: shape * 0.44)
+                    .shadow(color: .black.opacity(0.22), radius: shape * 0.03, y: shape * 0.02)
+                HStack(spacing: shape * 0.045) {
+                    ForEach([0.07, 0.13, 0.19, 0.13, 0.07], id: \.self) { h in
+                        Capsule().fill(.white.opacity(0.92)).frame(width: shape * 0.045, height: shape * h)
+                    }
+                }
+                .frame(height: shape * 0.19)
+            }
+        }
+        .frame(width: shape, height: shape)
+        .frame(width: size, height: size)
     }
 }

@@ -1,0 +1,73 @@
+// SayTVModel — what the screen shows, on the Mac and on the Apple TV.
+// The Mac-only machinery (listening, drawing pictures, sending to TVs, the AirPlay
+// window) lives in SayTVMac.swift and drives this model.
+//
+// FEATURE-CARD >> features/saytv.feature
+import SwiftUI
+import Observation
+
+/// The live microphone read-out. Its own object, so the level changing many times a
+/// second redraws only the small badge that shows it, never the picture.
+@Observable final class EarMeter {
+    var listening = false
+    var level: Float = 0
+    var partial = ""
+    var language = "en"
+    var problem: String? = nil
+}
+
+@Observable final class SayTVModel {
+    var state = SayState()
+    /// The generated picture for `state.picture`, once it is ready.
+    var image: CGImage? = nil
+    /// Why a picture could not be made, shown under the prompt.
+    var pictureProblem: String? = nil
+    /// Names of the SayTV apps on Apple TVs this Mac is drawing on.
+    var tvNames: [String] = []
+    let meter = EarMeter()
+
+    @ObservationIgnored let server = SayTVServer()
+    @ObservationIgnored var serverStatus = "starting…"
+    /// Mac driver hooks: extra HTTP routes, and "the picture changed" (to copy it to TVs).
+    @ObservationIgnored var route: ((String) -> String?)?
+    @ObservationIgnored var onShow: ((SayState) -> Void)?
+    @ObservationIgnored var driver: AnyObject?
+
+    @ObservationIgnored private var started = false
+
+    func start() {
+        guard !started else { return }
+        started = true
+        server.onStatus = { [weak self] s in self?.serverStatus = s }
+        server.onRequest = { [weak self] raw in
+            guard let self else { return SayHTTP.response("{}") }
+            if let reply = self.route?(raw) { return reply }
+            var s = self.state
+            let (reply, _) = SayHTTP.handle(raw, state: &s)
+            self.show(s)
+            return reply
+        }
+        server.start()
+        #if os(macOS)
+        let mac = SayTVMac(model: self)
+        driver = mac
+        mac.start()
+        #endif
+    }
+
+    /// Apply spoken or typed text. True when it meant something.
+    @discardableResult
+    func hear(_ text: String) -> Bool {
+        var s = state
+        s.apply(text)
+        show(s)
+        return !SayState.understood(text).isEmpty
+    }
+
+    func show(_ s: SayState) {
+        guard s != state else { return }
+        if s.picture != state.picture { image = nil; pictureProblem = nil }
+        withAnimation(.spring(response: 0.42, dampingFraction: 0.72)) { state = s }
+        onShow?(s)
+    }
+}

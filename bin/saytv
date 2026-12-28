@@ -6,8 +6,10 @@
   saytv off                take it off the TV again
   saytv tvs                which Apple TVs AirPlay can see right now
   saytv circle             send a word without speaking (any words: saytv blue heart, saytv suomi)
-  saytv lang fi|en         listening language (or just say "suomi" / "English")
+  saytv draw a red fox     generate a picture (or say "draw a red fox" / "piirrä kettu")
+  saytv lang fi|en         listening language (it also follows the language you speak)
   saytv state | status     what is on screen | whether it is listening
+  saytv log                what it heard lately, and what it made of it
 
   saytv install            the other route: SayTV as an app ON the Apple TV (needs the TV paired
                            with Xcode; see saytv/README.md). Then: saytv launch, and --tv to send words to it.
@@ -125,6 +127,8 @@ def say(opts, text, quiet=False):
 
 
 def describe(st):
+    if st.get("picture"):
+        return "a picture of " + st["picture"]
     if st.get("flag"):
         return st["flag"]
     return f"{st.get('color', '')} {st['shape']}" if st.get("shape") else "nothing"
@@ -138,7 +142,8 @@ def open_app():
     """Open SayTV.app on this Mac (build it first if it is not there) and wait until it answers."""
     if not APP.exists():
         subprocess.run([str(REPO / "saytv" / "build.sh")], check=True, stdout=subprocess.DEVNULL)
-    subprocess.run(["open", "-g", str(APP)], check=True)
+    # Not "open -g": opened in the background the app gets no window until it is brought forward.
+    subprocess.run(["open", str(APP)], check=True)
     for _ in range(40):
         try:
             return get(("localhost", PORT), "/state", timeout=1)
@@ -288,6 +293,11 @@ def main():
         print("\n".join(names) if names else "No AirPlay receiver in sight.")
     elif cmd == "lang" and len(words) > 1:
         print(json.dumps(get(target(opts), "/lang?set=" + words[1][:2].lower())))
+    elif cmd == "log":
+        print("\n".join(get(target(opts), "/log").get("log", [])))
+    elif cmd == "draw" and len(words) > 1:
+        st = get(target(opts), "/draw?prompt=" + urllib.parse.quote(" ".join(words[1:])))
+        print("Drawing: " + (st.get("picture") or ""))
     elif cmd == "status":
         print(get(target(opts), "/status").get("status", ""))
     elif cmd == "launch":
@@ -312,4 +322,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except OSError:
+        die("SayTV is not answering. Open it with: saytv go   (or open saytv/SayTV.app)", 3)

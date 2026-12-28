@@ -215,11 +215,11 @@
 - Tooling touched: INDEX.md, STATUS.md
 - Cards touched (11): aimeat-roundtable.feature, apple-harness.feature, background.feature, disk-valve.feature, filechat.feature, lens.feature, metal-purge.feature, notes-process.feature, obsidian-process.feature, session-checkpoint.feature, transcript-vault-email-analysis.feature
 
-### `f8d316fd-b18e-478f-853a-c32c4cc0b55b`  (2026-12-22 → 2026-12-27)
+### `f8d316fd-b18e-478f-853a-c32c4cc0b55b`  (2026-12-22 → 2026-12-28)
 - Resume: `claude --resume f8d316fd-b18e-478f-853a-c32c4cc0b55b`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/f8d316fd-b18e-478f-853a-c32c4cc0b55b.jsonl
 - Tooling touched: .githooks/pre-commit, INDEX.md, STATUS.md, cards.conf, gen-sessions.py, gen-status.py, print-card.py, report-card-stamp.sh
-- Cards touched (41): aimeat-email-pdf.feature, aimeat-roundtable.feature, aimeat-whiteboard.feature, app-audio-record.feature, apple-energy.feature, apple-harness.feature, applebar-karaoke.feature, applebar-session.feature, archof.feature, arm-apple-skill.feature, auto-regen-indexes.feature, background.feature, ccfm-rename.feature, cloud-source-markdown.feature … (+27)
+- Cards touched (42): aimeat-email-pdf.feature, aimeat-roundtable.feature, aimeat-whiteboard.feature, app-audio-record.feature, apple-energy.feature, apple-harness.feature, applebar-karaoke.feature, applebar-session.feature, archof.feature, arm-apple-skill.feature, auto-regen-indexes.feature, background.feature, ccfm-rename.feature, cloud-source-markdown.feature … (+28)
 
 ### `a1f4b7dd-7d3b-47a4-9575-cb345896f43c`  (2026-12-24)
 - Resume: `claude --resume a1f4b7dd-7d3b-47a4-9575-cb345896f43c`
@@ -227,11 +227,11 @@
 - Tooling touched: .githooks/post-merge, .githooks/pre-commit, INDEX.md, STATUS.md, cards.conf, gen-sessions.py, gen-status.py, print-card.py, report-card-stamp.sh
 - Cards touched (10): aimeat-roundtable.feature, app-audio-record.feature, apple-harness.feature, disk-valve.feature, filechat.feature, lens.feature, mp3.feature, obsidian-process.feature, transcript-vault-email-analysis.feature, voicememo-audio-tag-to-wav.feature
 
-### `7a3b0e8b-524d-4821-a9db-6227a2c937b3`  (2026-12-25 → 2026-12-27)
+### `7a3b0e8b-524d-4821-a9db-6227a2c937b3`  (2026-12-25 → 2026-12-28)
 - Resume: `claude --resume 7a3b0e8b-524d-4821-a9db-6227a2c937b3`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/7a3b0e8b-524d-4821-a9db-6227a2c937b3.jsonl
 - Tooling touched: .githooks/pre-commit, INDEX.md, STATUS.md, gen-sessions.py, gen-status.py, print-card.py, report-card-stamp.sh
-- Cards touched (14): aimeat-roundtable.feature, apple-harness.feature, disk-valve.feature, filechat.feature, film.feature, find-my.feature, lens.feature, notes-process.feature, obsidian-process.feature, safari-hogs.feature, session-checkpoint.feature, tab-hunt.feature, tabgroups.feature, transcript-vault-email-analysis.feature
+- Cards touched (15): aimeat-roundtable.feature, apple-harness.feature, disk-valve.feature, filechat.feature, film.feature, find-my.feature, lens.feature, notes-process.feature, obsidian-process.feature, safari-hogs.feature, session-checkpoint.feature, tab-hunt.feature, tabgroups.feature, transcript-vault-email-analysis.feature … (+1)
 
 ### `071bd43e-28f3-45d8-93b9-a30b6b186d3c`  (2026-12-26 → 2026-12-27)
 - Resume: `claude --resume 071bd43e-28f3-45d8-93b9-a30b6b186d3c`
@@ -285,7 +285,7 @@
 - Resume: `claude --resume 58a66dae-5774-4877-9f3f-0456f6f6072c`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/58a66dae-5774-4877-9f3f-0456f6f6072c.jsonl
 - Tooling touched: .githooks/pre-commit, INDEX.md, report-card-stamp.sh
-- Cards touched (9): aimeat-roundtable.feature, apple-harness.feature, dictation-button.feature, disk-valve.feature, filechat.feature, lens.feature, obsidian-process.feature, saytv.feature, transcript-vault-email-analysis.feature
+- Cards touched (10): aimeat-roundtable.feature, apple-harness.feature, dictation-button.feature, disk-valve.feature, filechat.feature, lens.feature, obsidian-process.feature, saytv.feature, transcript-vault-email-analysis.feature, xcode-skills.feature
 
 ### `b9521394-91e4-4f8b-bb6a-886e109f5ef4`  (2026-12-28)
 - Resume: `claude --resume b9521394-91e4-4f8b-bb6a-886e109f5ef4`

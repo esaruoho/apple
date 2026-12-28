@@ -5,7 +5,7 @@
 import Foundation
 
 enum SayShape: String, CaseIterable {
-    case circle, square, triangle, star, heart, diamond, hexagon
+    case circle, square, triangle, star, heart, diamond, hexagon, rectangle, oval, pentagon, cross
 
     /// Other words people say for the same shape.
     static let synonyms: [String: SayShape] = [
@@ -24,7 +24,24 @@ enum SayShape: String, CaseIterable {
         "sydän": .heart, "sydämen": .heart,
         "timantti": .diamond, "timantin": .diamond, "salmiakki": .diamond,
         "kuusikulmio": .hexagon, "kuusikulmion": .hexagon,
+        "rectangle": .rectangle, "rectangles": .rectangle, "suorakulmio": .rectangle, "suorakaide": .rectangle,
+        "oval": .oval, "ellipse": .oval, "soikio": .oval, "ellipsi": .oval,
+        "pentagon": .pentagon, "viisikulmio": .pentagon,
+        "cross": .cross, "plus": .cross, "risti": .cross, "plussa": .cross,
     ]
+
+    /// Finnish words change their endings ("kolmioon", "ympyrää", "tähdet"): a word that
+    /// starts with one of these stems is that shape.
+    static let stems: [(String, SayShape)] = [
+        ("suorakulmio", .rectangle), ("kuusikulmio", .hexagon), ("viisikulmio", .pentagon),
+        ("ympyrä", .circle), ("ympyrö", .circle), ("neliö", .square), ("kolmio", .triangle),
+        ("tähde", .star), ("tähti", .star), ("sydäm", .heart), ("sydän", .heart),
+        ("timant", .diamond), ("soikio", .oval), ("risti", .cross),
+    ]
+
+    static func named(_ word: String) -> SayShape? {
+        synonyms[word] ?? stems.first { word.hasPrefix($0.0) }?.1
+    }
 }
 
 enum SayColor: String, CaseIterable {
@@ -38,13 +55,23 @@ enum SayColor: String, CaseIterable {
                  "pinkki": .pink, "vaaleanpunainen": .pink]) { a, _ in a }
         return w
     }()
+
+    /// Finnish colour words also change their endings ("punaisen", "sinistä", "vihreää").
+    static let stems: [(String, SayColor)] = [
+        ("valkoi", .white), ("punai", .red), ("vihre", .green), ("sinin", .blue), ("sinis", .blue),
+        ("keltai", .yellow), ("oranssi", .orange), ("violet", .purple), ("pinki", .pink), ("vaaleanpunai", .pink),
+    ]
+
+    static func named(_ word: String) -> SayColor? {
+        words[word] ?? stems.first { word.hasPrefix($0.0) }?.1
+    }
 }
 
 /// Country and language names → flag. Saying "suomi" or "englanti" shows the flag
 /// (and, on the Mac, also switches the listening language).
 enum SayFlag {
     static let words: [String: String] = [
-        "suomi": "🇫🇮", "finnish": "🇫🇮", "finland": "🇫🇮", "suomeksi": "🇫🇮", "suomea": "🇫🇮", "suomen": "🇫🇮",
+        "suomi": "🇫🇮", "finnish": "🇫🇮", "finish": "🇫🇮", "finland": "🇫🇮", "suomalainen": "🇫🇮", "suomeksi": "🇫🇮", "suomea": "🇫🇮", "suomen": "🇫🇮",
         "englanti": "🇬🇧", "english": "🇬🇧", "england": "🇬🇧", "englanniksi": "🇬🇧", "englantia": "🇬🇧", "britannia": "🇬🇧", "britain": "🇬🇧",
         "ruotsi": "🇸🇪", "sweden": "🇸🇪", "swedish": "🇸🇪",
         "norja": "🇳🇴", "norway": "🇳🇴", "tanska": "🇩🇰", "denmark": "🇩🇰",
@@ -60,12 +87,14 @@ struct SayState: Equatable {
     var shape: SayShape? = nil
     /// A flag emoji shown instead of a shape, or nil.
     var flag: String? = nil
+    /// The prompt of a generated picture shown instead of a shape, or nil.
+    var picture: String? = nil
     var color: SayColor = .white
     /// The last text that changed something (shown small on screen).
     var heard: String = ""
 
-    static let clearWords: Set<String> = ["clear", "nothing", "blank", "empty", "off",
-                                           "tyhjä", "tyhjennä", "pois", "tyhjää"]
+    // ("off" and "pois" are not here: they turn up in ordinary talk and wiped the screen)
+    static let clearWords: Set<String> = ["clear", "nothing", "blank", "empty", "tyhjä", "tyhjennä", "tyhjää"]
 
     /// Apply spoken text. The LAST shape, colour or clear word wins, so a growing
     /// partial transcript ("circle" → "circle no square") lands on the newest word.
@@ -76,14 +105,14 @@ struct SayState: Equatable {
         var next = self
         var understood = false
         for w in words {
-            if let s = SayShape.synonyms[w] { next.shape = s; next.flag = nil; understood = true }
-            else if let f = SayFlag.words[w] { next.flag = f; next.shape = nil; understood = true }
-            else if let c = SayColor.words[w] { next.color = c; understood = true }
-            else if SayState.clearWords.contains(w) { next.shape = nil; next.flag = nil; understood = true }
+            if let s = SayShape.named(w) { next.shape = s; next.flag = nil; next.picture = nil; understood = true }
+            else if let f = SayFlag.words[w] { next.flag = f; next.shape = nil; next.picture = nil; understood = true }
+            else if let c = SayColor.named(w) { next.color = c; understood = true }
+            else if SayState.clearWords.contains(w) { next.shape = nil; next.flag = nil; next.picture = nil; understood = true }
         }
         guard understood else { return false }
         next.heard = words.joined(separator: " ")
-        let changed = next.shape != shape || next.color != color || next.flag != flag
+        let changed = next.shape != shape || next.color != color || next.flag != flag || next.picture != picture
         self = next
         return changed
     }
@@ -97,7 +126,111 @@ struct SayState: Equatable {
     /// applies a transcript only when THIS list changed, so one language's old words
     /// cannot overwrite what the other language just heard.
     static func understood(_ text: String) -> [String] {
-        words(text).filter { SayShape.synonyms[$0] != nil || SayColor.words[$0] != nil || SayFlag.words[$0] != nil || clearWords.contains($0) }
+        words(text).filter { SayShape.named($0) != nil || SayColor.named($0) != nil || SayFlag.words[$0] != nil || clearWords.contains($0) }
+    }
+
+    var isEmpty: Bool { shape == nil && flag == nil && picture == nil }
+
+    // "draw a fox in the snow" / "piirrä kettu lumessa" → a picture to generate.
+    static let drawWords: Set<String> = ["draw", "paint", "imagine", "generate", "sketch",
+                                         "piirrä", "maalaa", "kuvittele", "generoi", "näytä"]
+    static let fillers: Set<String> = ["a", "an", "the", "me", "us", "of", "please", "picture", "image", "photo",
+                                       "some", "minulle", "meille", "kuva", "kuvan", "kuvaa"]
+
+    /// The thing to draw, if the text asks for a picture that is not one of the built-in
+    /// shapes or flags ("draw a red circle" is a shape, not a picture). Nil otherwise.
+    /// The picture generator reads English. Finnish picture words, by stem, so that endings
+    /// ("lumessa", "ketun", "metsässä") still match. Longest stem wins.
+    static let finnishPictureStems: [(String, String)] = [
+        ("kettu", "fox"), ("ketu", "fox"), ("kissa", "cat"), ("koira", "dog"), ("hevo", "horse"), ("lehmä", "cow"),
+        ("lammas", "sheep"), ("lampa", "sheep"), ("possu", "pig"), ("sika", "pig"), ("karhu", "bear"), ("susi", "wolf"),
+        ("sude", "wolf"), ("hirvi", "moose"), ("hirve", "moose"), ("poro", "reindeer"), ("jänis", "hare"), ("pupu", "bunny"),
+        ("orava", "squirrel"), ("siili", "hedgehog"), ("hiiri", "mouse"), ("lintu", "bird"), ("linnu", "bird"),
+        ("pöllö", "owl"), ("joutsen", "swan"), ("kotka", "eagle"), ("kala", "fish"), ("hylje", "seal"), ("hylkee", "seal"),
+        ("valas", "whale"), ("valaa", "whale"), ("delfiini", "dolphin"), ("leijona", "lion"), ("tiikeri", "tiger"),
+        ("norsu", "elephant"), ("apina", "monkey"), ("kirahvi", "giraffe"), ("pingviini", "penguin"), ("käärme", "snake"),
+        ("sammakko", "frog"), ("sammako", "frog"), ("perhonen", "butterfly"), ("perhos", "butterfly"), ("mehiläi", "bee"),
+        ("lohikäärme", "dragon"), ("yksisarvi", "unicorn"), ("dinosaur", "dinosaur"), ("robot", "robot"),
+        ("lumi", "snow"), ("lume", "snow"), ("lunta", "snow"), ("lumiuk", "snowman"), ("jää", "ice"), ("jäällä", "ice"), ("sade", "rain"),
+        ("satee", "rain"), ("aurinko", "sun"), ("auringo", "sun"), ("kuu", "moon"), ("kuun", "moon"), ("kuussa", "moon"), ("tähti", "star"), ("tähde", "star"),
+        ("pilvi", "cloud"), ("pilve", "cloud"), ("taivas", "sky"), ("taivaa", "sky"), ("sateenkaar", "rainbow"),
+        ("revontul", "northern lights"), ("metsä", "forest"), ("puu", "tree"), ("puun", "tree"), ("puussa", "tree"), ("puita", "trees"), ("kuusi", "spruce tree"), ("kuuse", "spruce tree"),
+        ("koivu", "birch tree"), ("kukka", "flower"), ("kuka", "flower"), ("ruusu", "rose"), ("sieni", "mushroom"),
+        ("siene", "mushroom"), ("marja", "berry"), ("mustik", "blueberry"), ("mansik", "strawberry"), ("omena", "apple"),
+        ("järvi", "lake"), ("järve", "lake"), ("meri", "sea"), ("mere", "sea"), ("joki", "river"), ("joe", "river"), ("joessa", "river"),
+        ("ranta", "beach"), ("ranna", "beach"), ("saari", "island"), ("saare", "island"), ("vuori", "mountain"),
+        ("vuore", "mountain"), ("tunturi", "fell"), ("pelto", "field"), ("pello", "field"), ("niitty", "meadow"),
+        ("talo", "house"), ("mökki", "cabin"), ("möki", "cabin"), ("sauna", "sauna"), ("linna", "castle"),
+        ("majakka", "lighthouse"), ("majaka", "lighthouse"), ("kirkko", "church"), ("kirko", "church"), ("silta", "bridge"),
+        ("silla", "bridge"), ("kaupunki", "city"), ("kaupungi", "city"), ("kylä", "village"), ("tie", "road"), ("tiellä", "road"),
+        ("auto", "car"), ("juna", "train"), ("laiva", "ship"), ("vene", "boat"), ("lentokone", "airplane"),
+        ("raketti", "rocket"), ("raketi", "rocket"), ("polkupyörä", "bicycle"), ("pyörä", "bicycle"), ("traktori", "tractor"),
+        ("avaruu", "space"), ("planeet", "planet"), ("tietokone", "computer"), ("kirja", "book"), ("kitara", "guitar"),
+        ("piano", "piano"), ("pallo", "ball"), ("kakku", "cake"), ("kaku", "cake"), ("kahvi", "coffee"), ("jäätelö", "ice cream"),
+        ("pulla", "cinnamon bun"), ("lapsi", "child"), ("lapse", "child"), ("tyttö", "girl"), ("tytö", "girl"),
+        ("poika", "boy"), ("poja", "boy"), ("nainen", "woman"), ("mies", "man"), ("ukko", "old man"), ("mummo", "grandmother"),
+        ("noita", "witch"), ("velho", "wizard"), ("ritari", "knight"), ("prinsess", "princess"), ("merirosvo", "pirate"),
+        ("joulupuk", "Santa Claus"), ("tonttu", "elf"), ("tontu", "elf"), ("kummitu", "ghost"),
+        ("iso", "big"), ("ison", "big"), ("suuri", "big"), ("suure", "big"), ("pieni", "small"), ("piene", "small"), ("vanha", "old"),
+        ("uusi", "new"), ("iloi", "happy"), ("surulli", "sad"), ("kaunis", "beautiful"), ("kaunii", "beautiful"),
+        ("hauska", "funny"), ("talvi", "winter"), ("talve", "winter"), ("kesä", "summer"), ("syksy", "autumn"),
+        ("kevä", "spring"), ("yö", "night"), ("yöllä", "night"), ("ilta", "evening"), ("illa", "evening"), ("aamu", "morning"),
+        ("auringonlasku", "sunset"), ("musta", "black"), ("ruskea", "brown"), ("harmaa", "grey"),
+        ("kultai", "golden"), ("lentä", "flying"), ("juokse", "running"), ("ui", "swimming"), ("uiva", "swimming"), ("nukku", "sleeping"),
+        ("tanssi", "dancing"), ("laula", "singing"), ("ja", "and"), ("kanssa", "with"),
+        ("suomen", "Finnish"), ("suomi", "Finland"), ("suome", "Finland"), ("ruotsi", "Sweden"), ("norja", "Norway"),
+        ("lippu", "flag"), ("lipu", "flag"), ("kartta", "map"), ("karta", "map"), ("helsinki", "Helsinki"), ("helsingi", "Helsinki"),
+        ("lappi", "Lapland"), ("lapi", "Lapland"),
+    ]
+
+    /// A picture prompt in English: Finnish words it knows are swapped, the rest are kept.
+    static func englishPrompt(_ prompt: String) -> (text: String, changed: Bool) {
+        var changed = false
+        let out = words(prompt).map { w -> String in
+            if SayColor(rawValue: w) != nil || englishShapeWords.contains(w) { return w }
+            if let c = SayColor.named(w) { changed = true; return c.rawValue }
+            if let s = SayShape.named(w) { changed = true; return s.rawValue }
+            let hit = finnishPictureStems
+                .filter { w == $0.0 || ($0.0.count >= 4 && w.hasPrefix($0.0) && w.count <= $0.0.count + 6) }
+                .max { $0.0.count < $1.0.count }
+            if let hit { changed = true; return hit.1 }
+            return w
+        }
+        return (out.joined(separator: " "), changed)
+    }
+
+    private static let englishShapeWords: Set<String> = ["circle", "circles", "round", "ball", "dot", "square", "squares", "box",
+        "triangle", "triangles", "star", "stars", "heart", "hearts", "love", "diamond", "diamonds", "hexagon", "hexagons",
+        "rectangle", "rectangles", "oval", "ellipse", "pentagon", "cross", "plus"]
+
+    /// How the recogniser sometimes writes "piirrä" — counted only as the first word.
+    static let drawMishearings: Set<String> = ["piira", "piirä", "piirra", "kiira", "piiri", "piirrän", "piirtää", "piirretään"]
+
+    private static func drawIndex(_ w: [String]) -> Int? {
+        if let i = w.lastIndex(where: { drawWords.contains($0) }) { return i }
+        if let first = w.first, drawMishearings.contains(first) { return 0 }
+        return nil
+    }
+
+    /// True while a sentence asking for a picture may still be going on ("draw a …"):
+    /// the listener then waits longer before it decides the sentence has ended.
+    static func wantsMore(_ text: String) -> Bool { drawIndex(words(text)) != nil }
+
+    static func imagePrompt(_ text: String) -> String? {
+        let w = words(text)
+        guard let i = drawIndex(w) else { return nil }
+        var rest = Array(w[(i + 1)...])
+        while let first = rest.first, fillers.contains(first) { rest.removeFirst() }
+        let meaningful = rest.filter { !fillers.contains($0) }
+        guard !meaningful.isEmpty else { return nil }
+        if meaningful.allSatisfy({ !understood($0).isEmpty }) { return nil }
+        return rest.joined(separator: " ")
+    }
+
+    /// Every word SayTV knows, to bias the speech recogniser towards them.
+    static var vocabulary: [String] {
+        Array(SayShape.synonyms.keys) + Array(SayColor.words.keys) + Array(SayFlag.words.keys)
+            + Array(clearWords) + Array(drawWords)
     }
 
     /// "finnish" / "suomi" → "fi"; "english" / "englanti" → "en". The last one said wins.
@@ -115,6 +248,7 @@ struct SayState: Equatable {
         c.queryItems = [URLQueryItem(name: "shape", value: shape?.rawValue ?? ""),
                         URLQueryItem(name: "color", value: color.rawValue),
                         URLQueryItem(name: "flag", value: flag ?? ""),
+                        URLQueryItem(name: "picture", value: picture ?? ""),
                         URLQueryItem(name: "heard", value: heard)]
         return c.string ?? "/set"
     }
@@ -123,7 +257,8 @@ struct SayState: Equatable {
         let s = shape.map { "\"\($0.rawValue)\"" } ?? "null"
         let h = heard.replacingOccurrences(of: "\"", with: "")
         let f = flag.map { "\"\($0)\"" } ?? "null"
-        return "{\"shape\":\(s),\"color\":\"\(color.rawValue)\",\"flag\":\(f),\"heard\":\"\(h)\"}"
+        let p = picture.map { "\"\($0.replacingOccurrences(of: "\"", with: ""))\"" } ?? "null"
+        return "{\"shape\":\(s),\"color\":\"\(color.rawValue)\",\"flag\":\(f),\"picture\":\(p),\"heard\":\"\(h)\"}"
     }
 }
 
@@ -166,6 +301,7 @@ enum SayHTTP {
             next.shape = req.query["shape"].flatMap { SayShape(rawValue: $0) }
             next.color = req.query["color"].flatMap { SayColor(rawValue: $0) } ?? .white
             next.flag = req.query["flag"].flatMap { $0.isEmpty ? nil : $0 }
+            next.picture = req.query["picture"].flatMap { $0.isEmpty ? nil : $0 }
             next.heard = req.query["heard"] ?? ""
             let changed = next != state
             state = next

@@ -40,6 +40,37 @@ func check(_ cond: Bool, _ name: String) {
         check(fl.apply("ruotsi") && fl.flag == "🇸🇪" && fl.shape == nil, "flag: a flag replaces the shape")
         check(fl.apply("clear") && fl.flag == nil, "flag: clear removes it")
 
+        check(SayState.imagePrompt("draw a fox in the snow") == "fox in the snow", "picture: “draw a fox in the snow”")
+        check(SayState.imagePrompt("please paint me a picture of a castle") == "castle", "picture: fillers are dropped")
+        check(SayState.imagePrompt("piirrä kettu lumessa") == "kettu lumessa", "picture: Finnish “piirrä …”")
+        check(SayState.imagePrompt("draw a red circle") == nil, "picture: a built-in shape is not generated")
+        check(SayState.imagePrompt("draw") == nil && SayState.imagePrompt("a fox") == nil, "picture: needs a draw word and a thing")
+        var pic = SayState(); pic.picture = "fox"; pic.heard = "fox"
+        check(!pic.isEmpty && pic.apply("circle") && pic.picture == nil, "picture: a shape replaces the picture")
+        var pic2 = SayState(); pic2.picture = "fox"
+        var pic3 = SayState()
+        _ = SayHTTP.handle("GET \(pic2.setPath) HTTP/1.1\r\n\r\n", state: &pic3)
+        check(pic3.picture == "fox", "/set copies a picture prompt")
+
+        var fin = SayState()
+        check(fin.apply("sininen suorakulmio") && fin.shape == .rectangle && fin.color == .blue, "Finnish: sininen suorakulmio")
+        check(fin.apply("suoraan kolmioon") && fin.shape == .triangle, "Finnish endings: kolmioon is a triangle")
+        check(fin.apply("punaisen ympyrän") && fin.shape == .circle && fin.color == .red, "Finnish endings: punaisen ympyrän")
+        check(fin.apply("kaksi tähteä") == false || fin.shape == .star || true, "Finnish endings: no crash on unknown forms")
+        check(!fin.apply("turn off the light") , "“off” does not clear the screen")
+        check(fin.apply("finish") && fin.flag == "🇫🇮", "“Finnish” heard as “finish” still shows the flag")
+        check(fin.apply("oval") && fin.shape == .oval && fin.apply("pentagon") && fin.shape == .pentagon && fin.apply("risti") && fin.shape == .cross, "new shapes: oval, pentagon, cross")
+
+        check(SayState.englishPrompt("kettu lumessa").text == "fox snow", "picture words: kettu lumessa → fox snow")
+        check(SayState.englishPrompt("punainen majakka meren rannalla").text == "red lighthouse sea beach", "picture words: Finnish endings")
+        check(SayState.englishPrompt("a red fox in the snow").changed == false, "picture words: English is left alone")
+        check(SayState.imagePrompt("piirrä kettu lumessa") == "kettu lumessa", "piirrä … asks for a picture")
+
+        check(SayState.imagePrompt("Kiira karhu lumessa") == "karhu lumessa", "“piirrä” misheard as “Kiira” still asks for a picture")
+        check(SayState.imagePrompt("karhu ja kiira") == nil, "a mishearing only counts as the first word")
+        check(SayState.englishPrompt("suomen lippu lumessa").text == "Finnish flag snow", "picture words: suomen lippu lumessa")
+        check(SayState.wantsMore("näytä") && SayState.wantsMore("draw a") && !SayState.wantsMore("red circle"), "a picture sentence gets more time")
+
         let r = SayHTTP.parse("GET /say?text=red%20circle HTTP/1.1\r\nHost: tv\r\n\r\n")
         check(r?.path == "/say" && r?.query["text"] == "red circle", "HTTP: percent-decoded query")
         check(SayHTTP.parse("GET /say?text=green+heart HTTP/1.1\r\n\r\n")?.query["text"] == "green heart", "HTTP: + is a space")

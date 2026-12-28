@@ -50,6 +50,29 @@ Feature: Press a button, say "circle", a circle appears on the living-room Apple
   Scenario: another Apple TV on another network
     # nothing in the AirPlay route names a device or a network; tried with one Apple TV only.
     # A TV that is not on the same Apple account may show a code to type on the Mac: not handled.
+  @built @hw-verified
+  Scenario: the Mac app listens without gaps and follows the language spoken
+    # shared/ContinuousDictation.swift: one microphone engine that never stops; a sentence that the
+    # current language did not understand is replayed through the other one, and listening moves there.
+    # Seen in `saytv log` 2026-12-28: synthetic voices 0.4-0.7 s after the last word; Esa's own Finnish
+    # ("Piirrä kettu lumessa", "Piirrä karhu lumessa") understood live; "replay fi 0.1 s … now listening in fi".
+  @built @untested
+  Scenario: a slow "draw …" sentence is not chopped into pieces, and "piirrä" heard as "Kiira" still draws
+    # patience in ContinuousDictation (1.5 s while SayState.wantsMore); SayState.drawMishearings.
+    # Logic is in saytv-tests.swift; written after Esa's live attempts failed, not yet tried by voice again.
+  @built @hw-verified
+  Scenario: "draw a fox in the snow" / `saytv draw …` generates a picture on the Mac canvas
+    # SayTVPainter (ImagePlayground ImageCreator) in SayTVMac.swift; about 4 s on this Mac; seen via /snapshot.
+    # The app must be in front; Finnish prompts go through SayState.englishPrompt (a word list, not a translator).
+  @built @sim-verified
+  Scenario: new look: dark canvas, glowing shape, caption as wide as the window, "is it hearing me" badge, app icon
+    # SayTVView.swift; rendered frames and a live /snapshot were looked at
+  @built @sim-verified
+  Scenario: more words: rectangle, oval, pentagon, cross; Finnish endings ("kolmioon", "punaisen ympyrän")
+  @built @sim-verified
+  Scenario: `saytv log` shows what was heard and what was made of it
+  @todo
+  Scenario: a generated picture also reaches the SayTV app on an Apple TV (only its words are sent)
   @todo
   Scenario: `saytv go <name>` picks one of several Apple TVs (Control Centre exposes no readable name; first one is taken)
   @todo

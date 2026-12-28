@@ -1748,7 +1748,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 
 `features/saytv.feature` · [session](saytv.session.md)
 
-**Behaviour (15 scenarios):**
+**Behaviour (22 scenarios):**
 
 - one command puts SayTV on the Apple TV — `@built @hw-verified`
 - `saytv off` takes it off the TV — `@built @hw-verified`
@@ -1763,10 +1763,17 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - the Mac app sends its picture to every SayTV app on an Apple TV — `@built @sim-verified`
 - the tvOS app installed on an Apple TV (saytv install / launch / --tv) — `@built @untested`
 - another Apple TV on another network — `@built @untested`
+- the Mac app listens without gaps and follows the language spoken — `@built @hw-verified`
+- a slow "draw …" sentence is not chopped into pieces, and "piirrä" heard as "Kiira" still draws — `@built @untested`
+- "draw a fox in the snow" / `saytv draw …` generates a picture on the Mac canvas — `@built @hw-verified`
+- new look: dark canvas, glowing shape, caption as wide as the window, "is it hearing me" badge, app icon — `@built @sim-verified`
+- more words: rectangle, oval, pentagon, cross; Finnish endings ("kolmioon", "punaisen ympyrän") — `@built @sim-verified`
+- `saytv log` shows what was heard and what was made of it — `@built @sim-verified`
+- a generated picture also reaches the SayTV app on an Apple TV (only its words are sent) — `@todo`
 - `saytv go <name>` picks one of several Apple TVs (Control Centre exposes no readable name; first one is taken) — `@todo`
 - a hardware button (Loupedeck / Stream Deck) runs `saytv go` — `@todo`
 
-**Grade:** @built ×13 · @hw-verified ×6 · @sim-verified ×4 · @todo ×2 · @untested ×3
+**Grade:** @built ×19 · @hw-verified ×8 · @sim-verified ×7 · @todo ×3 · @untested ×4
 
 
 <a id="screen-audio-record"></a>
