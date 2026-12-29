@@ -9,9 +9,10 @@ mirrored results folder (e.g. ~/work/comms/queue/ocr-results/). This script:
   2. Looks up the original file via tag-watcher-map.json (basename match,
      trying timestamp-stripped variants since bbs-ocr-submit.sh prefixes
      YYYYMMDD-HHMMSS-)
-  3. For OCR: replaces the in-archive image-only original with the _ocr.pdf
-     version, parks the .txt sidecar next to it, archives the leftover
-     .pdfws sidecar into a processed/ subfolder
+  3. For OCR: files the searchable copy BESIDE the original as <name>_ocr.pdf
+     and the text as <name>.txt. The original PDF is NEVER written to
+     (2026-12-29: this script used to copy the OCR version over it).
+     The leftover .pdfws sidecar goes into a processed/ subfolder
   4. Swaps tags on the original file:
        needs-ocr      → removed
        ocr-queued     → removed
@@ -29,6 +30,7 @@ Run modes
   tag-result-handler --dry-run   print what would happen, don't move anything
   tag-result-handler --status    counts only
 """
+import filecmp
 import json
 import os
 import re
@@ -38,6 +40,7 @@ import sys
 import time
 from pathlib import Path
 
+# CARD: features/tag-result-handler.feature · TEST: bin/test-tag-result-handler
 HOME = Path.home()
 APPLE_BIN = HOME / "work" / "apple" / "bin"
 TAG = APPLE_BIN / "tag"
@@ -237,7 +240,9 @@ def gather_sidecars(result_pdf):
     return sidecars
 
 
-CONVEY_MANIFEST = COMMS / "convey-ocr-manifest.jsonl"
+# convey writes one ledger per computer (convey-ocr-manifest.host-<name>.jsonl) next to the
+# old combined file. Reading only the combined one made every newer convey job look unowned.
+CONVEY_MANIFEST_GLOB = "convey-ocr-manifest*.jsonl"
 _CONVEY_STEMS = None
 
 
@@ -246,23 +251,41 @@ def _convey_owned(result_name):
     global _CONVEY_STEMS
     if _CONVEY_STEMS is None:
         _CONVEY_STEMS = set()
-        try:
-            with open(CONVEY_MANIFEST, encoding="utf-8") as f:
-                for line in f:
-                    try:
-                        s = json.loads(line).get("stem")
-                    except Exception:
-                        continue
-                    if s:
-                        _CONVEY_STEMS.add(s)
-        except OSError:
-            pass
+        for manifest in sorted(COMMS.glob(CONVEY_MANIFEST_GLOB)):
+            try:
+                with open(manifest, encoding="utf-8", errors="replace") as f:
+                    for line in f:
+                        try:
+                            s = json.loads(line).get("stem")
+                        except Exception:
+                            continue
+                        if s:
+                            _CONVEY_STEMS.add(s)
+            except OSError:
+                continue
     stem = result_name
     for suf in ("_ocr.pdf", ".pdfws", ".txt", ".pdf"):
         if stem.endswith(suf):
             stem = stem[: -len(suf)]
             break
     return stem in _CONVEY_STEMS
+
+
+def file_without_loss(src, dst):
+    """Copy src to dst. If dst already holds something different, that older version is
+    kept beside it as <name>.superseded-<time> first. Nothing is ever destroyed."""
+    if dst.exists():
+        if filecmp.cmp(str(src), str(dst), shallow=False):
+            return
+        base = f"{dst.name}.superseded-{time.strftime('%Y%m%d-%H%M%S')}"
+        keep, n = dst.with_name(base), 1
+        while keep.exists():
+            keep, n = dst.with_name(f"{base}-{n}"), n + 1
+        os.rename(dst, keep)
+        log(f"KEPT  {keep}  (older version of {dst.name})")
+    tmp = dst.with_name(f".{dst.name}.part")
+    shutil.copy2(src, tmp)
+    os.replace(tmp, dst)
 
 
 def handle_ocr_result(result_pdf, mapping, dry_run=False):
@@ -295,14 +318,14 @@ def handle_ocr_result(result_pdf, mapping, dry_run=False):
         log(f"SKIP {result_pdf.name}: original folder gone: {original.parent}")
         return False
 
-    dest_pdf = original.with_suffix(".pdf")  # same name as original
+    dest_pdf = original.with_name(original.stem + OCR_PDF_SUFFIX)  # beside, never over it
     dest_txt = original.with_suffix(".txt")
     sidecars = gather_sidecars(result_pdf)
     txt_sidecar = next((s for s in sidecars if s.suffix.lower() == ".txt"), None)
 
     if dry_run:
         print(f"[dry] {result_pdf}")
-        print(f"      → replace {original}")
+        print(f"      → write   {dest_pdf}  (original untouched: {original.name})")
         if txt_sidecar:
             print(f"      → write   {dest_txt}  (from {txt_sidecar.name})")
         print(f"      → tags: -needs-ocr -ocr-queued +ocr-complete:green")
@@ -310,16 +333,16 @@ def handle_ocr_result(result_pdf, mapping, dry_run=False):
 
     OCR_PROCESSED.mkdir(parents=True, exist_ok=True)
 
-    # Replace original PDF with OCR'd version
-    shutil.copy2(result_pdf, dest_pdf)
+    # File the searchable copy and the text beside the original
+    file_without_loss(result_pdf, dest_pdf)
     if txt_sidecar:
-        shutil.copy2(txt_sidecar, dest_txt)
+        file_without_loss(txt_sidecar, dest_txt)
 
-    # Swap tags on the now-OCR'd file
-    remove_tag(dest_pdf, "needs-ocr")
-    remove_tag(dest_pdf, "ocr-queued")
-    remove_tag(dest_pdf, "ocr-processing")
-    add_tag(dest_pdf, "ocr-complete:green")
+    # Swap tags on the original
+    remove_tag(original, "needs-ocr")
+    remove_tag(original, "ocr-queued")
+    remove_tag(original, "ocr-processing")
+    add_tag(original, "ocr-complete:green")
 
     # Move processed result files out of the live results folder
     for src in [result_pdf] + sidecars:

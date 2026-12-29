@@ -95,6 +95,7 @@
 | spotlight-suggestions | 5 | ✗ | — | — | @built @note @verified |
 | tab-hunt | 2 | ✗ | — | ✓ | @built @hw-verified @untested |
 | tabgroups | 15 | ✗ | — | ✓ | @built @hw-verified @sim-verified @todo @untested |
+| tag-result-handler | 3 | ✗ | — | — | @built @sim-verified |
 | transcript-vault-email-analysis | 4 | ✓ | ~ partial | — | @code-verified @runtime-untested @runtime-verified @stock |
 | usb-port-revive | 14 | ✗ | — | ✓ | @built @hw-verified @todo @untested |
 | voicebox-speak-toggle | 9 | ✗ | — | — | @built @note @verified |
@@ -105,7 +106,7 @@
 | xcode-skills | 10 | ✗ | — | ✓ | @built @designed @hw-verified @sim-verified @todo @untested |
 
 ## Tally (computed)
-- Cards: 93
+- Cards: 94
 - Build-verified: 9
 - Runtime-verified: 11 full + 5 partial
 - **Hardware-verified: 49**  ·  hardware-untested: 0

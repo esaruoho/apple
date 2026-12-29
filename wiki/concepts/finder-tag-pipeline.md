@@ -33,7 +33,7 @@ This generalises: the same dispatch shape (tag → Syncthing inbox → Mac Mini 
 | `needs-ocr:red` | Tagged, not yet dispatched | User (Cmd-I / right-click / 🧰 menu / `/tag add`) |
 | `needs-ocr` + `ocr-queued:yellow` | In our local inbox, awaiting Mac Mini, OR Mac Mini has the `.job` in `worker-status/pending/` | `tag-watcher` (on dispatch) AND `tag-result-handler` (when worker-status/pending/ shows a job for it) |
 | `needs-ocr` + `ocr-processing:blue` | Mac Mini actively OCRing this file right now | `tag-result-handler` (heartbeat current_job match OR worker-status/processing/) |
-| `ocr-complete:green` | OCR'd version replaced the original; `.txt` sidecar dropped next to it | `tag-result-handler` (when `<basename>_ocr.pdf` appears in `ocr-results/`) |
+| `ocr-complete:green` | Searchable copy filed beside the original as `X_ocr.pdf`, text as `X.txt`. The original `X.pdf` is never written to (it was replaced until 2026-12-29) | `tag-result-handler` (when `<basename>_ocr.pdf` appears in `ocr-results/`) |
 | `ocr-failed:orange` | Mac Mini gave up (download_failed) — retryable | `tag-result-handler` (worker-status/failed/ or done/ with error:) |
 | `ocr-engine-failed:red` | GLM-OCR choked on content — same engine = same fail | `tag-retry-failed` (replaces ocr-failed for non-retryable engine errors) |
 

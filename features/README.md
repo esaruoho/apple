@@ -90,6 +90,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - [Live Spotlight-style suggestions in AppleBar](#spotlight-suggestions) — `spotlight-suggestions.feature`
 - [tab-hunt — walk every Safari tab on one site, one at a time, in front](#tab-hunt) — `tab-hunt.feature`
 - [tabgroups - see, untangle and edit Safari's Tab Groups](#tabgroups) — `tabgroups.feature`
+- [An OCR result is filed beside its original and nothing is lost](#tag-result-handler) — `tag-result-handler.feature`
 - [A conveyed video yields a readable transcript and its analyses](#transcript-vault-email-analysis) — `transcript-vault-email-analysis.feature`
 - [Recover a wedged USB-C port without losing the work on the machine](#usb-port-revive) — `usb-port-revive.feature`
 - [One button for "Claude talks to me" (server + speech together)](#voicebox-speak-toggle) — `voicebox-speak-toggle.feature`
@@ -1941,6 +1942,22 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 **How it does it:** **Source files:** `bin/tabgroup-ax.swift`
 
 **Grade:** @built ×14 · @hw-verified ×10 · @sim-verified ×2 · @todo ×1 · @untested ×2
+
+
+<a id="tag-result-handler"></a>
+## An OCR result is filed beside its original and nothing is lost
+
+`features/tag-result-handler.feature` · [session](tag-result-handler.session.md)
+
+**What it does:** Until 2026-12-29 this script copied the OCR version over the original PDF.
+
+**Behaviour (3 scenarios):**
+
+- The original PDF is never written to — `@built @sim-verified`
+- An older, different text is kept — `@built @sim-verified`
+- Convey's jobs are left to convey — `@built @sim-verified`
+
+**Grade:** @built ×3 · @sim-verified ×3
 
 
 <a id="transcript-vault-email-analysis"></a>

@@ -391,6 +391,7 @@ Regenerate: `python3 bin/gen-skill-indexes.py`
 `terminal-session-titles` — (no description) — `bin/terminal-session-titles`
 `test-latex2unicode` — (no description) — `bin/test-latex2unicode`
 `test-tabgroups` — (no description) — `bin/test-tabgroups`
+`test-tag-result-handler` — (no description) — `bin/test-tag-result-handler`
 `test-vault-tools.sh` — end-to-end smoke for the vault + apple ML toolchain. — `bin/test-vault-tools.sh`
 `test-wav-paths.py` — (no description) — `bin/test-wav-paths.py`
 `test-xcode-skills` — (no description) — `bin/test-xcode-skills`
