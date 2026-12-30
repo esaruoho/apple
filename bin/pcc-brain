@@ -1,73 +1,129 @@
 #!/usr/bin/env python3
-"""pcc-brain — Apple Foundation Model on Private Cloud Compute (`fm respond --model pcc`), as a brain.
+"""pcc-brain — ask Apple's Private Cloud Compute model (`fm --model pcc`): text, pictures, forms, chats.
 
 Contract (same as zbook-brain / mlx-brain, used by notes-process --llm and #pcc):
   question on stdin -> answer on stdout, exit 0; prints "route=pcc" on stderr.
   exit 75 = PCC unavailable/busy -> notes-process parks the note and retries.
-  Optional: --system TEXT (instructions), --timeout SECONDS.
-Also a plain CLI on the Mini:  echo "question" | pcc-brain     or    pcc-brain "question"
 
-WHY THE DETOUR (verified 2026-12-09): `fm --model pcc` refuses every context except Terminal.app —
-ssh, iTerm panes, `do shell script` and even a real iTerm window all get "Private Cloud Compute is not
-available in this context. Please use the Terminal app." It also refuses when stdin is a file. So this
-writes a .command script and `open -a Terminal`s it (LaunchServices, no Automation prompt); the prompt
-goes in as an ARGUMENT, the answer comes back through a file. Runs on the Mini (macOS 27).
+  pcc-brain "question"                          plain question (or on stdin)
+  pcc-brain --image a.jpg "what is this?"       one or more pictures (repeat --image)
+  pcc-brain --tool ocr --image page.png "..."   Apple's built-in ocr / barcode tools
+  pcc-brain --schema person.json "..."          answer as JSON in that shape (`fm schema object`)
+  pcc-brain --chat bench "..."                  keeps a named conversation going between calls
+  pcc-brain --quota                             how much PCC is used up
+
+Runs on the laptop and on the Mini. It only drops files into comms/queue/pcc-exp/ and waits.
+fm refuses every context except Terminal.app, so the Mini's "PCC Worker" iTerm pane opens one
+hidden Terminal for the job and closes it after. Until 2026-12-30 this script opened its own
+visible Terminal window per question, the pile-up that worker exists to prevent.
+REPORT-CARD >> convey/features/pcc-worker.feature
 """
 import argparse
 import os
 import re
-import subprocess
+import shutil
 import sys
 import time
 import uuid
 from pathlib import Path
 
-WORK = Path(os.environ.get('PCC_BRAIN_DIR', Path.home() / '.local/share/pcc-brain'))
-
-
-def q(path):
-    return "'" + str(path).replace("'", "'\\''") + "'"
+QUEUE = Path(os.environ.get('PCC_QUEUE', Path.home() / 'work/comms/queue/pcc-exp'))
+CHATS = Path(os.environ.get('PCC_CHATS', Path.home() / '.local/share/pcc-brain/chats'))
 
 
 def main():
-    ap = argparse.ArgumentParser()
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('question', nargs='*')
     ap.add_argument('--system', default='')
     ap.add_argument('--timeout', type=int, default=600)
+    ap.add_argument('--image', action='append', default=[], metavar='FILE')
+    ap.add_argument('--tool', action='append', default=[], choices=['ocr', 'barcode'])
+    ap.add_argument('--schema', metavar='FILE')
+    ap.add_argument('--chat', metavar='NAME')
+    ap.add_argument('--greedy', action='store_true')
+    ap.add_argument('--quota', action='store_true')
     a = ap.parse_args()
-    question = ' '.join(a.question).strip() or sys.stdin.read().strip()
+    question = 'quota' if a.quota else (' '.join(a.question).strip() or sys.stdin.read().strip())
     if not question:
         print('pcc-brain: empty question', file=sys.stderr)
         return 2
-    WORK.mkdir(parents=True, exist_ok=True)
-    rid = 'pcc-' + uuid.uuid4().hex[:10]
-    base = WORK / rid
-    Path(f'{base}.prompt').write_text(question)
-    Path(f'{base}.sys').write_text(a.system)
-    instr = f'-i "$(cat {q(f"{base}.sys")})" ' if a.system else ''
-    Path(f'{base}.command').write_text(
-        '#!/bin/zsh\n'
-        f'/usr/bin/fm respond --model pcc --no-stream {instr}"$(cat {q(f"{base}.prompt")})" '
-        f'> {q(f"{base}.out")} 2> {q(f"{base}.err")}\n'
-        f'echo $? > {q(f"{base}.done")}\n'
-        'exit\n')
-    os.chmod(f'{base}.command', 0o755)
-    subprocess.run(['open', '-a', 'Terminal', f'{base}.command'], check=True)
-    t = time.time()
-    done = Path(f'{base}.done')
+    for f in a.image + ([a.schema] if a.schema else []):
+        if not Path(f).is_file():
+            print(f'pcc-brain: no such file: {f}', file=sys.stderr)
+            return 2
+    if a.chat and not re.fullmatch(r'[A-Za-z0-9_-]+', a.chat):
+        print('pcc-brain: --chat takes letters, digits, - and _', file=sys.stderr)
+        return 2
+
+    QUEUE.mkdir(parents=True, exist_ok=True)
+    extra = bool(a.image or a.tool or a.schema or a.chat or a.greedy or a.quota)
+    rid = 'pcc-' + uuid.uuid4().hex[:10] + ('-args' if extra else '')
+    base = QUEUE / rid
+    lines, sent = [], []
+
+    def send(src, tag):
+        name = f'{rid}.{tag}{Path(src).suffix.lower()}'
+        shutil.copyfile(src, QUEUE / name)
+        sent.append(QUEUE / name)
+        return name
+
+    if a.quota:
+        lines.append('quota')
+    for n, f in enumerate(a.image, 1):
+        lines.append(f'image {send(f, f"image{n}")}')
+    lines += [f'tool {t}' for t in a.tool]
+    if a.schema:
+        lines.append(f'schema {send(a.schema, "schema")}')
+    if a.greedy:
+        lines.append('greedy')
+    memory = CHATS / f'{a.chat}.transcript' if a.chat else None
+    if memory:
+        if memory.exists():
+            lines.append(f'resume {send(memory, "resume")}')
+        lines.append('save-transcript')
+    if extra:
+        Path(f'{base}.args').write_text('\n'.join(lines) + '\n')
+    Path(f'{base}.sys').write_text(a.system or '\n')   # blank = no instructions; the worker needs the file
+    Path(f'{base}.prompt').write_text(question)        # last: this is what makes it a job
+
+    def clean():
+        # .prompt goes first and .done stays: on the laptop these deletions sync in any order, and
+        # a prompt without its .done would be answered a second time.
+        for ext in ('prompt', 'sys', 'args', 'out', 'err', 'transcript'):
+            Path(f'{base}.{ext}').unlink(missing_ok=True)
+        for f in sent:
+            f.unlink(missing_ok=True)
+
+    t, done = time.time(), Path(f'{base}.done')
     while not done.exists():
         if time.time() - t > a.timeout:
+            clean()
             print(f'pcc-brain: no answer after {a.timeout}s', file=sys.stderr)
             return 75
         time.sleep(1)
-    time.sleep(0.5)
-    strip = lambda s: re.sub(r'\x1b\[[0-9;]*m', '', s)
-    out = strip(Path(f'{base}.out').read_text(errors='replace')).strip()
-    err = strip(Path(f'{base}.err').read_text(errors='replace')).strip()
-    for ext in ('prompt', 'sys', 'command', 'out', 'err', 'done'):
-        Path(f'{base}.{ext}').unlink(missing_ok=True)
-    if not out or "not available" in err:
-        print(f'pcc-brain: {err[:300] or "empty answer"}', file=sys.stderr)
+    out_f, err_f = Path(f'{base}.out'), Path(f'{base}.err')
+    for _ in range(20):                                # .done can arrive before .out over Syncthing
+        if out_f.exists() and err_f.exists():
+            break
+        time.sleep(1)
+
+    def read(p):
+        return re.sub(r'\x1b\[[0-9;]*m', '', p.read_text(errors='replace')).strip() if p.exists() else ''
+    out, err, rc = read(out_f), read(err_f), done.read_text().strip()
+    if memory and rc == '0':
+        saved = Path(f'{base}.transcript')
+        for _ in range(20):
+            if saved.exists():
+                break
+            time.sleep(1)
+        if saved.exists():
+            memory.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(saved, memory)
+        else:
+            print('pcc-brain: answered, but the conversation was not saved', file=sys.stderr)
+    clean()
+    if rc != '0' or not out or 'not available' in err:
+        print(f'pcc-brain: {err[:600] or "empty answer"}', file=sys.stderr)
         return 75
     print(out)
     print('route=pcc', file=sys.stderr)
