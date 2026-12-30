@@ -87,19 +87,30 @@ Feature: Press a button, say "circle", a circle appears on the living-room Apple
   Scenario: `saytv go <name>` picks one of several Apple TVs (Control Centre exposes no readable name; first one is taken)
   @todo
   Scenario: a hardware button (Loupedeck / Stream Deck) runs `saytv go`
+  @built @hw-verified
+  Scenario: SayTV learns the Finnish it does not know, from Apple PCC on the Mini
+    # SayTVLearning.swift (SayTVMemory, SayTVTeacher) → ssh → bin/saytv-understand → bin/pcc-brain → convey/bin/pcc-worker
+    # Esa 2026-12-30: "if there is an error, it is logged so that we can fix it up and make it better next time.
+    # Ie make it selforganizing and selfimproving"; and "Sentences go to Apple. No problem."
+    # Only Finnish picture sentences with a word SayTV lacks are sent; shapes, flags and known words stay on the Mac.
+    Given "kaksi pupua pomppimassa trampoliinilla" has three words it does not know
+    Then it asks PCC, draws "two bunnies bouncing on a trampoline", and keeps the sentence and the words
+    And the words then work elsewhere: "kolme kissaa pomppimassa trampoliinilla" was read without asking
+    # 2026-12-30, typed: answer in 2 s (4 s when the PCC window is closed). Not yet tried by voice.
+  @built @hw-verified
+  Scenario: an error is written down, and mends itself when it can
+    # 2026-12-30: with the Mini made unreachable, "kolme pientä siiliä syömässä mustikoita" became "kolme pientä
+    # hedgehog syömässä blueberry" and the generator refused it (creationFailed). Logged: unknown-words,
+    # pcc-no-answer, picture-failed. After a normal restart SayTV asked again by itself, and the same sentence drew.
+    # Retry: at start and every 30 min, 3 tries, then `saytv learn` lists it under "Needs you".
+  @built @hw-verified
+  Scenario: `saytv learn` shows what it learned and what went wrong; `saytv fix "x" = "y"` settles it; `saytv forget x`
+    # a person's fix always wins over a learned answer. Files: ~/Library/Application Support/SayTV/ (learned.json, misses.jsonl ≤ 500 lines)
+  @built @sim-verified
+  Scenario: a misheard "piirrä" is learned when you say the sentence again properly within 30 s
+    # SayTVMemory.notUnderstood / drew; saytv-tests.swift. Only sentences starting almost like "piirrä" or "draw"
+    # are noted; other talk in the room is not written down.
+  @built @untested
+  Scenario: an answer that comes after 4 s redraws the picture if it is still on the screen
   @todo
-  Scenario: Finnish picture sentences are understood by Apple PCC, with the word list as the fallback
-    # Tried 2026-12-30 with 8 typed sentences (not a child's voice), convey/features/pcc-worker.feature queue on the Mini.
-    # "piirrä kolme pientä siiliä syömässä mustikoita"
-    #   word list today : "kolme pientä hedgehog syömässä blueberry"
-    #   PCC             : "three small hedgehogs eating blueberries"
-    #   on-device model : "Draw three small foxes eating blueberries"   (wrong animal)
-    # "piirrä paloauto ja iloinen koira kuskina"
-    #   word list today : "paloauto and happy dog kuskina"
-    #   PCC             : "a fire truck with a happy dog driving"
-    # PCC: 7 of 8 right ("Kiira kettu lumessa" became "Kiira the fox in the snow"; drop the misheard first word before asking).
-    # On-device model on the Mini: 5 of 8 (foxes for hedgehogs, an invented Finnish flag, "where are my socks" drawn).
-    # PCC answers in 0-2 s, but needs macOS 27 + Terminal.app, so only the Mini: the laptop (macOS 15) needs a fast
-    # link to it (Syncthing took 5 min 19 s) and a worker that is already open (a cold start costs several seconds).
-    # Shapes, colours and flags stay local and instant. The child's words would go to Apple's servers: Esa decides.
-    # PCC writes text only; the picture itself still comes from Image Playground.
+  Scenario: learned word endings ("kissaa" after "kolme" gives "three cat"): words are swapped one by one, without grammar

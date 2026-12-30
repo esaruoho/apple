@@ -37,8 +37,18 @@ The choice is remembered.
 Say "draw a fox in the snow" or "piirrä kettu lumessa" (or `saytv draw a fox in the snow`) and the Mac
 generates a picture with Apple's Image Playground, in a few seconds. It needs Apple Intelligence switched
 on, and the SayTV window in front. The generator reads English: Finnish picture words are swapped from a
-built-in list, so an unusual Finnish word may not draw. The picture stays on the Mac; a SayTV app on an
+built-in list, and SayTV learns the ones it lacks (next section). The picture stays on the Mac; a SayTV app on an
 Apple TV gets the words only.
+
+## It learns
+A Finnish picture sentence with a word SayTV does not know is sent to Apple's PCC model through the Mini. The
+answer comes in 2 to 4 seconds and is remembered, the sentence and each new word, so next time it needs nobody.
+Whatever goes wrong is logged: unknown words, a picture that failed, the Mini not answering, a "piirrä" it
+misheard. Unanswered sentences are asked again later. If the Mini is away, SayTV draws with the words it has.
+
+    saytv learn                        what it learned, what went wrong, what needs you
+    saytv fix "siiliä" = "hedgehog"    your word is final (a word or a whole sentence)
+    saytv forget siiliä
 
 ## Typing
 The line at the bottom of the Mac window takes the same words, typed, in English or Finnish. A shape or
@@ -83,6 +93,6 @@ Not yet run on a real Apple TV.
 
 `SayTVCore.swift` words → picture, flags, HTTP parsing (tested by `saytv-tests.swift`) ·
 `SayTVView.swift` the picture, the Mac's listening and its move to the TV screen ·
-`SayTVServer.swift` the listener · `SayTVApp.swift` the app for macOS and tvOS ·
+`SayTVLearning.swift` what it learns and logs · `SayTVServer.swift` the listener · `SayTVApp.swift` the app for macOS and tvOS ·
 `airplay.applescript` Screen Mirroring on/off · `build.sh` · `../bin/saytv` the command.
 `SayTV --render "red heart" out.png` draws one 1920×1080 frame to a file.

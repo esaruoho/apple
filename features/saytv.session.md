@@ -76,3 +76,11 @@ sometimes did nothing, sometimes fast, sometimes slow: make it fast and proper.
   wiki/entities/saytv.md, wiki/devices/AppleTV.md, .gitignore.
 - direct-push, no PR. Commits: `git log -- features/saytv.feature`.
 - Verified on the real Apple TV through AirPlay. The tvOS app has still not run on a TV.
+
+## 2026-12-30: it learns
+- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-convey/56b72b18-3a50-4a11-a42a-be721cab7668.jsonl
+- Resume: `claude --resume 56b72b18-3a50-4a11-a42a-be721cab7668`
+- Esa: "Can SayTv benefit from PCC??????", then "if there is an error, it is logged so thay we can fix it up and make
+  it better next time. Ie make it selforganizing and selfimproving", then "Sentences go to Apple. No problem."
+- Built: `saytv/SayTVLearning.swift`, `bin/saytv-understand`, `saytv learn|fix|forget`. Commit c287c6c8, direct push, no PR.
+  The PCC queue was sped up for it (`bin/pcc-brain`; convey df36b0637).

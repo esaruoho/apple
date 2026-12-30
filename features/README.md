@@ -1749,7 +1749,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 
 `features/saytv.feature` · [session](saytv.session.md)
 
-**Behaviour (26 scenarios):**
+**Behaviour (31 scenarios):**
 
 - one command puts SayTV on the Apple TV — `@built @hw-verified`
 - `saytv off` takes it off the TV — `@built @hw-verified`
@@ -1776,9 +1776,14 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - a generated picture also reaches the SayTV app on an Apple TV (only its words are sent) — `@todo`
 - `saytv go <name>` picks one of several Apple TVs (Control Centre exposes no readable name; first one is taken) — `@todo`
 - a hardware button (Loupedeck / Stream Deck) runs `saytv go` — `@todo`
-- Finnish picture sentences are understood by Apple PCC, with the word list as the fallback — `@todo`
+- SayTV learns the Finnish it does not know, from Apple PCC on the Mini — `@built @hw-verified`
+- an error is written down, and mends itself when it can — `@built @hw-verified`
+- `saytv learn` shows what it learned and what went wrong; `saytv fix "x" = "y"` settles it; `saytv forget x` — `@built @hw-verified`
+- a misheard "piirrä" is learned when you say the sentence again properly within 30 s — `@built @sim-verified`
+- an answer that comes after 4 s redraws the picture if it is still on the screen — `@built @untested`
+- learned word endings ("kissaa" after "kolme" gives "three cat"): words are swapped one by one, without grammar — `@todo`
 
-**Grade:** @built ×22 · @hw-verified ×10 · @sim-verified ×8 · @todo ×4 · @untested ×4
+**Grade:** @built ×27 · @hw-verified ×13 · @sim-verified ×9 · @todo ×4 · @untested ×5
 
 
 <a id="screen-audio-record"></a>
