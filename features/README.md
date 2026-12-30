@@ -1749,7 +1749,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 
 `features/saytv.feature` · [session](saytv.session.md)
 
-**Behaviour (25 scenarios):**
+**Behaviour (26 scenarios):**
 
 - one command puts SayTV on the Apple TV — `@built @hw-verified`
 - `saytv off` takes it off the TV — `@built @hw-verified`
@@ -1776,8 +1776,9 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - a generated picture also reaches the SayTV app on an Apple TV (only its words are sent) — `@todo`
 - `saytv go <name>` picks one of several Apple TVs (Control Centre exposes no readable name; first one is taken) — `@todo`
 - a hardware button (Loupedeck / Stream Deck) runs `saytv go` — `@todo`
+- Finnish picture sentences are understood by Apple PCC, with the word list as the fallback — `@todo`
 
-**Grade:** @built ×22 · @hw-verified ×10 · @sim-verified ×8 · @todo ×3 · @untested ×4
+**Grade:** @built ×22 · @hw-verified ×10 · @sim-verified ×8 · @todo ×4 · @untested ×4
 
 
 <a id="screen-audio-record"></a>
