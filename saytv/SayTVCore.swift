@@ -205,10 +205,17 @@ struct SayState: Equatable {
         ("lappi", "Lapland"), ("lapi", "Lapland"),
     ]
 
-    /// A picture prompt in English: Finnish words it knows are swapped, the rest are kept.
-    static func englishPrompt(_ prompt: String) -> (text: String, changed: Bool) {
+    /// Words and "piirrä" mishearings SayTV has learned since it was built (SayTVLearning.swift fills these).
+    nonisolated(unsafe) static var learnedWords: [String: String] = [:]
+    nonisolated(unsafe) static var learnedDrawWords: Set<String> = []
+
+    /// A picture prompt in English: Finnish words it knows are swapped, the rest are kept and
+    /// listed in `unknown` (for a Finnish sentence those are the words it still has to learn).
+    static func englishPrompt(_ prompt: String) -> (text: String, changed: Bool, unknown: [String]) {
         var changed = false
+        var unknown: [String] = []
         let out = words(prompt).map { w -> String in
+            if let l = learnedWords[w] { changed = true; return l }
             if SayColor(rawValue: w) != nil || englishShapeWords.contains(w) { return w }
             if let c = SayColor.named(w) { changed = true; return c.rawValue }
             if let s = SayShape.named(w) { changed = true; return s.rawValue }
@@ -216,9 +223,10 @@ struct SayState: Equatable {
                 .filter { w == $0.0 || ($0.0.count >= 4 && w.hasPrefix($0.0) && w.count <= $0.0.count + 6) }
                 .max { $0.0.count < $1.0.count }
             if let hit { changed = true; return hit.1 }
+            unknown.append(w)
             return w
         }
-        return (out.joined(separator: " "), changed)
+        return (out.joined(separator: " "), changed, unknown)
     }
 
     private static let englishShapeWords: Set<String> = ["circle", "circles", "round", "ball", "dot", "square", "squares", "box",
@@ -230,7 +238,7 @@ struct SayState: Equatable {
 
     private static func drawIndex(_ w: [String]) -> Int? {
         if let i = w.lastIndex(where: { drawWords.contains($0) }) { return i }
-        if let first = w.first, drawMishearings.contains(first) { return 0 }
+        if let first = w.first, drawMishearings.contains(first) || learnedDrawWords.contains(first) { return 0 }
         return nil
     }
 

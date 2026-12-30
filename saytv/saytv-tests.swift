@@ -111,6 +111,43 @@ func check(_ cond: Bool, _ name: String) {
         check(SayHTTP.handle("GET /nope HTTP/1.1\r\n\r\n", state: &t).0.hasPrefix("HTTP/1.1 404"), "HTTP: unknown path is 404")
         check(SayState().json.contains("\"shape\":null"), "JSON: empty screen is null")
 
+        // learning
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("saytv-test-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        var mem = SayTVMemory(folder: dir)
+        let hedgehogs = "kolme pientä siiliä syömässä mustikoita"
+        if case .needsHelp(_, let unknown) = mem.read(hedgehogs) { check(unknown.contains("syömässä") && !unknown.contains("siiliä"), "learning: names only the words it lacks") }
+        else { check(false, "learning: a Finnish sentence with unknown words asks for help") }
+        check(mem.read("fox on a bicycle") == .ready("fox on a bicycle"), "learning: an English sentence never asks")
+        check(mem.read("kettu") == .ready("fox"), "learning: a known word never asks")
+        mem.couldNotAsk(hedgehogs)
+        check(mem.toRetry == [hedgehogs], "learning: no answer → waits to be asked again")
+        let new = mem.remember(hedgehogs, .init(english: "three small hedgehogs eating blueberries",
+            words: [.init(finnish: "syömässä", english: "eating"), .init(finnish: "siiliä", english: "WRONG"), .init(finnish: "kissa", english: "cat")]))
+        check(new == ["syömässä"], "learning: takes only words that were said and unknown")
+        check(mem.toRetry.isEmpty, "learning: answered → no longer waiting")
+        mem = SayTVMemory(folder: dir)
+        check(mem.read("Kolme pientä siiliä, syömässä mustikoita!") == .ready("three small hedgehogs eating blueberries"), "learning: remembered after a restart, however it is punctuated")
+        check(mem.read("kissa syömässä") == .ready("cat eating"), "learning: a learned word works in another sentence")
+        mem.fix("syömässä", "munching")
+        check(mem.read("kissa syömässä") == .ready("cat munching"), "learning: a person's fix wins")
+        check(mem.forget("syömässä") && mem.read("kissa syömässä") != .ready("cat munching"), "learning: forget")
+        for _ in 0..<SayTVMemory.maxAsks { mem.couldNotAsk("outo sana") }
+        check(mem.toRetry.isEmpty && mem.report.contains("Needs you"), "learning: after three tries it is left for a person")
+        let t0 = Date()
+        check(SayState.imagePrompt("Pierrä kettu lumessa") == nil, "learning: \"pierrä\" is not known at first")
+        mem.notUnderstood("Pierrä kettu lumessa", now: t0)
+        check(mem.drew("kettu lumessa", now: t0.addingTimeInterval(8)) == "pierrä", "learning: said again properly → the misheard word is learned")
+        check(SayState.imagePrompt("Pierrä kettu lumessa") == "kettu lumessa", "learning: …and draws from then on")
+        mem.notUnderstood("Pihalla on kylmä", now: t0)
+        check(mem.drew("on kylmä", now: t0.addingTimeInterval(5)) == nil, "learning: ordinary talk teaches nothing")
+        check(!mem.missLines().contains { $0.contains("ihalla") }, "learning: ordinary talk is not written down")
+        for i in 0..<(SayTVMemory.maxMissLines + 20) where i % 1 == 0 { mem.miss("x", "\(i)") }
+        check(mem.missLines().count == SayTVMemory.maxMissLines, "learning: the log cannot grow without end")
+        try? "not json".write(to: dir.appendingPathComponent("learned.json"), atomically: true, encoding: .utf8)
+        _ = SayTVMemory(folder: dir)
+        check(((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []).contains { $0.hasPrefix("learned-unreadable") }, "learning: a damaged memory file is set aside, not overwritten")
+
         print(failures == 0 ? "all passed" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)
     }

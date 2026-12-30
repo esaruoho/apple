@@ -1,0 +1,32 @@
+#!/usr/bin/env python3
+"""saytv-understand — a Finnish picture request on stdin -> JSON: what to draw, in English.
+
+Runs on the Mini; SayTV.app on the Mac calls it over ssh when its own word list is not enough
+(saytv/SayTVLearning.swift). Asks Apple's PCC model through bin/pcc-brain. The sentence travels on
+stdin only, never inside a command line. Exit code and error text are pcc-brain's own.
+Card: features/saytv.feature
+"""
+import os, subprocess, sys, tempfile, json
+from pathlib import Path
+
+SYSTEM = ('You help a drawing screen. A person, often a small child, asked in Finnish for a picture. The text comes from '
+          'speech recognition and can be misheard; repair obvious mistakes. english: a short English description of the '
+          'picture, keeping every animal, thing, colour, count and action, adding nothing. words: every Finnish word of the '
+          'text exactly as written, with its English meaning in this sentence.')
+WORD = {"title": "Word", "type": "object", "additionalProperties": False, "x-order": ["finnish", "english"],
+        "required": ["finnish", "english"], "properties": {"finnish": {"type": "string"}, "english": {"type": "string"}}}
+SCHEMA = {"title": "Picture", "type": "object", "additionalProperties": False, "x-order": ["english", "words"],
+          "required": ["english", "words"],
+          "properties": {"english": {"type": "string"}, "words": {"type": "array", "items": {"$ref": "#/$defs/Word"}}},
+          "$defs": {"Word": WORD}}
+
+text = sys.stdin.read().strip()
+if not text:
+    sys.exit("saytv-understand: nothing on stdin")
+with tempfile.TemporaryDirectory() as d:
+    f = Path(d) / "schema.json"
+    f.write_text(json.dumps(SCHEMA))
+    brain = Path(os.path.realpath(__file__)).parent / "pcc-brain"
+    r = subprocess.run([sys.executable, str(brain), "--timeout", "40", "--greedy", "--system", SYSTEM, "--schema", str(f)],
+                       input=text, text=True)
+sys.exit(r.returncode)

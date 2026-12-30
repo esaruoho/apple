@@ -15,6 +15,8 @@ final class SayTVMac {
     private let relay = SayTVRelay()
     private let ear: ContinuousDictation
     private var paintJob: Task<Void, Never>?
+    private let memory = SayTVMemory()
+    private var retryTimer: Timer?
 
     init(model: SayTVModel) {
         self.model = model
@@ -34,6 +36,8 @@ final class SayTVMac {
         relay.start()
         startListening()
         watchScreens()
+        retryWaiting()
+        retryTimer = Timer.scheduledTimer(withTimeInterval: 1800, repeats: true) { [weak self] _ in self?.retryWaiting() }
     }
 
     // MARK: listening
@@ -81,6 +85,7 @@ final class SayTVMac {
             if let wanted = SayState.languageSwitch(text), wanted != language {
                 self.ear.setLanguage(wanted)       // "Finnish" said in English, "englanti" said in Finnish
             }
+            if !understood { self.memory.notUnderstood(text) }     // "piirrä" misheard? ordinary talk is not kept
             return understood                      // false → the same audio is tried in the other language
         }
         ear.start()
@@ -106,21 +111,103 @@ final class SayTVMac {
         model.image = nil
         model.pictureProblem = nil
         paintJob?.cancel()
+        if let word = memory.drew(prompt) { log("learned: “\(word)” also means “piirrä”") }
         paintJob = Task { @MainActor [weak self] in
             guard let self else { return }
-            do {
-                let english = SayState.englishPrompt(prompt)      // the generator reads English
-                if english.changed { self.log("picture words in English: “\(english.text)”") }
-                let image = try await SayTVPainter.paint(english.text)
-                if self.model.state.picture == prompt { withAnimation(.easeOut(duration: 0.6)) { self.model.image = image } }
-            } catch is CancellationError {
-            } catch {
-                if self.model.state.picture == prompt { self.model.pictureProblem = SayTVPainter.explain(error) }
+            switch self.memory.read(prompt) {
+            case .ready(let english):
+                if english != prompt { self.log("picture words in English: “\(english)”") }
+                await self.paint(english, for: prompt)
+            case .needsHelp(let best, let unknown):
+                self.log("does not know: \(unknown.joined(separator: ", ")) → asking PCC")
+                self.memory.miss("unknown-words", prompt, unknown.joined(separator: ", "))
+                let question = Task { @MainActor in await self.learn(prompt) }     // goes on even if you ask for something else
+                let quick = await Self.within(seconds: 4, question)
+                if let quick { await self.paint(quick, for: prompt); return }
+                // Too slow, or no answer: draw what the word list makes of it now…
+                await self.paint(best, for: prompt)
+                // …and draw it again, properly, if the answer still comes while it is on the screen.
+                if let late = await question.value, late != best, !Task.isCancelled, self.model.state.picture == prompt {
+                    self.log("better words arrived, drawing again: “\(late)”")
+                    await self.paint(late, for: prompt)
+                }
             }
         }
     }
 
+    @MainActor private func paint(_ english: String, for prompt: String) async {
+        do {
+            let image = try await SayTVPainter.paint(english)
+            if model.state.picture == prompt {
+                model.pictureProblem = nil
+                withAnimation(.easeOut(duration: 0.6)) { model.image = image }
+            }
+        } catch is CancellationError {
+        } catch {
+            guard !Task.isCancelled else { return }
+            log("could not draw “\(english)”: \(error)")
+            memory.miss("picture-failed", prompt, "\(english): \(error)")
+            if model.state.picture == prompt, model.image == nil { model.pictureProblem = SayTVPainter.explain(error) }
+        }
+    }
+
+    // MARK: learning (SayTVLearning.swift)
+
+    private var asking: Set<String> = []
+
+    /// Ask PCC what a sentence means and remember it. Nil when there was no answer; that is logged
+    /// and the sentence waits for the next try.
+    @MainActor private func learn(_ prompt: String) async -> String? {
+        let key = SayTVMemory.key(prompt)
+        guard asking.insert(key).inserted else { return nil }
+        defer { asking.remove(key) }
+        do {
+            let answer = try await SayTVTeacher.ask(prompt)
+            let new = memory.remember(prompt, answer)
+            log("learned “\(prompt)” = “\(answer.english)”" + (new.isEmpty ? "" : " · new words: " + new.joined(separator: ", ")))
+            return answer.english
+        } catch {
+            let why = (error as? SayTVTeacher.Failed)?.why ?? "\(error)"
+            log("PCC did not answer: \(why)")
+            memory.miss("pcc-no-answer", prompt, why)
+            memory.couldNotAsk(prompt)
+            return nil
+        }
+    }
+
+    /// Ask again about what is still waiting, one at a time; stop at the first failure (the Mini is away).
+    private func retryWaiting() {
+        Task { @MainActor [weak self] in
+            for prompt in self?.memory.toRetry ?? [] {
+                guard let self, await self.learn(prompt) != nil else { return }
+            }
+        }
+    }
+
+    /// The task's value if it is there in time, else nil. The task itself keeps running.
+    private static func within(seconds: Double, _ task: Task<String?, Never>) async -> String? {
+        await withCheckedContinuation { (done: CheckedContinuation<String?, Never>) in
+            let once = Once(done)
+            Task { once.resume(await task.value) }
+            Task { try? await Task.sleep(nanoseconds: UInt64(seconds * 1e9)); once.resume(nil) }
+        }
+    }
+
+    private final class Once: @unchecked Sendable {
+        private let lock = NSLock()
+        private var waiting: CheckedContinuation<String?, Never>?
+        init(_ c: CheckedContinuation<String?, Never>) { waiting = c }
+        func resume(_ value: String?) {
+            lock.lock(); let c = waiting; waiting = nil; lock.unlock()
+            c?.resume(returning: value)
+        }
+    }
+
     // MARK: HTTP routes of the Mac app (bin/saytv)
+
+    private static func json(_ o: [String: String]) -> String {
+        (try? JSONSerialization.data(withJSONObject: o)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+    }
 
     private func route(_ raw: String) -> String? {
         guard let req = SayHTTP.parse(raw) else { return nil }
@@ -147,6 +234,17 @@ final class SayTVMac {
         case "/log":
             let lines = events.map { "\"" + $0.replacingOccurrences(of: "\\", with: "").replacingOccurrences(of: "\"", with: "'") + "\"" }
             return SayHTTP.response("{\"log\":[" + lines.joined(separator: ",") + "]}")
+        case "/learned":
+            return SayHTTP.response(Self.json(["report": memory.report]))
+        case "/fix":
+            guard let from = req.query["from"], let to = req.query["to"], !SayTVMemory.key(from).isEmpty, !to.isEmpty
+            else { return SayHTTP.response("{\"error\":\"needs from and to\"}") }
+            memory.fix(from, to)
+            log("fixed by you: “\(from)” = “\(to)”")
+            return SayHTTP.response(Self.json(["fixed": SayTVMemory.key(from), "to": to]))
+        case "/forget":
+            let gone = memory.forget(req.query["what"] ?? "")
+            return SayHTTP.response("{\"forgotten\":\(gone)}")
         case "/lang":
             if let code = req.query["set"] { ear.setLanguage(code) }
             return SayHTTP.response("{\"language\":\"\(ear.active)\"}")

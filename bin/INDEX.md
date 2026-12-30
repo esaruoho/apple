@@ -341,6 +341,7 @@ Regenerate: `python3 bin/gen-skill-indexes.py`
 `sal-transcribe-youtube.sh` — submits the 16 Sal YouTube interviews to whisp — `bin/sal-transcribe-youtube.sh`
 `say-karaoke` — speak text + emit each word's char range as spoken (karaoke highlight). — `bin/say-karaoke`
 `saytv` — (no description) — `bin/saytv`
+`saytv-understand` — (no description) — `bin/saytv-understand`
 `schedule-ping` — (no description) — `bin/schedule-ping`
 `screen-audio-record` — (no description) — `bin/screen-audio-record`
 `screen-frame-minus-toolbox` — screen-frame-minus-toolbox <screen-index> — `bin/screen-frame-minus-toolbox`

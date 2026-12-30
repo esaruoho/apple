@@ -84,7 +84,12 @@ def main():
     if extra:
         Path(f'{base}.args').write_text('\n'.join(lines) + '\n')
     Path(f'{base}.sys').write_text(a.system or '\n')   # blank = no instructions; the worker needs the file
-    Path(f'{base}.prompt').write_text(question)        # last: this is what makes it a job
+    # Last: this is what makes it a job. Written whole and renamed, and dated 10 s back, so the
+    # worker need not wait its 3 s for "is this file still arriving?".
+    tmp = Path(f'{base}.prompt.tmp')
+    tmp.write_text(question)
+    os.utime(tmp, (time.time() - 10,) * 2)
+    os.replace(tmp, f'{base}.prompt')
 
     def clean():
         # .prompt goes first and .done stays: on the laptop these deletions sync in any order, and
@@ -100,7 +105,7 @@ def main():
             clean()
             print(f'pcc-brain: no answer after {a.timeout}s', file=sys.stderr)
             return 75
-        time.sleep(1)
+        time.sleep(0.2)
     out_f, err_f = Path(f'{base}.out'), Path(f'{base}.err')
     for _ in range(20):                                # .done can arrive before .out over Syncthing
         if out_f.exists() and err_f.exists():

@@ -8,12 +8,12 @@
 set -e
 cd "$(dirname "$0")"
 SRC="SayTVCore.swift SayTVServer.swift SayTVModel.swift SayTVView.swift SayTVApp.swift ../shared/SupportHelp.swift"
-MACSRC="$SRC SayTVMac.swift ../shared/ContinuousDictation.swift"
+MACSRC="$SRC SayTVLearning.swift SayTVMac.swift ../shared/ContinuousDictation.swift"
 BUNDLE_ID="org.esaruoho.saytv"
 
 echo "==> Core tests..."
 TESTBIN="$(mktemp -d)/saytv-tests"
-xcrun swiftc -parse-as-library SayTVCore.swift saytv-tests.swift -o "$TESTBIN"
+xcrun swiftc -parse-as-library SayTVCore.swift SayTVLearning.swift saytv-tests.swift -o "$TESTBIN"
 "$TESTBIN" || { echo "!! Core tests failed, not building."; exit 1; }
 
 echo "==> SayTV.app (Mac)..."
