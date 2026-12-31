@@ -953,6 +953,14 @@ def fm_research(question, thread_context, attachments="", tries=6, wiki_ctx="", 
                 if not lans or _has_leak(lans):
                     continue
                 for h, bodytxt in _sections(lans).items():
+                    # REPORT-CARD >> convey/features/mentor-crosslinks.feature
+                    # The same source check as the gateway leg (it was missing here, so a local brain could
+                    # mail an invented quotation). On the last round the unverified words are taken out.
+                    from convey.voice_grounding import voice_section_supported, without_unverified
+                    if not voice_section_supported(h, bodytxt):
+                        if lattempt < LOCAL_LEG_ROUNDS:
+                            why.append("ungrounded voice section: "+h); continue
+                        bodytxt = without_unverified(h, bodytxt)
                     if h not in have and _substantive(h, bodytxt):
                         have[h] = bodytxt; from_local.append(h); completion_models[h] = _lu
                 miss = [h for h in required if h not in have]
@@ -983,6 +991,18 @@ def fm_research(question, thread_context, attachments="", tries=6, wiki_ctx="", 
     # unseen, a later poll retries it, and the gateway that was 429/502-ing gets a chance to recover.
     # Silence that self-heals beats a polite failure in the inbox (2026-08-12).
     return (REQUEUE_FAILED + "\x00" + " | ".join(why[-3:]) if why else REQUEUE_FAILED, used)
+
+def keep_connections(answer, model=""):
+    """After a mail is SENT: keep where a voice joined its own words to somebody else's.
+    REPORT-CARD >> convey/features/mentor-crosslinks.feature. Never raises."""
+    try:
+        from convey import crosslinks
+        from convey.voice_grounding import TONE_NAMES
+        for m in re.finditer(r"(?ms)^#{1,3}\s+(.+?)\s*$\n(.*?)(?=^#{1,3}\s|\Z)", answer or ""):
+            if m[1] in TONE_NAMES:
+                crosslinks.keep(TONE_NAMES[m[1]], m[2], "mail", str(model))
+    except Exception as exc:
+        print(f"      connections not kept: {exc}", flush=True)
 
 # The common researcher covers direct emails, material, model fallbacks and mosaics.
 fm_research = mail_language.guard_research(fm_research, _rewrite_report_language, REQUEUE_FAILED)
@@ -2751,6 +2771,7 @@ def poll_once(verbose=True):
             try:
                 send_inbox_reply(k, mid, reply)
                 replied_add(mid, m.get("thread_id"), full.get("subject",""), state="answered")
+                keep_connections(answer, used)
             except Exception as e:
                 debug_log("reply-send-error", mid, full.get("subject","(no subject)"),
                           question=question, answer=reply.get("text",""), note=str(e))
@@ -3169,6 +3190,7 @@ def compose_and_send(to, subject, body_text, source="", label="", verbose=True, 
         except Exception as e:
             # Send succeeded. Do not invite a duplicate send; pending means unconfirmed.
             if verbose: print(f"  sent, but analysis receipt update failed: {e}")
+    keep_connections(answer, used)
     return True, used
 
 
