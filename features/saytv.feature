@@ -117,11 +117,14 @@ Feature: Press a button, say "circle", a circle appears on the living-room Apple
   @built @untested
   Scenario: SayTV on the iPhone, as a Shortcut that asks PCC by itself (no Mac, no Mini)
     # bin/build-saytv-iphone-shortcut.py → shortcuts/iphone/SayTV.shortcut (git-ignored; signed on the Mini, macOS 27)
-    # Dictate Text (fi-FI) → Use Model (Private Cloud Compute) → Create Image → Quick Look
+    # Suomi / English? → Dictate Text → Use Model (Private Cloud Compute) → Create Image → Quick Look
     # Verified 2026-12-31: it signs; the same question answered 3 of 3 sentences right on PCC on the Mini.
     # Verified on the phone: importing it. Not yet seen: a finished picture from a spoken sentence.
     # 2026-12-31 on the iPhone (iOS 27): the import PREVIEW shows Create Image as "Unknown Action". Ignore it: tap Add Shortcut,
     # and the editor shows all four steps properly (Esa's screenshot, 14.12). App name is stored as "Playground", as the phone does.
+    # Esa, 2026-12-31: "i say Blueberry strawberry raspberry and it thinks it is rosberg": dictation was fixed to Finnish.
+    # Now it asks Suomi or English first. New question tested as text on PCC: 5 of 6 right; "blueberry strawberry rosberg"
+    # still gave "a rose", so the cure is hearing it in the right language, not repairing it. The menu is not yet tried on the phone.
     # It does not learn and does not share learned.json with the Mac.
   @todo
   Scenario: a real SayTV iPhone app over TestFlight

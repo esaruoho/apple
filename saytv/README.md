@@ -79,7 +79,7 @@ Apple offers no command for that).
 ## On the iPhone
 
 `bin/build-saytv-iphone-shortcut.py` makes `shortcuts/iphone/SayTV.shortcut`. Open it on the phone, add it, run it,
-say "piirrä kettu lumessa". The phone hears it, Private Cloud Compute turns it into English, Image Playground draws it.
+pick Suomi or English, say "piirrä kettu lumessa". The phone hears it, Private Cloud Compute turns it into English, Image Playground draws it.
 No Mac is needed. The import preview may say "Unknown Action"; add it anyway, it is fine once added. It draws pictures only (no shapes or flags) and does not learn.
 
 ## The other route: an app on the Apple TV itself

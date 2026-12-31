@@ -90,3 +90,5 @@ sometimes did nothing, sometimes fast, sometimes slow: make it fast and proper.
 - Esa: "Can u TestFlight this to this iPhone so i can try SayTV with PCC"
 - TestFlight is not possible on the free Personal Team, so the iPhone got a Shortcut that uses PCC directly.
 - Files: `bin/build-saytv-iphone-shortcut.py`, readme, card. Direct push, no PR. Not yet run on the phone.
+- Tried on the phone the same day. Esa: "But i say Blueberry strawberry raspberry and it thinks it is rosberg".
+  Dictation was Finnish only; the shortcut now asks Suomi or English first.
