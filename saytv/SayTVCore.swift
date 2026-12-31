@@ -88,7 +88,46 @@ enum SayFlag {
     ]
 }
 
+/// The visual story "This is planet Earth" (saytv/stories/earth): ten scenes, each opened by a word.
+/// On the Mac the story is a web page shown in the window; these words steer it.
+enum SayStory {
+    static let sceneCount = 10
+    /// Words that open a scene whenever they are heard.
+    static let words: [String: Int] = [
+        "earth": 0, "planet": 0, "world": 0, "globe": 0, "story": 0, "maapallo": 0, "maailma": 0, "planeetta": 0, "tarina": 0,
+        "atmosphere": 1, "air": 1, "sky": 1, "ilmakehä": 1, "ilma": 1, "taivas": 1,
+        "rain": 2, "raining": 2, "rains": 2, "water": 2, "sade": 2, "sataa": 2, "vesi": 2, "vettä": 2,
+        "cloud": 3, "clouds": 3, "storm": 3, "pilvi": 3, "pilvet": 3, "myrsky": 3,
+        "lightning": 4, "thunder": 4, "bolt": 4, "bolts": 4, "salama": 4, "salamat": 4, "ukkonen": 4,
+        "measured": 5, "measure": 5, "measurements": 5, "mitattu": 5, "mittaus": 5,
+        "electricity": 6, "engineer": 6, "telephone": 6, "radio": 6, "sähkö": 6, "insinööri": 6, "puhelin": 6,
+        "earthquake": 7, "earthquakes": 7, "veins": 7, "vein": 7, "dowsing": 7, "underground": 7,
+        "maanjäristys": 7, "vesisuoni": 7, "vesisuonet": 7, "suoni": 7, "taikavarpu": 7, "varpu": 7,
+        "drop": 8, "droplet": 8, "raindrop": 8, "voltage": 8, "pisara": 8, "tippa": 8, "jännite": 8,
+        "swirl": 9, "vortex": 9, "whirlpool": 9, "stir": 9, "spin": 9, "glass": 9,
+        "pyörre": 9, "pyöritä": 9, "sekoita": 9, "lasi": 9,
+    ]
+    /// Words that mean a scene only while the story is on the screen (otherwise "Suomi" is a flag).
+    static let insideWords: [String: Int] = ["finland": 5, "suomi": 5, "finnish": 5, "finish": 5, "suomessa": 5, "suomen": 5]
+    static let stems: [(String, Int)] = [
+        ("maapallo", 0), ("ilmakehä", 1), ("satee", 2), ("pilve", 3), ("salam", 4), ("ukkos", 4),
+        ("sähkö", 6), ("maanjäristy", 7), ("vesisuon", 7), ("pisar", 8), ("pyörte", 9), ("pyörre", 9),
+    ]
+    static let nextWords: Set<String> = ["next", "forward", "onward", "seuraava", "eteenpäin", "jatka"]
+    static let backWords: Set<String> = ["back", "previous", "takaisin", "edellinen"]
+
+    /// The scene a word asks for (nil: none). `inside` is true while the story is on screen.
+    static func scene(for w: String, inside: Bool) -> Int? {
+        if let s = words[w] ?? stems.first(where: { w.hasPrefix($0.0) })?.1 { return s }
+        return inside ? insideWords[w] : nil
+    }
+}
+
 struct SayState: Equatable {
+    /// The scene of the story on screen, or nil when the canvas shows a shape, flag or picture.
+    var scene: Int? = nil
+    /// Counts the stirs asked for in the last scene, so that saying "swirl" again stirs again.
+    var stirs = 0
     var shape: SayShape? = nil
     /// A flag emoji shown instead of a shape, or nil.
     var flag: String? = nil
@@ -112,15 +151,21 @@ struct SayState: Equatable {
         var next = self
         var understood = false
         var lastColorAt = -9                       // where in the sentence the last colour word was
+        let asksForPicture = SayState.wantsMore(text)   // "draw a cloud" is a picture, not the cloud scene
         for (i, w) in words.enumerated() {
+            if !asksForPicture, let s = SayStory.scene(for: w, inside: next.scene != nil) {
+                next.scene = s
+                next.shape = nil; next.flag = nil; next.picture = nil
+                understood = true; continue
+            }
             // "sinipunainen": two colours in one word
             if w.hasPrefix("sinipunai") || w.hasPrefix("punasini") {
                 next.color = w.hasPrefix("sini") ? .blue : .red
                 next.color2 = w.hasPrefix("sini") ? .red : .blue
                 lastColorAt = i; understood = true; continue
             }
-            if let s = SayShape.named(w) { next.shape = s; next.flag = nil; next.picture = nil; understood = true }
-            else if let f = SayFlag.words[w] { next.flag = f; next.shape = nil; next.picture = nil; understood = true }
+            if let s = SayShape.named(w) { next.shape = s; next.flag = nil; next.picture = nil; next.scene = nil; understood = true }
+            else if let f = SayFlag.words[w] { next.flag = f; next.shape = nil; next.picture = nil; next.scene = nil; understood = true }
             else if let c = SayColor.named(w) {
                 // "blue and red", "sininen ja punainen": the second colour joins the first
                 let joined = i >= 2 && lastColorAt == i - 2 && SayState.joiners.contains(words[i - 1])
@@ -128,11 +173,12 @@ struct SayState: Equatable {
                 lastColorAt = i
                 understood = true
             }
-            else if SayState.clearWords.contains(w) { next.shape = nil; next.flag = nil; next.picture = nil; understood = true }
+            else if SayState.clearWords.contains(w) { next.shape = nil; next.flag = nil; next.picture = nil; next.scene = nil; understood = true }
         }
         guard understood else { return false }
         next.heard = words.joined(separator: " ")
         let changed = next.shape != shape || next.color != color || next.color2 != color2 || next.flag != flag || next.picture != picture
+            || next.scene != scene
         self = next
         return changed
     }
@@ -148,10 +194,31 @@ struct SayState: Equatable {
     /// applies a transcript only when THIS list changed, so one language's old words
     /// cannot overwrite what the other language just heard.
     static func understood(_ text: String) -> [String] {
-        words(text).filter { SayShape.named($0) != nil || SayColor.named($0) != nil || SayFlag.words[$0] != nil || clearWords.contains($0) }
+        words(text).filter { SayShape.named($0) != nil || SayColor.named($0) != nil || SayFlag.words[$0] != nil || clearWords.contains($0)
+            || SayStory.scene(for: $0, inside: false) != nil }
     }
 
-    var isEmpty: Bool { shape == nil && flag == nil && picture == nil }
+    var isEmpty: Bool { shape == nil && flag == nil && picture == nil && scene == nil }
+
+    /// Once per finished sentence (never on a growing partial transcript, which is applied again
+    /// and again): "next" / "back" move one scene, and a swirl word in the last scene stirs the
+    /// glass. True when it did something.
+    @discardableResult
+    mutating func applyOnce(_ text: String) -> Bool {
+        guard let now = scene, !SayState.wantsMore(text) else { return false }
+        let w = SayState.words(text)
+        var did = false
+        if let last = w.last(where: { SayStory.nextWords.contains($0) || SayStory.backWords.contains($0) }) {
+            scene = SayStory.nextWords.contains(last) ? min(SayStory.sceneCount - 1, now + 1) : max(0, now - 1)
+            heard = last
+            did = true
+        }
+        if scene == SayStory.sceneCount - 1, w.contains(where: { SayStory.scene(for: $0, inside: true) == SayStory.sceneCount - 1 }) {
+            stirs += 1
+            did = true
+        }
+        return did
+    }
 
     // "draw a fox in the snow" / "piirrä kettu lumessa" → a picture to generate.
     static let drawWords: Set<String> = ["draw", "paint", "imagine", "generate", "sketch",
@@ -264,14 +331,15 @@ struct SayState: Equatable {
         while let first = rest.first, fillers.contains(first) { rest.removeFirst() }
         let meaningful = rest.filter { !fillers.contains($0) }
         guard !meaningful.isEmpty else { return nil }
-        if meaningful.allSatisfy({ !understood($0).isEmpty }) { return nil }
+        // ("draw a red circle" is a shape; "draw a cloud" is a picture, not the story's cloud scene)
+        if meaningful.allSatisfy({ SayShape.named($0) != nil || SayColor.named($0) != nil || SayFlag.words[$0] != nil || clearWords.contains($0) }) { return nil }
         return rest.joined(separator: " ")
     }
 
     /// Every word SayTV knows, to bias the speech recogniser towards them.
     static var vocabulary: [String] {
         Array(SayShape.synonyms.keys) + Array(SayColor.words.keys) + Array(SayFlag.words.keys)
-            + Array(clearWords) + Array(drawWords)
+            + Array(clearWords) + Array(drawWords) + Array(SayStory.words.keys)
     }
 
     /// "finnish" / "suomi" → "fi"; "english" / "englanti" → "en". The last one said wins.
@@ -300,7 +368,7 @@ struct SayState: Equatable {
         let h = heard.replacingOccurrences(of: "\"", with: "")
         let f = flag.map { "\"\($0)\"" } ?? "null"
         let p = picture.map { "\"\($0.replacingOccurrences(of: "\"", with: ""))\"" } ?? "null"
-        return "{\"shape\":\(s),\"color\":\"\(color.rawValue)\",\"color2\":\(color2.map { "\"\($0.rawValue)\"" } ?? "null"),\"flag\":\(f),\"picture\":\(p),\"heard\":\"\(h)\"}"
+        return "{\"scene\":\(scene.map(String.init) ?? "null"),\"shape\":\(s),\"color\":\"\(color.rawValue)\",\"color2\":\(color2.map { "\"\($0.rawValue)\"" } ?? "null"),\"flag\":\(f),\"picture\":\(p),\"heard\":\"\(h)\"}"
     }
 }
 
@@ -335,7 +403,8 @@ enum SayHTTP {
         guard let req = parse(raw) else { return (response("{\"error\":\"bad request\"}", status: "400 Bad Request"), false) }
         switch req.path {
         case "/say":
-            let changed = state.apply(req.query["text"] ?? "")
+            var changed = state.apply(req.query["text"] ?? "")
+            if state.applyOnce(req.query["text"] ?? "") { changed = true }
             return (response(state.json), changed)
         case "/set":
             // Exact copy of another SayTV's picture (the Mac app sends this to the TV app).

@@ -148,6 +148,29 @@ func check(_ cond: Bool, _ name: String) {
         _ = SayTVMemory(folder: dir)
         check(((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []).contains { $0.hasPrefix("learned-unreadable") }, "learning: a damaged memory file is set aside, not overwritten")
 
+        // The story "This is planet Earth": words open scenes.
+        var sy = SayState()
+        sy.apply("rain")
+        check(sy.scene == 2 && sy.shape == nil, "story: \"rain\" opens the rain scene")
+        sy.apply("rain and then lightning")
+        check(sy.scene == 4, "story: the last scene word wins")
+        sy.apply("salama"); check(sy.scene == 4, "story: Finnish \"salama\"")
+        sy.apply("pisaran"); check(sy.scene == 8, "story: Finnish endings (\"pisaran\")")
+        sy.apply("Suomi"); check(sy.scene == 5 && sy.flag == nil, "story: inside the story \"Suomi\" is the Finland scene")
+        var flagOnly = SayState(); flagOnly.apply("Suomi")
+        check(flagOnly.scene == nil && flagOnly.flag == "🇫🇮", "story: outside the story \"Suomi\" is still the flag")
+        sy.apply("next"); check(sy.scene == 5, "story: \"next\" does nothing on a partial transcript")
+        check(sy.applyOnce("next") && sy.scene == 6, "story: \"next\" moves one scene, once per sentence")
+        check(sy.applyOnce("takaisin") && sy.scene == 5, "story: \"takaisin\" goes back")
+        sy.apply("pyörre"); let before = sy.stirs
+        check(sy.scene == 9 && sy.applyOnce("pyörre") && sy.stirs == before + 1, "story: a swirl word in the last scene stirs")
+        sy.apply("red circle"); check(sy.scene == nil && sy.shape == SayShape.circle, "story: a shape leaves the story")
+        sy.apply("earth"); sy.apply("clear"); check(sy.isEmpty, "story: \"clear\" leaves the story")
+        var cloudPic = SayState(); cloudPic.apply("draw a cloud")
+        check(cloudPic.scene == nil && SayState.imagePrompt("draw a cloud") == "cloud", "story: \"draw a cloud\" is a picture, not the cloud scene")
+        check(SayState.imagePrompt("draw a red circle") == nil, "story: \"draw a red circle\" is still a shape")
+        check(SayState.typedPicture("rain") == nil, "story: typed \"rain\" opens the scene, it is not a picture prompt")
+
         print(failures == 0 ? "all passed" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)
     }

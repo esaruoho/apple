@@ -59,6 +59,7 @@ final class SayTVMac {
             } else {
                 self.log("typed “\(text)”")
                 self.model.hear(text)
+                self.model.once(text)
             }
         }
         ear.onEvent = { [weak self] line in self?.log(line) }
@@ -77,6 +78,7 @@ final class SayTVMac {
             guard let self else { return true }
             meter.partial = ""
             var understood = self.model.hear(text)
+            if self.model.once(text) { understood = true }         // "next", "takaisin", a stir: the story
             if let prompt = SayState.imagePrompt(text) {
                 self.log("drawing “\(prompt)”")
                 self.draw(prompt)
@@ -228,6 +230,10 @@ final class SayTVMac {
                   (try? png.write(to: URL(fileURLWithPath: path))) != nil
             else { return SayHTTP.response("{\"error\":\"could not write\"}") }
             return SayHTTP.response("{\"written\":true}")
+        case "/storyshot":                         // the story's web view as it looks now, to a PNG
+            guard let path = req.query["path"] else { return SayHTTP.response("{\"error\":\"no path\"}") }
+            MainActor.assumeIsolated { StoryStage.shared.snapshot(to: path) }
+            return SayHTTP.response("{\"started\":true}")
         case "/type":                              // as if typed into the window
             model.typed?(req.query["text"] ?? "")
             return SayHTTP.response(model.state.json)

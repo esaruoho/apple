@@ -50,6 +50,26 @@ misheard. Unanswered sentences are asked again later. If the Mini is away, SayTV
     saytv fix "siiliä" = "hedgehog"    your word is final (a word or a whole sentence)
     saytv forget siiliä
 
+## The story
+
+Say "earth" (or "maapallo") and the window becomes a story in ten scenes: the planet, its
+atmosphere, rain, a storm cloud, lightning around the world, lightning measured over Finland,
+the two roads of electricity, crossing water veins, one raindrop followed from the cloud to
+the ground, and a glass of water you stir. Each scene shows the word that opens the next one,
+in English and in Finnish. Any scene word jumps straight there:
+
+    earth · atmosphere · rain · cloud · lightning · Finland · electricity · earthquake · drop · swirl
+    maapallo · ilmakehä · sade · pilvi · salama · Suomi · sähkö · maanjäristys · pisara · pyörre
+
+"next" / "seuraava" and "back" / "takaisin" move one scene. In the last scene "swirl" / "pyörre"
+stirs the water, again each time you say it. A shape, a colour word or "clear" leaves the story.
+Typing and `saytv rain` work the same way. "draw a cloud" is still a picture, not the cloud scene.
+
+The story is a web page (three.js) in `stories/earth/`. That folder is not in git: it is copied
+from the page's own home (the "This is planet Earth" board), and `build.sh` puts whatever is in
+`stories/` into the app. Without it the app says the story is missing and everything else works.
+On an Apple TV the story arrives over AirPlay (`saytv go`); the app on the TV itself cannot play it.
+
 ## Typing
 The line at the bottom of the Mac window takes the same words, typed, in English or Finnish. A shape or
 a flag stays one; anything else ("kettu lumessa") is drawn as a picture. `saytv type …` does the same.
@@ -96,6 +116,8 @@ with Xcode once before the app can be installed on it.
 Not yet run on a real Apple TV.
 
 ## Files
+
+- `SayTVStory.swift`: the story's web view and how words reach it (Mac only). Scene words: `SayStory` in `SayTVCore.swift`.
 
 `SayTVCore.swift` words → picture, flags, HTTP parsing (tested by `saytv-tests.swift`) ·
 `SayTVView.swift` the picture, the Mac's listening and its move to the TV screen ·

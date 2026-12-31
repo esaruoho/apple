@@ -66,6 +66,15 @@ import Observation
         return !SayState.understood(text).isEmpty
     }
 
+    /// Once per finished sentence or typed line: "next" / "back" in the story, a stir in its last scene.
+    @discardableResult
+    func once(_ text: String) -> Bool {
+        var s = state
+        let did = s.applyOnce(text)
+        show(s)
+        return did
+    }
+
     func show(_ s: SayState) {
         guard s != state else { return }
         if s.picture != state.picture { image = nil; pictureProblem = nil }

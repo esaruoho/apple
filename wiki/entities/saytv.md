@@ -17,6 +17,9 @@ Card: [`features/saytv.feature`](../../features/saytv.feature). How to use: [`sa
   connecting wakes the TV.
 - **The app owns the vocabulary** (`SayTVCore.swift`): shapes, colours, flags, in English and Finnish.
   Senders pass whole transcripts; the last meaningful word wins.
+- **The story** (`SayTVStory.swift`): say "earth" / "maapallo" and the window plays "This is planet
+  Earth", a three.js page in `saytv/stories/earth/` (not in git), in a web view. Scene words
+  (`SayStory` in `SayTVCore.swift`) jump to scenes; the page shows the word that opens the next one.
 - **One HTTP port, 8765**: `/say?text=`, `/state`, `/status`, `/lang?set=fi`, `/screen`. On the Mac
   it is loopback only.
 - **Second route:** the same files build a tvOS app that takes words over the network. It needs
@@ -45,6 +48,10 @@ Card: [`features/saytv.feature`](../../features/saytv.feature). How to use: [`sa
 - A development certificate's team is its **OU**, not the code in brackets after the name.
 
 Related: [AppleTV](../devices/AppleTV.md).
+- **A web view will not load JavaScript modules from files.** Serve the page through a `WKURLSchemeHandler` (`saytv-story://earth/…`).
+- **A web page loaded before its view has a size keeps the wrong size**: no `resize` event arrived in the SwiftUI-hosted web view, so the page drew tiny and blocky. The page now compares the canvas size every frame.
+- **"next" on a growing partial transcript advances once per partial.** Relative words are applied once per finished sentence (`SayState.applyOnce`); scene names are safe to apply again and again.
+- **"Under 15 ms means fast" never holds on a 60 Hz screen** (16.7 ms frames): a page that lowers its quality must judge recovery against the screen it is on.
 - **Opened in the background (`open -g`) a SwiftUI app gets no window**, so anything started in `.onAppear` never starts. Start it in the App's `init`.
 - **One recognition at a time also means in time**: start the next one before the last has closed and it comes back empty at once. Wait for `task.state == .completed`.
 - **A fixed "silence means the sentence ended" is wrong in a room with sound**: end on "the words stopped changing", and give an unfinished sentence ("draw a …") longer.

@@ -92,3 +92,18 @@ sometimes did nothing, sometimes fast, sometimes slow: make it fast and proper.
 - Files: `bin/build-saytv-iphone-shortcut.py`, readme, card. Direct push, no PR. Not yet run on the phone.
 - Tried on the phone the same day. Esa: "But i say Blueberry strawberry raspberry and it thinks it is rosberg".
   Dictation was Finnish only; the shortcut now asks Suomi or English first.
+
+## 2026-12-31: the story
+- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/f3796ad5-4c12-460d-b70e-5398c2166aaa.jsonl
+- Resume: `claude --resume f3796ad5-4c12-460d-b70e-5398c2166aaa`
+- Esa, after a three.js visual story about planet Earth was made (rain, lightning, Finland's measurements, Sulin,
+  a raindrop that swirls around itself, a stirred glass): "okay.. so the visual story that's been made.. let's
+  consider the SayTV app." Claude proposed the story as a voice-driven mode and asked; Esa: "yeah i'm wondering
+  what stopped you from doing that, please".
+- Built: `saytv/SayTVStory.swift`, `SayStory` and `SayState.scene` / `applyOnce` in `SayTVCore.swift`, the story
+  layer in `SayTVView.swift`, tests, `build.sh` copies `stories/`. The page got `window.story` and a `?tv` mode.
+- Found on the way: the page drew tiny in the web view (no resize event), and its quality never recovered on a
+  60 Hz screen. Both fixed in the page.
+- Checked by sending words over HTTP and looking at the window. Not spoken to, not tried on a TV.
+- Files: saytv/SayTVStory.swift, SayTVCore.swift, SayTVModel.swift, SayTVMac.swift, SayTVView.swift,
+  saytv-tests.swift, build.sh, README.md, bin/saytv, wiki/entities/saytv.md, .gitignore. Direct push, no PR.

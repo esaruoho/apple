@@ -94,6 +94,13 @@ struct SayTVView: View {
                 CanvasBackground(tint: tint, unit: unit)
                 if model.state.isEmpty {
                     IdleScreen(unit: unit)
+                } else if let scene = model.state.scene {
+                    // The story "This is planet Earth". Only the Mac can play it (SayTVStory.swift).
+                    #if os(macOS)
+                    StoryLayer(scene: scene, stirs: model.state.stirs)
+                    #else
+                    Caption(text: model.state.heard, size: geo.size)
+                    #endif
                 } else {
                     Stage(state: model.state, image: model.image, problem: model.pictureProblem, size: geo.size)
                 }
@@ -266,6 +273,11 @@ struct IdleScreen: View {
                 Text("Say “circle”, “red star”, “Finland” — or “draw a fox in the snow”")
                 Text("Sano “ympyrä”, “punainen tähti”, “Suomi” — tai “piirrä kettu lumessa”")
                     .foregroundStyle(.white.opacity(0.55))
+                #if os(macOS)
+                Text("A story: say “earth”, then “rain”, “lightning”, “drop”…  ·  Tarina: sano “maapallo”, “sade”, “salama”, “pisara”…")
+                    .foregroundStyle(Color(red: 1.0, green: 0.89, blue: 0.48).opacity(0.9))
+                    .padding(.top, unit * 0.012)
+                #endif
             }
             .font(.system(size: unit * 0.03, weight: .medium, design: .rounded))
             .foregroundStyle(.white.opacity(0.85))

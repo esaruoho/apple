@@ -81,6 +81,22 @@ Feature: Press a button, say "circle", a circle appears on the living-room Apple
     # Asked for by a six-year-old, by voice; not yet heard from a child's voice after the change.
   @built @sim-verified
   Scenario: "lila kolmio" is a purple triangle; also ruskea, harmaa, turkoosi, musta, sinipunainen
+  @built @sim-verified
+  Scenario: say "earth" and the window plays the story "This is planet Earth"; scene words steer it
+    # SayStory + SayState.scene/applyOnce in saytv/SayTVCore.swift; saytv/SayTVStory.swift (web view, saytv-story:// scheme);
+    # StoryLayer in SayTVView.swift; the page is saytv/stories/earth (not in git; build.sh copies stories/ into the app).
+    # 2026-12-31: words sent through /say and /type ("earth", "sade", "salama", "pisara", "Suomi", "next", "back",
+    # "swirl", "red star") landed on the right scene or left the story; the web view and the real window were looked at.
+    Then "rain" / "sade" opens the rain scene, "pisara" the falling drop, "Suomi" the Finland scene while the story is on
+    And "next" / "takaisin" move one scene per sentence, and "swirl" / "pyörre" in the last scene stirs the glass
+    And "draw a cloud" is still a generated picture, and "red star" or "clear" leaves the story
+  @built @untested
+  Scenario: the story is steered by a real voice, and plays smoothly on an Apple TV over AirPlay
+    # the same listening path as shapes, but no word was spoken to it and no TV was connected during the build
+  @todo
+  Scenario: the story's captions in Finnish (only the "say this word" prompts are bilingual)
+  @todo
+  Scenario: scrolling the story by hand tells SayTV which scene is on (now "next" counts from the last spoken scene)
   @todo
   Scenario: a generated picture also reaches the SayTV app on an Apple TV (only its words are sent)
   @todo
