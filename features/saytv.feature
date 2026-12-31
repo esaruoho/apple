@@ -119,9 +119,9 @@ Feature: Press a button, say "circle", a circle appears on the living-room Apple
     # bin/build-saytv-iphone-shortcut.py → shortcuts/iphone/SayTV.shortcut (git-ignored; signed on the Mini, macOS 27)
     # Dictate Text (fi-FI) → Use Model (Private Cloud Compute) → Create Image → Quick Look
     # Verified 2026-12-31: it signs; the same question answered 3 of 3 sentences right on PCC on the Mini.
-    # Not verified: importing it, the picture step, and the whole run on the phone.
-    # 2026-12-31, first import on the phone: Create Image showed as "Unknown Action". The phone has the action and stores
-    # it with the same identifier but app name "Playground", not "Image Playground"; matched. Not yet confirmed as the cure.
+    # Verified on the phone: importing it. Not yet seen: a finished picture from a spoken sentence.
+    # 2026-12-31 on the iPhone (iOS 27): the import PREVIEW shows Create Image as "Unknown Action". Ignore it: tap Add Shortcut,
+    # and the editor shows all four steps properly (Esa's screenshot, 14.12). App name is stored as "Playground", as the phone does.
     # It does not learn and does not share learned.json with the Mac.
   @todo
   Scenario: a real SayTV iPhone app over TestFlight
