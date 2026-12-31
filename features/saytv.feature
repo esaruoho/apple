@@ -120,6 +120,8 @@ Feature: Press a button, say "circle", a circle appears on the living-room Apple
     # Dictate Text (fi-FI) → Use Model (Private Cloud Compute) → Create Image → Quick Look
     # Verified 2026-12-31: it signs; the same question answered 3 of 3 sentences right on PCC on the Mini.
     # Not verified: importing it, the picture step, and the whole run on the phone.
+    # 2026-12-31, first import on the phone: Create Image showed as "Unknown Action". The phone has the action and stores
+    # it with the same identifier but app name "Playground", not "Image Playground"; matched. Not yet confirmed as the cure.
     # It does not learn and does not share learned.json with the Mac.
   @todo
   Scenario: a real SayTV iPhone app over TestFlight

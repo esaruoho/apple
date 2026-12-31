@@ -30,9 +30,10 @@ def text(before, attachment):
 hear = action("is.workflow.actions.dictatetext", WFSpeechLanguage="fi-FI", WFDictateTextStopListening="After Pause")
 think = action("is.workflow.actions.askllm", WFLLMModel="Apple Intelligence", WFGenerativeResultType="Automatic",
                FollowUp=False, WFLLMPrompt=text(PROMPT, output(hear, "Dictated Text")))
+# Stored exactly as iOS 27 stores it (read from a Create Image shortcut made on the phone, synced over iCloud).
 draw = action("com.apple.GenerativePlaygroundApp.GenerateImageIntent", prompt=text("", output(think, "Response")),
               AppIntentDescriptor={"AppIntentIdentifier": "GenerateImageIntent", "BundleIdentifier": "com.apple.GenerativePlaygroundApp",
-                                   "Name": "Image Playground", "TeamIdentifier": "0000000000"})
+                                   "Name": "Playground", "TeamIdentifier": "0000000000"})
 show = action("is.workflow.actions.previewdocument",
               WFInput={"Value": output(draw, "Image"), "WFSerializationType": "WFTextTokenAttachment"})
 
