@@ -50,6 +50,17 @@ misheard. Unanswered sentences are asked again later. If the Mini is away, SayTV
     saytv fix "siiliä" = "hedgehog"    your word is final (a word or a whole sentence)
     saytv forget siiliä
 
+## Boards
+
+Say "boards zirbes gravity" (or "taulut …", or type it, or `saytv boards zirbes gravity`) and the
+window shows that set of whiteboards, one picture at a time. "next" / "seuraava", "back" /
+"takaisin", "first", "last" turn the pages. A shape, a story word or "clear" closes the set.
+The name does not have to be exact: the set whose folder name shares most words wins, and a word
+cut short still counts. `curl 'localhost:8765/decks?q=tesla'` lists what a name would find.
+
+A set is any folder of pictures directly inside `~/work/merlib-dump/articles/boards`, this repo's
+`whiteboards/`, or a folder listed in `~/Library/Application Support/SayTV/decks.txt` (one per line).
+
 ## The story
 
 Say "earth" (or "maapallo") and the window becomes a story in ten scenes: the planet, its
@@ -117,6 +128,7 @@ Not yet run on a real Apple TV.
 
 ## Files
 
+- `SayTVDecks.swift`: finds the board sets and shows one picture (Mac only). Words and name matching: `SayDeck` in `SayTVCore.swift`.
 - `SayTVStory.swift`: the story's web view and how words reach it (Mac only). Scene words: `SayStory` in `SayTVCore.swift`.
 
 `SayTVCore.swift` words → picture, flags, HTTP parsing (tested by `saytv-tests.swift`) ·

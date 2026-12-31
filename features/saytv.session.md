@@ -107,3 +107,11 @@ sometimes did nothing, sometimes fast, sometimes slow: make it fast and proper.
 - Checked by sending words over HTTP and looking at the window. Not spoken to, not tried on a TV.
 - Files: saytv/SayTVStory.swift, SayTVCore.swift, SayTVModel.swift, SayTVMac.swift, SayTVView.swift,
   saytv-tests.swift, build.sh, README.md, bin/saytv, wiki/entities/saytv.md, .gitignore. Direct push, no PR.
+
+## 2026-12-31, later: boards
+- Same transcript and resume line as "the story" above.
+- Esa: "we have a 8bit system, we have a whiteboard system. we have whiteboards. we have 8bits. why does saytv..
+  why isn't it keynote^keynote ?"
+- Built: `saytv/SayTVDecks.swift`, `SayDeck` + `SayState.deck` in `SayTVCore.swift`, tests, readme, card.
+  Board sets open by name and turn by voice. 8-bit rooms: not wired, no folder of them was found.
+- Checked over HTTP and in the window. Direct push, no PR.

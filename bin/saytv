@@ -6,6 +6,7 @@
   saytv off                take it off the TV again
   saytv tvs                which Apple TVs AirPlay can see right now
   saytv circle             send a word without speaking (any words: saytv blue heart, saytv suomi)
+  saytv boards zirbes gravity   present a set of whiteboards by name; then: saytv next | back | first | last
   saytv earth | rain | salama | next   the story "This is planet Earth": a scene word goes there
   saytv draw a red fox     generate a picture (or say "draw a red fox" / "piirrä kettu")
   saytv type kettu lumessa as if typed in the window: a shape, a flag, else a picture

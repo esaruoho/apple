@@ -1749,7 +1749,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 
 `features/saytv.feature` · [session](saytv.session.md)
 
-**Behaviour (37 scenarios):**
+**Behaviour (41 scenarios):**
 
 - one command puts SayTV on the Apple TV — `@built @hw-verified`
 - `saytv off` takes it off the TV — `@built @hw-verified`
@@ -1774,6 +1774,10 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - two colours: "sininen ja punainen kolmio" is a triangle half blue, half red — `@built @hw-verified`
 - "lila kolmio" is a purple triangle; also ruskea, harmaa, turkoosi, musta, sinipunainen — `@built @sim-verified`
 - say "earth" and the window plays the story "This is planet Earth"; scene words steer it — `@built @sim-verified`
+- SayTV presents the whiteboards: "boards zirbes gravity", then "next" / "takaisin" — `@built @sim-verified`
+- a board set is opened by a spoken name (rare names are hard for the recogniser; only typed and sent so far) — `@built @untested`
+- 8-bit rooms as decks (no folder of them was found to point at; decks.txt takes any folder of pictures) — `@todo`
+- one sitting mixes boards, story scenes and drawn pictures in a saved order (a programme) — `@todo`
 - the story is steered by a real voice, and plays smoothly on an Apple TV over AirPlay — `@built @untested`
 - the story's captions in Finnish (only the "say this word" prompts are bilingual) — `@todo`
 - scrolling the story by hand tells SayTV which scene is on (now "next" counts from the last spoken scene) — `@todo`
@@ -1789,7 +1793,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - SayTV on the iPhone, as a Shortcut that asks PCC by itself (no Mac, no Mini) — `@built @untested`
 - a real SayTV iPhone app over TestFlight — `@todo`
 
-**Grade:** @built ×30 · @hw-verified ×13 · @sim-verified ×10 · @todo ×7 · @untested ×7
+**Grade:** @built ×32 · @hw-verified ×13 · @sim-verified ×11 · @todo ×9 · @untested ×8
 
 
 <a id="screen-audio-record"></a>

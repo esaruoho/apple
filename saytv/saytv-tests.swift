@@ -171,6 +171,25 @@ func check(_ cond: Bool, _ name: String) {
         check(SayState.imagePrompt("draw a red circle") == nil, "story: \"draw a red circle\" is still a shape")
         check(SayState.typedPicture("rain") == nil, "story: typed \"rain\" opens the scene, it is not a picture prompt")
 
+        // Decks: "boards <name>" finds a folder of pictures; next / back turn the pages.
+        check(SayDeck.query("show me the boards about zirbes gravity") == "zirbes gravity", "deck: the name is what follows \"boards\"")
+        check(SayDeck.query("boards") == nil && SayDeck.query("red circle") == nil, "deck: no name, no deck")
+        let shelf = ["zirbes-for-david", "zirbes-gravity", "tesla-colorado-springs-notes", "2026-12-27-this-is-planet-earth", "zirbes-russell-gravity"]
+        check(SayDeck.ranked("zirbes gravity", in: shelf).first == 1, "deck: both words and the shorter name wins")
+        check(SayDeck.ranked("tesla colorado", in: shelf) == [2], "deck: only names that share a word")
+        check(SayDeck.ranked("planet earth", in: shelf).first == 3, "deck: words anywhere in the name")
+        check(SayDeck.ranked("zirbe gravit", in: shelf).first == 1, "deck: a word cut short still finds it")
+        check(SayDeck.ranked("kettu lumessa", in: shelf).isEmpty, "deck: nothing fits, nothing opens")
+        var dk = SayState(); dk.scene = 3
+        check(!dk.apply("boards tesla radio") && dk.scene == 3, "deck: a deck name is not read as shape or story words")
+        dk = SayState(); dk.deck = "zirbes-gravity"; dk.slides = 5
+        check(dk.applyOnce("next") && dk.slide == 1 && dk.applyOnce("seuraava") && dk.slide == 2, "deck: next turns one page")
+        check(dk.applyOnce("takaisin") && dk.slide == 1 && dk.applyOnce("last") && dk.slide == 4, "deck: back, last")
+        check(dk.applyOnce("next") && dk.slide == 4 && dk.applyOnce("first") && dk.slide == 0, "deck: stops at the ends; first")
+        dk.apply("blue"); check(dk.deck != nil, "deck: a colour word alone does not close the deck")
+        dk.apply("rain"); check(dk.deck == nil && dk.scene == 2, "deck: a story word leaves the deck")
+        dk = SayState(); dk.deck = "x"; dk.slides = 2; dk.apply("clear"); check(dk.isEmpty, "deck: clear closes it")
+
         print(failures == 0 ? "all passed" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)
     }

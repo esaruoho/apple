@@ -16,6 +16,7 @@ final class SayTVMac {
     private let ear: ContinuousDictation
     private var paintJob: Task<Void, Never>?
     private let memory = SayTVMemory()
+    private let decks = SayTVDecks()
     private var retryTimer: Timer?
 
     init(model: SayTVModel) {
@@ -53,6 +54,7 @@ final class SayTVMac {
         }
         model.typed = { [weak self] text in
             guard let self else { return }
+            if let q = SayDeck.query(text) { self.openDeck(q); return }
             if let prompt = SayState.typedPicture(text) {
                 self.log("typed “\(text)” → drawing “\(prompt)”")
                 self.draw(prompt)
@@ -78,7 +80,8 @@ final class SayTVMac {
             guard let self else { return true }
             meter.partial = ""
             var understood = self.model.hear(text)
-            if self.model.once(text) { understood = true }         // "next", "takaisin", a stir: the story
+            if self.model.once(text) { understood = true }         // "next", "takaisin", a stir: the story, or a deck's pages
+            if let q = SayDeck.query(text), self.openDeck(q) { understood = true }
             if let prompt = SayState.imagePrompt(text) {
                 self.log("drawing “\(prompt)”")
                 self.draw(prompt)
@@ -99,6 +102,27 @@ final class SayTVMac {
         let stamp = Date().formatted(date: .omitted, time: .standard)
         events.append("\(stamp)  \(line)")
         if events.count > 60 { events.removeFirst(events.count - 60) }
+    }
+
+    // MARK: decks (SayTVDecks.swift)
+
+    /// Show the set of boards whose name fits what was said. False when none does.
+    @discardableResult
+    func openDeck(_ query: String) -> Bool {
+        guard let deck = decks.find(query).first else {
+            log("no boards fit “\(query)” (\(decks.count) sets looked at)")
+            return false
+        }
+        log("boards “\(query)” → \(deck.name) (\(deck.files.count) pictures)")
+        paintJob?.cancel()
+        var s = SayState()
+        s.color = model.state.color
+        s.deck = deck.name
+        s.slides = deck.files.count
+        s.heard = query
+        model.deckFiles = deck.files
+        model.show(s)
+        return true
     }
 
     // MARK: pictures
@@ -214,6 +238,12 @@ final class SayTVMac {
     private func route(_ raw: String) -> String? {
         guard let req = SayHTTP.parse(raw) else { return nil }
         switch req.path {
+        case "/say":                               // "boards <name>" needs the Mac's files; the rest falls through
+            guard let q = SayDeck.query(req.query["text"] ?? "") else { return nil }
+            return SayHTTP.response(openDeck(q) ? model.state.json : "{\"error\":\"no boards fit that\"}")
+        case "/decks":                             // which sets a name would find, best first
+            let names = decks.find(req.query["q"] ?? "", limit: 8).map { "\($0.name) (\($0.files.count))" }
+            return SayHTTP.response(Self.json(["decks": names.joined(separator: "\n")]))
         case "/draw":
             guard let prompt = req.query["prompt"], !prompt.isEmpty else { return SayHTTP.response("{\"error\":\"no prompt\"}") }
             draw(prompt)

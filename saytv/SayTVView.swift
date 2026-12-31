@@ -94,6 +94,14 @@ struct SayTVView: View {
                 CanvasBackground(tint: tint, unit: unit)
                 if model.state.isEmpty {
                     IdleScreen(unit: unit)
+                } else if let deck = model.state.deck {
+                    // A set of whiteboards, one at a time. Only the Mac has the files (SayTVDecks.swift).
+                    #if os(macOS)
+                    DeckLayer(file: model.deckFiles.indices.contains(model.state.slide) ? model.deckFiles[model.state.slide] : nil,
+                              name: deck, slide: model.state.slide, slides: model.state.slides, unit: unit)
+                    #else
+                    Caption(text: deck, size: geo.size)
+                    #endif
                 } else if let scene = model.state.scene {
                     // The story "This is planet Earth". Only the Mac can play it (SayTVStory.swift).
                     #if os(macOS)
@@ -274,6 +282,9 @@ struct IdleScreen: View {
                 Text("Sano “ympyrä”, “punainen tähti”, “Suomi” — tai “piirrä kettu lumessa”")
                     .foregroundStyle(.white.opacity(0.55))
                 #if os(macOS)
+                Text("Boards: say “boards” and a name, then “next”  ·  Taulut: sano “taulut” ja nimi, sitten “seuraava”")
+                    .foregroundStyle(.white.opacity(0.7))
+                    .padding(.top, unit * 0.012)
                 Text("A story: say “earth”, then “rain”, “lightning”, “drop”…  ·  Tarina: sano “maapallo”, “sade”, “salama”, “pisara”…")
                     .foregroundStyle(Color(red: 1.0, green: 0.89, blue: 0.48).opacity(0.9))
                     .padding(.top, unit * 0.012)

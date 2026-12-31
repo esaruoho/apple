@@ -90,6 +90,20 @@ Feature: Press a button, say "circle", a circle appears on the living-room Apple
     Then "rain" / "sade" opens the rain scene, "pisara" the falling drop, "Suomi" the Finland scene while the story is on
     And "next" / "takaisin" move one scene per sentence, and "swirl" / "pyörre" in the last scene stirs the glass
     And "draw a cloud" is still a generated picture, and "red star" or "clear" leaves the story
+  @built @sim-verified
+  Scenario: SayTV presents the whiteboards: "boards zirbes gravity", then "next" / "takaisin"
+    # SayDeck (open words, name matching) + SayState.deck/slide in saytv/SayTVCore.swift; saytv/SayTVDecks.swift
+    # (roots, DeckLayer); openDeck + /say and /decks routes in SayTVMac.swift.
+    # 2026-12-31: "boards zirbes gravity" over /say opened the 5-picture set, "next" showed board 2 (seen in the
+    # window); a typed Finnish "taulut schauberger vesi" opened a Schauberger set; a nonsense name opened nothing.
+    Then a set is any folder of pictures in the archive's boards, this repo's whiteboards, or a folder listed in decks.txt
+    And a deck name is never read as shape or story words, and a shape, a story word or "clear" closes the deck
+  @built @untested
+  Scenario: a board set is opened by a spoken name (rare names are hard for the recogniser; only typed and sent so far)
+  @todo
+  Scenario: 8-bit rooms as decks (no folder of them was found to point at; decks.txt takes any folder of pictures)
+  @todo
+  Scenario: one sitting mixes boards, story scenes and drawn pictures in a saved order (a programme)
   @built @untested
   Scenario: the story is steered by a real voice, and plays smoothly on an Apple TV over AirPlay
     # the same listening path as shapes, but no word was spoken to it and no TV was connected during the build

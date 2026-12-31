@@ -20,6 +20,8 @@ import Observation
     var state = SayState()
     /// The generated picture for `state.picture`, once it is ready.
     var image: CGImage? = nil
+    /// The pictures of the deck on screen (state.deck), in order: full paths.
+    var deckFiles: [String] = []
     /// Why a picture could not be made, shown under the prompt.
     var pictureProblem: String? = nil
     /// Names of the SayTV apps on Apple TVs this Mac is drawing on.

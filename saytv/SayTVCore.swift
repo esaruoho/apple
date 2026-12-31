@@ -123,7 +123,51 @@ enum SayStory {
     }
 }
 
+/// Decks: sets of pictures (whiteboards) that SayTV presents. "boards zirbes gravity" opens the
+/// set whose folder name fits best. The folders themselves are found by the Mac (SayTVDecks.swift).
+enum SayDeck {
+    static let openWords: Set<String> = ["boards", "board", "whiteboard", "whiteboards", "deck", "slides", "presentation", "keynote",
+                                         "taulut", "taulu", "esitys", "diat"]
+    static let fillers: Set<String> = ["a", "an", "the", "me", "us", "of", "on", "about", "for", "from", "please", "show", "open",
+                                       "näytä", "avaa", "aiheesta"]
+    static let firstWords: Set<String> = ["first", "beginning", "ensimmäinen", "alkuun"]
+    static let lastWords: Set<String> = ["last", "viimeinen", "loppuun"]
+
+    /// "show me the boards about zirbes gravity" → "zirbes gravity". Nil when no deck is asked for.
+    static func query(_ text: String) -> String? {
+        let w = SayState.words(text)
+        guard let i = w.lastIndex(where: { openWords.contains($0) }) else { return nil }
+        let rest = w[(i + 1)...].filter { !fillers.contains($0) }
+        return rest.isEmpty ? nil : rest.joined(separator: " ")
+    }
+
+    /// Indexes of the names that fit the query, best first. A name fits when a word of the query
+    /// is in it, or starts one of its words (speech rarely gets a rare name exactly right, so three
+    /// shared first letters count for a little). Names that share nothing are left out.
+    static func ranked(_ query: String, in names: [String]) -> [Int] {
+        let q = SayState.words(query)
+        guard !q.isEmpty else { return [] }
+        var scored: [(Int, Double)] = []
+        for (i, name) in names.enumerated() {
+            let n = SayState.words(name)
+            var score = 0.0
+            for word in q {
+                if n.contains(word) { score += 3 }
+                else if word.count >= 3, n.contains(where: { $0.hasPrefix(word) || (word.hasPrefix($0) && $0.count >= 4) }) { score += 2 }
+                else if word.count >= 4, n.contains(where: { $0.count >= 4 && $0.prefix(3) == word.prefix(3) }) { score += 0.5 }
+            }
+            guard score >= 2 else { continue }
+            scored.append((i, score - Double(n.count) * 0.01))     // of two equal fits, the shorter name
+        }
+        return scored.sorted { $0.1 > $1.1 }.map(\.0)
+    }
+}
+
 struct SayState: Equatable {
+    /// The deck on screen (its folder name), or nil; which of its pictures, and how many it has.
+    var deck: String? = nil
+    var slide = 0
+    var slides = 0
     /// The scene of the story on screen, or nil when the canvas shows a shape, flag or picture.
     var scene: Int? = nil
     /// Counts the stirs asked for in the last scene, so that saying "swirl" again stirs again.
@@ -147,6 +191,7 @@ struct SayState: Equatable {
     /// Returns true when the picture changed.
     @discardableResult
     mutating func apply(_ text: String) -> Bool {
+        if SayDeck.query(text) != nil { return false }   // "boards tesla radio" names a deck; "radio" is not the story here
         let words = SayState.words(text)
         var next = self
         var understood = false
@@ -176,9 +221,10 @@ struct SayState: Equatable {
             else if SayState.clearWords.contains(w) { next.shape = nil; next.flag = nil; next.picture = nil; next.scene = nil; understood = true }
         }
         guard understood else { return false }
+        if next.shape != nil || next.flag != nil || next.scene != nil || words.contains(where: { SayState.clearWords.contains($0) }) { next.deck = nil }
         next.heard = words.joined(separator: " ")
         let changed = next.shape != shape || next.color != color || next.color2 != color2 || next.flag != flag || next.picture != picture
-            || next.scene != scene
+            || next.scene != scene || next.deck != deck
         self = next
         return changed
     }
@@ -198,15 +244,23 @@ struct SayState: Equatable {
             || SayStory.scene(for: $0, inside: false) != nil }
     }
 
-    var isEmpty: Bool { shape == nil && flag == nil && picture == nil && scene == nil }
+    var isEmpty: Bool { shape == nil && flag == nil && picture == nil && scene == nil && deck == nil }
 
     /// Once per finished sentence (never on a growing partial transcript, which is applied again
     /// and again): "next" / "back" move one scene, and a swirl word in the last scene stirs the
     /// glass. True when it did something.
     @discardableResult
     mutating func applyOnce(_ text: String) -> Bool {
-        guard let now = scene, !SayState.wantsMore(text) else { return false }
+        guard !SayState.wantsMore(text) else { return false }
         let w = SayState.words(text)
+        if deck != nil {                       // turning the pages of a deck
+            let turn = w.last { SayStory.nextWords.contains($0) || SayStory.backWords.contains($0) || SayDeck.firstWords.contains($0) || SayDeck.lastWords.contains($0) }
+            guard let turn else { return false }
+            let to = SayStory.nextWords.contains(turn) ? slide + 1 : SayStory.backWords.contains(turn) ? slide - 1 : SayDeck.firstWords.contains(turn) ? 0 : slides - 1
+            slide = max(0, min(max(0, slides - 1), to))
+            return true
+        }
+        guard let now = scene else { return false }
         var did = false
         if let last = w.last(where: { SayStory.nextWords.contains($0) || SayStory.backWords.contains($0) }) {
             scene = SayStory.nextWords.contains(last) ? min(SayStory.sceneCount - 1, now + 1) : max(0, now - 1)
@@ -368,7 +422,7 @@ struct SayState: Equatable {
         let h = heard.replacingOccurrences(of: "\"", with: "")
         let f = flag.map { "\"\($0)\"" } ?? "null"
         let p = picture.map { "\"\($0.replacingOccurrences(of: "\"", with: ""))\"" } ?? "null"
-        return "{\"scene\":\(scene.map(String.init) ?? "null"),\"shape\":\(s),\"color\":\"\(color.rawValue)\",\"color2\":\(color2.map { "\"\($0.rawValue)\"" } ?? "null"),\"flag\":\(f),\"picture\":\(p),\"heard\":\"\(h)\"}"
+        return "{\"deck\":\(deck.map { "\"\($0.replacingOccurrences(of: "\"", with: ""))\"" } ?? "null"),\"slide\":\(slide),\"slides\":\(slides),\"scene\":\(scene.map(String.init) ?? "null"),\"shape\":\(s),\"color\":\"\(color.rawValue)\",\"color2\":\(color2.map { "\"\($0.rawValue)\"" } ?? "null"),\"flag\":\(f),\"picture\":\(p),\"heard\":\"\(h)\"}"
     }
 }
 

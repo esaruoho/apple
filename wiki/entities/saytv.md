@@ -17,6 +17,8 @@ Card: [`features/saytv.feature`](../../features/saytv.feature). How to use: [`sa
   connecting wakes the TV.
 - **The app owns the vocabulary** (`SayTVCore.swift`): shapes, colours, flags, in English and Finnish.
   Senders pass whole transcripts; the last meaningful word wins.
+- **Boards** (`SayTVDecks.swift`): "boards zirbes gravity" / "taulut …" presents a folder of whiteboard
+  pictures from the archive, page by page ("next", "takaisin"). Name matching is `SayDeck` in `SayTVCore.swift`.
 - **The story** (`SayTVStory.swift`): say "earth" / "maapallo" and the window plays "This is planet
   Earth", a three.js page in `saytv/stories/earth/` (not in git), in a web view. Scene words
   (`SayStory` in `SayTVCore.swift`) jump to scenes; the page shows the word that opens the next one.
