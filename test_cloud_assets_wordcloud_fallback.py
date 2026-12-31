@@ -35,6 +35,28 @@ class WordcloudFallbackTests(unittest.TestCase):
             self.assertIn('plasma', {item['text'] for item in spec['items']})
             self.assertTrue(output.with_suffix('.render.json').is_file())
 
+    def test_a_renderer_that_quits_costs_one_picture_not_the_program(self):
+        from unittest import mock
+        quits = SimpleNamespace(make_keyideas=lambda *a, **k: sys.exit(3))
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / 'article.txt'
+            source.write_text('Plasma clusters interact with magnetic fields.')
+            with mock.patch.object(cloud_assets, 'mini'), mock.patch.object(cloud_assets, 'drawing_python', return_value=None), \
+                 mock.patch.object(cloud_assets, 'load', return_value=quits), \
+                 mock.patch.object(cloud_assets.subprocess, 'run', side_effect=RuntimeError('no renderer')):
+                files, errors = cloud_assets.generate(source)
+            self.assertEqual((files, errors['ideacloud']), ([], '3'))
+
+    def test_without_pillow_another_python_draws(self):
+        from unittest import mock
+        answer = SimpleNamespace(stdout='→ made it\n{"files": ["a.png"], "errors": {}}\n', stderr='')
+        with mock.patch.object(cloud_assets, 'mini'), mock.patch.object(cloud_assets, 'drawing_python', return_value=Path('/some/bin/python3.14')), \
+             mock.patch.object(cloud_assets.subprocess, 'run', return_value=answer) as run:
+            self.assertEqual(cloud_assets.generate('/x/article.txt'), (['a.png'], {}))
+            self.assertEqual(run.call_args[0][0][0], '/some/bin/python3.14')
+            answer.stdout = ''; answer.stderr = 'broken'
+            self.assertEqual(cloud_assets.generate('/x/article.txt'), ([], {'clouds': 'broken'}))
+
     def test_generate_uses_fallback_when_installed_convey_wordcloud_fails(self):
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory) / 'article.txt'

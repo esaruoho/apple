@@ -227,7 +227,7 @@
 - Tooling touched: .githooks/post-merge, .githooks/pre-commit, INDEX.md, STATUS.md, cards.conf, gen-sessions.py, gen-status.py, print-card.py, report-card-stamp.sh
 - Cards touched (10): aimeat-roundtable.feature, app-audio-record.feature, apple-harness.feature, disk-valve.feature, filechat.feature, lens.feature, mp3.feature, obsidian-process.feature, transcript-vault-email-analysis.feature, voicememo-audio-tag-to-wav.feature
 
-### `7a3b0e8b-524d-4821-a9db-6227a2c937b3`  (2026-12-25 → 2026-12-29)
+### `7a3b0e8b-524d-4821-a9db-6227a2c937b3`  (2026-12-25 → 2026-12-31)
 - Resume: `claude --resume 7a3b0e8b-524d-4821-a9db-6227a2c937b3`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/7a3b0e8b-524d-4821-a9db-6227a2c937b3.jsonl
 - Tooling touched: .githooks/pre-commit, INDEX.md, STATUS.md, gen-sessions.py, gen-status.py, print-card.py, report-card-stamp.sh

@@ -7,11 +7,14 @@ import argparse
 from collections import Counter
 import importlib.machinery
 import importlib.util
+import json
+import os
 from pathlib import Path
 import re
 import socket
 import subprocess
 import sys
+import tempfile
 import math
 
 from cloud_source import read_spec, write_spec, write_cloud_source
@@ -101,9 +104,34 @@ def artifacts(source, kind):
     return [base.with_suffix(base.suffix+suffix) for suffix in ('.png', '.source.md', '.render.json')]
 
 
+def drawing_python():
+    """The python to draw with when this one has no Pillow, else None. Homebrew moved python3 to 3.15 on 2026-12-17
+    and Pillow stayed with 3.14."""
+    if importlib.util.find_spec('PIL'):
+        return None
+    found = [p for p in Path('/opt/homebrew/bin').glob('python3.*') if p.name[8:].isdigit()]
+    for python in sorted(found, key=lambda p: -int(p.name[8:])):
+        if subprocess.run([str(python), '-c', 'import PIL'], capture_output=True).returncode == 0:
+            return python
+    return None
+
+
 def generate(source):
     mini()
     source = Path(source)
+    python = drawing_python()
+    if python:
+        with tempfile.TemporaryDirectory() as folder:          # the drawing scripts call plain `python3`: give them the same one
+            (Path(folder)/'python3').symlink_to(python)
+            env = dict(os.environ, PATH=folder+os.pathsep+os.environ.get('PATH', ''))
+            run = subprocess.run([str(python), str(Path(__file__).resolve()), 'build', str(source)],
+                                 capture_output=True, text=True, timeout=900, env=env)
+        lines = run.stdout.strip().splitlines()
+        try:
+            answer = json.loads(lines[-1])
+            return answer['files'], answer['errors']
+        except (IndexError, ValueError, KeyError):
+            return [], {'clouds': (run.stderr or run.stdout or 'no answer').strip()[-300:]}
     provenance = {'name': source.name, 'sha256': hashlib.sha256(source.read_bytes()).hexdigest()}
     files, errors = [], {}
     for kind in ('wordcloud', 'sentencecloud', 'ideacloud'):
@@ -139,8 +167,8 @@ def generate(source):
             ideas = source.with_suffix('.ideacloud.md')
             if kind == 'ideacloud' and ideas.exists():
                 files.append(ideas.name)
-        except Exception as error:
-            errors[kind] = str(error)
+        except (Exception, SystemExit) as error:   # a renderer that quits costs one picture, never the mail program
+            errors[kind] = str(error) or type(error).__name__
     return files, errors
 
 
@@ -208,7 +236,6 @@ def main():
             parser.error('render needs --out')
         replay(args.source, args.out)
     else:
-        import json
         files, errors = generate(args.source)
         print(json.dumps({'files': files, 'errors': errors}))
         return int(bool(errors))
