@@ -131,9 +131,15 @@ class EmailPDFTests(unittest.TestCase):
         def extract(path):
             mail.save(Path(str(path)+'.pages.json'), coverage)
             return text, coverage
+        sections = ['Core Take', 'Chapter-by-Chapter Signal', 'Mechanism Map', 'Strongest Communication Moves',
+                    'Gaps / Follow-up Questions', 'Cross-Connections', 'Visual / Animation Treatment', 'Cross-Lens Reads']
+        def model(messages, **options):
+            if messages[0]['content'].startswith(mail.MAIN_SYS):
+                return '\n\n'.join(f'## {s}\n\nFinal analysis of all section readings.' for s in sections), 'test-model'
+            return 'Claims and measurements: the open reservoir is identified.', 'test-model'
         agent = types.SimpleNamespace(
             MAX_ATT=1000, _att_bytes=Mock(return_value=b'%PDF-fixture'),
-            _fm_call=Mock(return_value=('Claims and measurements: the open reservoir is identified.', 'test-model')),
+            _fm_call=Mock(side_effect=model), lens_voices_enabled=lambda: True,
             CHAPTER_SYSTEM='Read source', ACROSS_SYSTEM='Across parts',
             _has_leak=lambda s: False, _is_reasoning_dump=lambda s: False,
             wiki_context=lambda s: ('archive', []), route_space=lambda *args: ('free-energy', 'test'),
@@ -148,7 +154,10 @@ class EmailPDFTests(unittest.TestCase):
         self.assertEqual(state['status'], 'roundtable')
         self.assertEqual(state['next_part'], len(mail.chunks(text)))
         self.assertGreater(state['next_part'], 14)
-        self.assertIn('UNIQUE FINAL PAGE MARKER', agent._fm_call.call_args_list[-1].args[0][-1]['content'])
+        asked = [c.args[0] for c in agent._fm_call.call_args_list]
+        readings = [m for m in asked if not m[0]['content'].startswith(mail.MAIN_SYS)]
+        self.assertIn('UNIQUE FINAL PAGE MARKER', readings[-1][-1]['content'])
+        self.assertEqual(len(asked) - len(readings), 1)
         source = self.folder/state['assets'][0]['text']
         transcript = 'All nine participants discussed the source.'
         canonical = self.root/'roundtable-returns'
