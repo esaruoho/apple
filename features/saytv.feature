@@ -114,3 +114,14 @@ Feature: Press a button, say "circle", a circle appears on the living-room Apple
   Scenario: an answer that comes after 4 s redraws the picture if it is still on the screen
   @todo
   Scenario: learned word endings ("kissaa" after "kolme" gives "three cat"): words are swapped one by one, without grammar
+  @built @untested
+  Scenario: SayTV on the iPhone, as a Shortcut that asks PCC by itself (no Mac, no Mini)
+    # bin/build-saytv-iphone-shortcut.py → shortcuts/iphone/SayTV.shortcut (git-ignored; signed on the Mini, macOS 27)
+    # Dictate Text (fi-FI) → Use Model (Private Cloud Compute) → Create Image → Quick Look
+    # Verified 2026-12-31: it signs; the same question answered 3 of 3 sentences right on PCC on the Mini.
+    # Not verified: importing it, the picture step, and the whole run on the phone.
+    # It does not learn and does not share learned.json with the Mac.
+  @todo
+  Scenario: a real SayTV iPhone app over TestFlight
+    # Blocked: the team is a free Personal Team; TestFlight needs the paid Apple Developer Program.
+    # There is also no iOS target yet: hearing, drawing and learning are macOS-only code.

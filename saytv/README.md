@@ -76,6 +76,12 @@ First run: macOS asks once for Microphone and Speech Recognition (for SayTV), an
 that runs `saytv go` needs Accessibility (it presses Screen Mirroring in Control Centre, because
 Apple offers no command for that).
 
+## On the iPhone
+
+`bin/build-saytv-iphone-shortcut.py` makes `shortcuts/iphone/SayTV.shortcut`. Open it on the phone, add it, run it,
+say "piirrä kettu lumessa". The phone hears it, Private Cloud Compute turns it into English, Image Playground draws it.
+No Mac is needed. It draws pictures only (no shapes or flags) and does not learn.
+
 ## The other route: an app on the Apple TV itself
 
 The same Swift files build a tvOS app (`SayTV.xcodeproj`). It needs no Mac screen sharing, but:

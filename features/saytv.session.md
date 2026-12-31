@@ -84,3 +84,9 @@ sometimes did nothing, sometimes fast, sometimes slow: make it fast and proper.
   it better next time. Ie make it selforganizing and selfimproving", then "Sentences go to Apple. No problem."
 - Built: `saytv/SayTVLearning.swift`, `bin/saytv-understand`, `saytv learn|fix|forget`. Commit c287c6c8, direct push, no PR.
   The PCC queue was sped up for it (`bin/pcc-brain`; convey df36b0637).
+
+## 2026-12-31: on the iPhone
+- Same transcript and resume line as 2026-12-30.
+- Esa: "Can u TestFlight this to this iPhone so i can try SayTV with PCC"
+- TestFlight is not possible on the free Personal Team, so the iPhone got a Shortcut that uses PCC directly.
+- Files: `bin/build-saytv-iphone-shortcut.py`, readme, card. Direct push, no PR. Not yet run on the phone.

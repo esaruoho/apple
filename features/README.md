@@ -1749,7 +1749,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 
 `features/saytv.feature` · [session](saytv.session.md)
 
-**Behaviour (31 scenarios):**
+**Behaviour (33 scenarios):**
 
 - one command puts SayTV on the Apple TV — `@built @hw-verified`
 - `saytv off` takes it off the TV — `@built @hw-verified`
@@ -1782,8 +1782,10 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - a misheard "piirrä" is learned when you say the sentence again properly within 30 s — `@built @sim-verified`
 - an answer that comes after 4 s redraws the picture if it is still on the screen — `@built @untested`
 - learned word endings ("kissaa" after "kolme" gives "three cat"): words are swapped one by one, without grammar — `@todo`
+- SayTV on the iPhone, as a Shortcut that asks PCC by itself (no Mac, no Mini) — `@built @untested`
+- a real SayTV iPhone app over TestFlight — `@todo`
 
-**Grade:** @built ×27 · @hw-verified ×13 · @sim-verified ×9 · @todo ×4 · @untested ×5
+**Grade:** @built ×28 · @hw-verified ×13 · @sim-verified ×9 · @todo ×5 · @untested ×6
 
 
 <a id="screen-audio-record"></a>

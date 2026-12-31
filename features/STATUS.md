@@ -85,7 +85,7 @@
 | rest-brain | 7 | ✗ | — | ✓ | @built @hw-verified @todo |
 | roulette | 4 | ✗ | — | ✓ | @built @hw-verified @untested |
 | safari-hogs | 10 | ✗ | — | ✓ | @built @hw-verified @untested |
-| saytv | 31 | ✗ | — | ✓ | @built @hw-verified @sim-verified @todo @untested |
+| saytv | 33 | ✗ | — | ✓ | @built @hw-verified @sim-verified @todo @untested |
 | screen-audio-record | 20 | ✗ | — | ✓ | @built @hw-verified @note @untested |
 | secret-scan | 5 | ✗ | — | ✓ | @hw-verified @note |
 | sesh | 11 | ✗ | — | ✓ | @built @hw-verified @todo @untested |

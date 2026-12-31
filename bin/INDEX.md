@@ -64,6 +64,7 @@ Regenerate: `python3 bin/gen-skill-indexes.py`
 `build-sal-demo-guide.py` — (no description) — `bin/build-sal-demo-guide.py`
 `build-sal-demo-shortcuts.py` — (no description) — `bin/build-sal-demo-shortcuts.py`
 `build-sal-vacation-demo.py` — (no description) — `bin/build-sal-vacation-demo.py`
+`build-saytv-iphone-shortcut.py` — (no description) — `bin/build-saytv-iphone-shortcut.py`
 `build-screen-app` — (no description) — `bin/build-screen-app`
 `build-send-to-ocr-shortcut.py` — (no description) — `bin/build-send-to-ocr-shortcut.py`
 `build-tag-app` — (no description) — `bin/build-tag-app`
