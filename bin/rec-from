@@ -115,8 +115,12 @@ def film_here(cam, mic, out, longest):
         p = subprocess.Popen(["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-f", "avfoundation", *rate, "-i", dev,
                               "-t", str(longest), *picture, *sound, "-flush_packets", "1", "-y", str(raw)],
                              start_new_session=True, stderr=subprocess.PIPE, text=True)
-        while time.time() - began < 10 and p.poll() is None and not (raw.exists() and raw.stat().st_size > 20000):
-            time.sleep(0.2)
+        try:
+            while time.time() - began < 10 and p.poll() is None and not (raw.exists() and raw.stat().st_size > 20000):
+                time.sleep(0.2)
+        except KeyboardInterrupt:          # stopped while starting: nothing may go on recording by itself
+            p.kill(); p.wait(); raw.unlink(missing_ok=True)
+            sys.exit("rec-from: stopped before the recording had begun.")
         if raw.exists() and raw.stat().st_size > 20000:
             break
         p.kill(); why = p.communicate()[1].strip()
