@@ -8,7 +8,7 @@
 set -e
 cd "$(dirname "$0")"
 SRC="SayTVCore.swift SayTVServer.swift SayTVModel.swift SayTVView.swift SayTVApp.swift ../shared/SupportHelp.swift"
-MACSRC="$SRC SayTVLearning.swift SayTVMac.swift SayTVStory.swift SayTVDecks.swift SayTVProgramme.swift ../shared/ContinuousDictation.swift"
+MACSRC="$SRC SayTVLearning.swift SayTVMac.swift SayTVStory.swift SayTVDecks.swift SayTVProgramme.swift SayTVZoom.swift ../shared/ContinuousDictation.swift"
 BUNDLE_ID="org.esaruoho.saytv"
 
 echo "==> Core tests..."

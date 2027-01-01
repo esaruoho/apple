@@ -98,7 +98,8 @@ struct SayTVView: View {
                     // A set of whiteboards, one at a time. Only the Mac has the files (SayTVDecks.swift).
                     #if os(macOS)
                     DeckLayer(file: model.deckFiles.indices.contains(model.state.slide) ? model.deckFiles[model.state.slide] : nil,
-                              name: model.deckTitles.indices.contains(model.state.slide) ? model.deckTitles[model.state.slide] : deck, slide: model.state.slide, slides: model.state.slides, unit: unit)
+                              name: model.deckTitles.indices.contains(model.state.slide) ? model.deckTitles[model.state.slide] : deck, slide: model.state.slide, slides: model.state.slides, unit: unit, model: model)
+                    if let zoom = model.zoom { ZoomLayer(found: zoom, unit: unit, model: model) }
                     #else
                     Caption(text: deck, size: geo.size)
                     #endif

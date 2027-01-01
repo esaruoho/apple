@@ -22,6 +22,9 @@ Card: [`features/saytv.feature`](../../features/saytv.feature). How to use: [`sa
 - **8-bit rooms** (`SayTVEightBit` in `SayTVDecks.swift`, words in `SayEightBit`): "8 bit keelynet" shows the
   `*.8bit.png` rooms `convey 8bit` has made anywhere under `~/work`; "make an 8 bit of rain" runs
   `convey 8bit "<topic>" --out … --no-open` through a login shell and shows the result.
+- **Zoom** (`SayTVZoom.swift`, words in `SayZoom`): drag across a part of a board, say "zoom": Vision reads
+  the marked part, then related board sets (`SayTVDecks.related`) and Xanadu passages
+  (`xanadu_mcp.py --call ask`) are shown beside it. A number opens a found set, "back" returns.
 - **Programmes** (`SayTVProgramme.swift`, words in `SayProgramme`): a text file of lines you could say, in
   `~/Library/Application Support/SayTV/programmes/`. "programme demo" starts it, "next" / "back" walk it,
   "add this to programme demo" appends what is on screen.

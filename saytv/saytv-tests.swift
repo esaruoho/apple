@@ -220,6 +220,15 @@ func check(_ cond: Bool, _ name: String) {
         check(!pq.apply("programme rain day") && pq.scene == 3, "programme: its name is not read as story words")
         check(SayStory.names.count == SayStory.sceneCount && SayStory.names.enumerated().allSatisfy { SayStory.words[$0.element] == $0.offset }, "programme: each scene has a word that opens it")
 
+        // Zoom: more about a marked part of a board.
+        check(SayZoom.ask("zoom") == "" && SayZoom.ask("zoom in") == "" && SayZoom.ask("lähennä tähän") == "", "zoom: bare \"zoom\" means what is marked")
+        check(SayZoom.ask("zoom into lloyd zirbes") == "lloyd zirbes" && SayZoom.ask("red star") == nil, "zoom: \"zoom into lloyd zirbes\" asks with those words")
+        check(SayZoom.out("zoom out") && SayZoom.out("zoomaa ulos") && !SayZoom.out("zoom in"), "zoom: zoom out closes")
+        check(SayZoom.pick("open number two") == 1 && SayZoom.pick("kolme") == 2 && SayZoom.pick("3") == 2 && SayZoom.pick("next") == nil, "zoom: a number picks a find")
+        check(SayZoom.keywords("Lloyd Zirbes, American Scientist. Galileo was incorrect; Newton was incorrect, and this is it") == ["lloyd", "zirbes", "american", "scientist", "galileo", "incorrect", "newton"], "zoom: keywords are the longer words, once each")
+        var zm = SayState(); zm.scene = 3
+        check(!zm.apply("zoom into rain") && zm.scene == 3 && SayProgramme.turn("zoom back") == nil, "zoom: its words are not story or page words")
+
         print(failures == 0 ? "all passed" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)
     }

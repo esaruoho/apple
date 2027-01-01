@@ -52,6 +52,40 @@ final class SayTVDecks {
             .map { folder.appendingPathComponent($0).path }
     }
 
+    /// Board sets that share words with a piece of text, best first. A word that few sets have
+    /// counts for more than one that many have ("zirbes" over "theory").
+    func related(_ words: [String], limit: Int, not skip: String?) -> [Deck] {
+        let all = all()
+        let names = all.map { Set(SayState.words($0.lastPathComponent)) }
+        var weight: [String: Double] = [:]
+        for w in Set(words) {
+            let n = names.filter { $0.contains(w) }.count
+            if n > 0 { weight[w] = 1 / log(2 + Double(n)) }
+        }
+        guard !weight.isEmpty else { return [] }
+        var scored: [(Int, Double)] = []
+        for (i, n) in names.enumerated() where all[i].lastPathComponent != skip {
+            var score = 0.0
+            for w in n { score += weight[w] ?? 0 }
+            if score > 0 { scored.append((i, score)) }
+        }
+        scored.sort { $0.1 > $1.1 }
+        var out: [Deck] = []
+        for (i, _) in scored {
+            let files = Self.pictures(in: all[i])
+            if !files.isEmpty { out.append(Deck(name: all[i].lastPathComponent, files: files)) }
+            if out.count >= limit { break }
+        }
+        return out
+    }
+
+    /// The set with exactly this folder name.
+    func named(_ name: String) -> Deck? {
+        guard let folder = all().first(where: { $0.lastPathComponent == name }) else { return nil }
+        let files = Self.pictures(in: folder)
+        return files.isEmpty ? nil : Deck(name: name, files: files)
+    }
+
     /// The best decks for what was said, best first, skipping folders with no pictures.
     func find(_ query: String, limit: Int = 1) -> [Deck] {
         let all = all()
@@ -178,27 +212,84 @@ final class SayTVEightBit {
     }
 }
 
-/// One board, as large as the window allows, and under it which deck and which page.
+/// One board, as large as the window allows, and over it which deck and which page.
+/// Drag across the board to mark a part of it; "zoom" then looks for more about that part.
 struct DeckLayer: View {
     let file: String?
     let name: String
     let slide: Int
     let slides: Int
     let unit: CGFloat
+    let model: SayTVModel
+
+    private static let gold = Color(red: 1.0, green: 0.89, blue: 0.48)
+    private static let cache = NSCache<NSString, NSImage>()
+    static func picture(_ file: String) -> NSImage? {
+        if let hit = cache.object(forKey: file as NSString) { return hit }
+        guard let image = NSImage(contentsOfFile: file) else { return nil }
+        cache.setObject(image, forKey: file as NSString)
+        return image
+    }
+
+    /// Where a picture of this size lands when it is scaled to fit the space.
+    static func fit(_ picture: CGSize, in space: CGSize) -> CGRect {
+        guard picture.width > 0, picture.height > 0 else { return CGRect(origin: .zero, size: space) }
+        let scale = min(space.width / picture.width, space.height / picture.height)
+        let size = CGSize(width: picture.width * scale, height: picture.height * scale)
+        return CGRect(x: (space.width - size.width) / 2, y: (space.height - size.height) / 2, width: size.width, height: size.height)
+    }
 
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            if let file, let image = NSImage(contentsOfFile: file) {
-                Image(nsImage: image).resizable().scaledToFit()
-                    .id(file)
-                    .transition(.opacity)
+            if let file, let image = Self.picture(file) {
+                GeometryReader { geo in
+                    let fit = Self.fit(image.size, in: geo.size)
+                    ZStack(alignment: .topLeading) {
+                        Image(nsImage: image).resizable()
+                            .frame(width: fit.width, height: fit.height)
+                            .position(x: fit.midX, y: fit.midY)
+                            .id(file)
+                            .transition(.opacity)
+                        Color.clear.contentShape(Rectangle())
+                            .gesture(DragGesture(minimumDistance: 6)
+                                .onChanged { drag in
+                                    func unit(_ p: CGPoint) -> CGPoint {
+                                        CGPoint(x: min(1, max(0, (p.x - fit.minX) / fit.width)), y: min(1, max(0, (p.y - fit.minY) / fit.height)))
+                                    }
+                                    let a = unit(drag.startLocation), b = unit(drag.location)
+                                    model.selection = CGRect(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(a.x - b.x), height: abs(a.y - b.y))
+                                })
+                            .onTapGesture { model.selection = nil }
+                        if let mark = model.selection, mark.width > 0.01, mark.height > 0.01 {
+                            let box = CGRect(x: fit.minX + mark.minX * fit.width, y: fit.minY + mark.minY * fit.height,
+                                             width: mark.width * fit.width, height: mark.height * fit.height)
+                            RoundedRectangle(cornerRadius: unit * 0.008)
+                                .fill(Self.gold.opacity(0.14))
+                                .overlay(RoundedRectangle(cornerRadius: unit * 0.008).stroke(Self.gold, lineWidth: max(2, unit * 0.004)))
+                                .frame(width: box.width, height: box.height)
+                                .position(x: box.midX, y: box.midY)
+                                .allowsHitTesting(false)
+                            Button { model.onZoom?() } label: {
+                                Label("zoom in · say “zoom” · sano “lähennä”", systemImage: "plus.magnifyingglass")
+                                    .font(.system(size: unit * 0.022, weight: .semibold, design: .rounded))
+                                    .foregroundStyle(.black)
+                                    .padding(.vertical, unit * 0.009).padding(.horizontal, unit * 0.018)
+                                    .background(Capsule().fill(Self.gold))
+                            }
+                            .buttonStyle(.plain)
+                            .fixedSize()
+                            .position(x: min(max(box.midX, unit * 0.3), geo.size.width - unit * 0.3),
+                                      y: box.maxY + unit * 0.035 < geo.size.height - unit * 0.03 ? box.maxY + unit * 0.035 : box.minY - unit * 0.035)
+                        }
+                    }
+                }
             } else {
                 Text("This board could not be read.").foregroundStyle(.white.opacity(0.7))
             }
             HStack(spacing: unit * 0.012) {
                 Text(name.replacingOccurrences(of: "-", with: " ")).lineLimit(1).truncationMode(.middle)
-                Text("\(slide + 1) / \(slides)").monospacedDigit().foregroundStyle(Color(red: 1.0, green: 0.89, blue: 0.48))
+                Text("\(slide + 1) / \(slides)").monospacedDigit().foregroundStyle(Self.gold)
                 if slides > 1 { Text(slide + 1 < slides ? "say “next” · sano “seuraava”" : "say “back” · sano “takaisin”").opacity(0.6) }
             }
             .font(.system(size: unit * 0.022, weight: .medium, design: .rounded))
@@ -208,6 +299,7 @@ struct DeckLayer: View {
             .background(Capsule().fill(Color.black.opacity(0.6)))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
             .padding(unit * 0.035)
+            .allowsHitTesting(false)
         }
     }
 }

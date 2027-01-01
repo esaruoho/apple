@@ -116,6 +116,18 @@ Feature: Press a button, say "circle", a circle appears on the living-room Apple
   @built @untested
   Scenario: 8-bit rooms are asked for by a real voice ("8-bit" as the recogniser writes it was only typed and sent)
   @built
+  Scenario: zoom: mark a part of a board and get more about it (other boards, and passages from the Xanadu archive)
+    # saytv/SayTVCore.swift (SayZoom), saytv/SayTVZoom.swift, saytv/SayTVDecks.swift (DeckLayer drag, related), saytv/SayTVMac.swift (zoom)
+    # 2027-01-01: on board 1 of zirbes-gravity the Lloyd Zirbes quote was marked over /select and "zoom" sent. Vision read the
+    # quote; five board sets came back (first: zirbes-theory-of-falling-bodies) and Xanadu passages from Jefimenko, Tewari,
+    # Maxwell and Williams. "one" opened the first set, "back" returned. Seen in window snapshots.
+    Given a board or an 8-bit room is on the screen and a part of it is marked by dragging
+    When "zoom" / "lähennä" is said, or the gold button is pressed
+    Then the marked part is shown large, with board sets that share its rarer words and the nearest Xanadu passages
+    And a number opens a found set, "back" or "zoom out" returns, and "zoom into lloyd zirbes" asks with words instead
+  @built @untested
+  Scenario: the part is marked by a real drag of the mouse (the frame was only set over /select), and "zoom" by a real voice
+  @built
   Scenario: a programme is a saved running order of boards, 8-bit rooms, story scenes, pictures and shapes
     # saytv/SayTVCore.swift (SayProgramme), saytv/SayTVProgramme.swift, saytv/SayTVMac.swift (programmeHears, step, currentLine)
     # 2027-01-01: over /say, "add this to programme demo" after earth, a board set, an 8-bit room and a red star wrote

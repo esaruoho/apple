@@ -77,6 +77,21 @@ The rooms are looked up all over `~/work` in the background (the first look take
 that the list in `SayTV/8bit-index.txt` is used and refreshed). `curl 'localhost:8765/rooms?q=tesla'` lists
 what a name would find. The app starts `convey` through a login shell, so it needs `convey` to work in Terminal.
 
+## Zoom
+
+With a board or an 8-bit room on screen, drag across a part of it. A gold frame marks it. Say "zoom"
+("lähennä"), or press the gold button under the frame. SayTV reads the words in the marked part (Apple's
+Vision, on this Mac) and shows, beside the enlarged part:
+
+- **More boards:** other board sets whose names share those words; rare words count most.
+- **From the archive (Xanadu):** the nearest verified quotations, each with who said it and its number.
+  This is the same question the Xanadu MCP server answers (`~/work/xanadu/mentors/xanadu_mcp.py --call ask`).
+  It runs on this Mac and takes a few seconds; nothing goes out.
+
+Say a number ("two", "kaksi") or click a row to open that board set. "back" or "zoom out" returns to the
+board. With nothing marked, "zoom" reads the whole board; "zoom into lloyd zirbes" asks with those words.
+`curl 'localhost:8765/zoom'` gives what was found as text.
+
 ## Programmes
 
 A programme is a saved running order: boards, 8-bit rooms, story scenes, drawn pictures and shapes, one

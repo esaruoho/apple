@@ -11,6 +11,9 @@
   saytv make an 8bit of rain    have convey 8bit draw a new one (about half a minute; it goes through Gemini)
   saytv programme demo     start a saved running order; then: saytv next | back (boards turn their own pages first)
   saytv add this to programme demo   put what is on screen at the end of it · saytv programmes lists them
+  saytv zoom               more about the board on screen: drag across a part of it first to mark it. Other board
+                           sets and passages from the Xanadu archive; then saytv two opens find 2, saytv back returns.
+                           saytv zoom into lloyd zirbes asks with words instead of a marked part.
   saytv earth | rain | salama | next   the story "This is planet Earth": a scene word goes there
   saytv draw a red fox     generate a picture (or say "draw a red fox" / "piirrä kettu")
   saytv type kettu lumessa as if typed in the window: a shape, a flag, else a picture
@@ -138,6 +141,8 @@ def say(opts, text, quiet=False):
 
 
 def describe(st):
+    if st.get("zoom"):
+        return "the zoom screen" if st["zoom"] == "open" else "the board again"
     if st.get("error"):
         return "nothing new (" + st["error"] + ")"
     if st.get("deck"):

@@ -137,3 +137,16 @@ sometimes did nothing, sometimes fast, sometimes slow: make it fast and proper.
 - Checked over HTTP and in a window snapshot. Not spoken to. A `demo` programme was left in place as an example.
 - Files: saytv/SayTVProgramme.swift, SayTVCore.swift, SayTVMac.swift, SayTVModel.swift, SayTVView.swift,
   saytv-tests.swift, build.sh, README.md, bin/saytv, wiki/entities/saytv.md, features/saytv.feature. Direct push, no PR.
+
+## 2027-01-01, evening: zoom
+- Same transcript and resume line as "the story" above.
+- Esa, on board 1 of zirbes-gravity inside the `best` programme: "now i want to select the lloyd zirbes segment,
+  i.e. highlight the area of that image, and then \"zoom into it\". meaning, get more stuff reltaed to that.
+  check xanadu mcp for how it's currently going through this archive."
+- Read `~/work/xanadu/mentors/xanadu_mcp.py`: its `ask` tool gives the nearest verified passages; `--call` runs it
+  from a terminal. SayTV asks it that way.
+- Built: `saytv/SayTVZoom.swift`, `SayZoom` in `SayTVCore.swift`, drag-to-mark in `DeckLayer`, `related` / `named`
+  in `SayTVDecks.swift`, `zoom` / `zoomHears` / `zoomPick` in `SayTVMac.swift`, `/select` and `/zoom`, tests, docs.
+- Checked over HTTP and in window snapshots. The mouse drag itself and the spoken word were not tried.
+- Files: saytv/SayTVZoom.swift, SayTVCore.swift, SayTVDecks.swift, SayTVMac.swift, SayTVModel.swift, SayTVView.swift,
+  saytv-tests.swift, build.sh, README.md, bin/saytv, wiki/entities/saytv.md, features/saytv.feature. Direct push, no PR.

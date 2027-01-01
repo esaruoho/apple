@@ -30,6 +30,8 @@ final class SayTVMac {
 
     func start() {
         model.route = { [weak self] raw in self?.route(raw) }
+        model.onZoom = { [weak self] in self?.zoom(words: "") }
+        model.onZoomPick = { [weak self] i in self?.zoomPick(i) }
         model.onShow = { [weak self] s in self?.relay.send(s.setPath) }
         relay.onChange = { [weak self] names in
             guard let self else { return }
@@ -57,6 +59,7 @@ final class SayTVMac {
         }
         model.typed = { [weak self] text in
             guard let self else { return }
+            if self.zoomHears(text) != nil { return }
             if self.programmeHears(text) != nil { return }
             self.perform(text)
         }
@@ -75,6 +78,7 @@ final class SayTVMac {
         ear.onUtterance = { [weak self] text, language in
             guard let self else { return true }
             meter.partial = ""
+            if let took = self.zoomHears(text) { return took }        // "zoom", and on the zoom screen a number or "back"
             if let took = self.programmeHears(text) { return took }   // "programme demo", "add this to programme demo", its "next"
             var understood = self.model.hear(text)
             if self.model.once(text) { understood = true }         // "next", "takaisin", a stir: the story, or a deck's pages
@@ -115,6 +119,66 @@ final class SayTVMac {
             model.hear(text)
             model.once(text)
         }
+    }
+
+    // MARK: zoom (SayTVZoom.swift)
+
+    private var zoomRun = 0
+
+    /// Nil when the words are not about zoom. Else whether they did something.
+    private func zoomHears(_ text: String) -> Bool? {
+        if let words = SayZoom.ask(text) {
+            if SayZoom.out(text) { let was = model.zoom != nil; model.zoom = nil; return was }
+            return zoom(words: words)
+        }
+        guard model.zoom != nil else { return nil }
+        if let turn = SayProgramme.turn(text), turn == .back { model.zoom = nil; return true }
+        if SayState.understood(text).isEmpty, SayProgramme.turn(text) == nil, let i = SayZoom.pick(text) { return zoomPick(i) }
+        return nil
+    }
+
+    /// Look for more about the marked part of the board on screen (or about the words said).
+    @discardableResult
+    private func zoom(words: String) -> Bool {
+        let s = model.state
+        guard s.deck != nil, model.deckFiles.indices.contains(s.slide) else { log("zoom: there is no board on the screen"); return false }
+        let file = model.deckFiles[s.slide], mark = model.selection, skip = model.deckTitles.isEmpty ? s.deck : nil
+        zoomRun += 1
+        let run = zoomRun
+        model.zoom = SayZoomFound(text: words)
+        log("zoom: " + (words.isEmpty ? (mark == nil ? "the whole board" : "the marked part") : "“\(words)”"))
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let crop = SayTVZoom.crop(file, to: mark)
+            let text = words.isEmpty ? (crop.map(SayTVZoom.read) ?? "") : words
+            DispatchQueue.main.async {
+                guard let self, run == self.zoomRun, self.model.zoom != nil else { return }
+                self.model.zoom?.crop = crop
+                self.model.zoom?.text = text
+                self.model.zoom?.boards = self.decks.related(SayZoom.keywords(text), limit: 5, not: skip).map { .init(name: $0.name, pictures: $0.files.count) }
+                self.log("zoom read: “\(text.prefix(140))” → \(self.model.zoom?.boards.count ?? 0) boards")
+                if SayZoom.keywords(text).isEmpty { self.model.zoom?.busy = false; self.model.zoom?.problem = "No words could be read there."; return }
+            }
+            guard !SayZoom.keywords(text).isEmpty else { return }
+            let result = Result { try SayTVZoom.archive(text) }
+            DispatchQueue.main.async {
+                guard let self, run == self.zoomRun, self.model.zoom != nil else { return }
+                self.model.zoom?.busy = false
+                switch result {
+                case .success(let quotes): self.model.zoom?.quotes = quotes; self.log("zoom: \(quotes.count) passages from the archive")
+                case .failure(let error): self.model.zoom?.problem = (error as? SayTVPainter.Unavailable)?.why ?? "The Xanadu archive could not be asked."
+                }
+            }
+        }
+        return true
+    }
+
+    /// Open the board set with this number on the zoom screen.
+    @discardableResult
+    private func zoomPick(_ i: Int) -> Bool {
+        guard let boards = model.zoom?.boards, boards.indices.contains(i), let deck = decks.named(boards[i].name) else { return false }
+        log("zoom: opening \(deck.name)")
+        show(deck, heard: deck.name)
+        return true
     }
 
     // MARK: programmes (SayTVProgramme.swift)
@@ -201,16 +265,21 @@ final class SayTVMac {
             return false
         }
         log("boards “\(query)” → \(deck.name) (\(deck.files.count) pictures)")
+        show(deck, heard: query)
+        return true
+    }
+
+    private func show(_ deck: SayTVDecks.Deck, heard: String) {
         paintJob?.cancel()
         var s = SayState()
         s.color = model.state.color
         s.deck = deck.name
         s.slides = deck.files.count
-        s.heard = query
+        s.heard = heard
         model.deckFiles = deck.files
         model.deckTitles = []
+        model.zoom = nil
         model.show(s)
-        return true
     }
 
     // MARK: 8-bit rooms (convey 8bit; SayTVEightBit in SayTVDecks.swift)
@@ -386,6 +455,9 @@ final class SayTVMac {
         guard let req = SayHTTP.parse(raw) else { return nil }
         switch req.path {
         case "/say":                               // "boards <name>" needs the Mac's files; the rest falls through
+            if let took = zoomHears(req.query["text"] ?? "") {
+                return SayHTTP.response(!took ? "{\"error\":\"zoom needs a board on the screen\"}" : model.zoom == nil ? model.state.json : "{\"zoom\":\"open\"}")
+            }
             if let took = programmeHears(req.query["text"] ?? "") {
                 return SayHTTP.response(took ? model.state.json : "{\"error\":\"no programme fits that, or nothing to add\"}")
             }
@@ -394,6 +466,17 @@ final class SayTVMac {
             }
             guard let q = SayDeck.query(req.query["text"] ?? "") else { return nil }
             return SayHTTP.response(openDeck(q) ? model.state.json : "{\"error\":\"no boards fit that\"}")
+        case "/select":                            // mark a part of the board: fractions of the picture, origin top left
+            let q = req.query
+            if let x = q["x"].flatMap(Double.init), let y = q["y"].flatMap(Double.init), let w = q["w"].flatMap(Double.init), let h = q["h"].flatMap(Double.init) {
+                model.selection = CGRect(x: x, y: y, width: w, height: h)
+            } else { model.selection = nil }
+            return SayHTTP.response("{\"selected\":\(model.selection != nil)}")
+        case "/zoom":                              // what zoom found, as text
+            guard let z = model.zoom else { return SayHTTP.response("{\"zoom\":null}") }
+            return SayHTTP.response(Self.json(["text": z.text, "busy": "\(z.busy)", "problem": z.problem ?? "",
+                                               "boards": z.boards.map { "\($0.name) (\($0.pictures))" }.joined(separator: "\n"),
+                                               "quotes": z.quotes.map { "\($0.id) \($0.who): \($0.words)" }.joined(separator: "\n")]))
         case "/programmes":                        // the saved running orders, and the one that is on
             var o = ["programmes": programmes.names.joined(separator: "\n")]
             if let run = programmes.running { o["running"] = "\(run.name) \(run.at + 1)/\(run.steps.count): \(run.steps[run.at])" }

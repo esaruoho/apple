@@ -165,6 +165,48 @@ enum SayDeck {
     }
 }
 
+/// Zoom: mark a part of the board on screen and ask for more about it. "zoom" looks at the marked
+/// part (or the whole board); "zoom into zirbes" asks with those words instead. What comes back is
+/// found by the Mac (SayTVZoom.swift): other boards, and passages from the Xanadu archive.
+enum SayZoom {
+    static let words: Set<String> = ["zoom", "zoomaa", "zoomi", "lähennä", "tarkenna", "enhance"]
+    static let outWords: Set<String> = ["out", "ulos", "pois", "loitonna"]
+    static let fillers: Set<String> = SayDeck.fillers.union(["in", "into", "to", "this", "that", "it", "here", "more", "tähän", "tuohon", "sisään", "lisää"])
+    static let numbers: [String: Int] = ["1": 0, "one": 0, "yksi": 0, "ykkönen": 0, "2": 1, "two": 1, "kaksi": 1, "kakkonen": 1,
+                                         "3": 2, "three": 2, "kolme": 2, "kolmonen": 2, "4": 3, "four": 3, "neljä": 3, "nelonen": 3,
+                                         "5": 4, "five": 4, "viisi": 4, "vitonen": 4, "6": 5, "six": 5, "kuusi": 5, "kutonen": 5]
+    /// Words too common to say what a board is about.
+    static let common: Set<String> = ["with", "from", "that", "this", "their", "they", "them", "have", "were", "been", "which", "what", "when",
+                                      "where", "very", "than", "then", "into", "same", "each", "other", "also", "only", "more", "most", "some",
+                                      "such", "these", "those", "there", "about", "between", "through", "board", "actual", "clearly"]
+
+    /// Nil when zoom is not asked for. Else the words to look for; empty = what is marked on the screen.
+    static func ask(_ text: String) -> String? {
+        let w = SayState.words(text)
+        guard let i = w.lastIndex(where: { words.contains($0) }) else { return nil }
+        return w[(i + 1)...].filter { !fillers.contains($0) && !outWords.contains($0) }.joined(separator: " ")
+    }
+
+    /// "zoom out" / "zoomaa ulos": close it.
+    static func out(_ text: String) -> Bool {
+        let w = SayState.words(text)
+        guard let i = w.lastIndex(where: { words.contains($0) }) else { return false }
+        return w[(i + 1)...].contains { outWords.contains($0) }
+    }
+
+    /// "two" / "kaksi" / "2" → 1: which of the numbered finds to open.
+    static func pick(_ text: String) -> Int? {
+        SayEightBit.tokens(text).last(where: { numbers[$0] != nil }).flatMap { numbers[$0] }
+    }
+
+    /// The words of a piece of text that can find related things: four letters or more, each once.
+    static func keywords(_ text: String) -> [String] {
+        var seen = Set<String>(), out: [String] = []
+        for w in SayState.words(text) where w.count >= 4 && !common.contains(w) && seen.insert(w).inserted { out.append(w) }
+        return Array(out.prefix(40))
+    }
+}
+
 /// Programmes: a saved running order. Each line of the file is something you could say
 /// ("earth", "boards zirbes gravity", "8 bit keelynet", "draw a fox", "red star"); "next" and
 /// "back" walk through the lines. The files are read and written by the Mac (SayTVProgramme.swift).
@@ -193,7 +235,7 @@ enum SayProgramme {
 
     /// "next" / "back" / "first" / "last" in a sentence that asks for nothing else.
     static func turn(_ text: String) -> Turn? {
-        guard ask(text) == nil, SayEightBit.ask(text) == nil, SayDeck.query(text) == nil, !SayState.wantsMore(text) else { return nil }
+        guard ask(text) == nil, SayZoom.ask(text) == nil, SayEightBit.ask(text) == nil, SayDeck.query(text) == nil, !SayState.wantsMore(text) else { return nil }
         for w in SayState.words(text).reversed() {
             if SayStory.nextWords.contains(w) { return .next }
             if SayStory.backWords.contains(w) { return .back }
@@ -287,6 +329,7 @@ struct SayState: Equatable {
     mutating func apply(_ text: String) -> Bool {
         if SayDeck.query(text) != nil { return false }   // "boards tesla radio" names a deck; "radio" is not the story here
         if SayProgramme.ask(text) != nil { return false } // "programme rain day" names a programme
+        if SayZoom.ask(text) != nil { return false }      // "zoom into rain" asks about rain, it is not the rain scene
         if SayEightBit.ask(text) != nil { return false } // "8 bit rain" names a pixel room, not the rain scene
         let words = SayState.words(text)
         var next = self
@@ -347,7 +390,7 @@ struct SayState: Equatable {
     /// glass. True when it did something.
     @discardableResult
     mutating func applyOnce(_ text: String) -> Bool {
-        guard !SayState.wantsMore(text), SayEightBit.ask(text) == nil, SayDeck.query(text) == nil, SayProgramme.ask(text) == nil else { return false }
+        guard !SayState.wantsMore(text), SayEightBit.ask(text) == nil, SayDeck.query(text) == nil, SayProgramme.ask(text) == nil, SayZoom.ask(text) == nil else { return false }
         let w = SayState.words(text)
         if deck != nil {                       // turning the pages of a deck
             let turn = w.last { SayStory.nextWords.contains($0) || SayStory.backWords.contains($0) || SayDeck.firstWords.contains($0) || SayDeck.lastWords.contains($0) }

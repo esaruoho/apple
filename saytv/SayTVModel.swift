@@ -16,6 +16,20 @@ import Observation
     var problem: String? = nil
 }
 
+/// What zooming into a part of a board found (SayTVZoom.swift on the Mac).
+struct SayZoomFound {
+    struct Quote: Identifiable { let id: String; let who: String; let title: String; let words: String }
+    struct Board: Identifiable { let name: String; let pictures: Int; var id: String { name } }
+    var crop: CGImage?
+    /// The words looked for: read from the marked part, or said.
+    var text = ""
+    var boards: [Board] = []
+    var quotes: [Quote] = []
+    /// Still looking: boards come first, the archive a few seconds later.
+    var busy = true
+    var problem: String? = nil
+}
+
 @Observable final class SayTVModel {
     var state = SayState()
     /// The generated picture for `state.picture`, once it is ready.
@@ -28,6 +42,13 @@ import Observation
     var programme: String? = nil
     var programmeStep = 0
     var programmeSteps = 0
+    /// The part of the board that is marked, in fractions of the picture (0…1), or nil.
+    var selection: CGRect? = nil
+    /// What "zoom" found about it, shown over the board; nil when not zoomed in.
+    var zoom: SayZoomFound? = nil
+    /// Mac driver hooks for the zoom button and its list.
+    @ObservationIgnored var onZoom: (() -> Void)?
+    @ObservationIgnored var onZoomPick: ((Int) -> Void)?
     /// Why a picture could not be made, shown under the prompt.
     var pictureProblem: String? = nil
     /// Names of the SayTV apps on Apple TVs this Mac is drawing on.
@@ -86,6 +107,8 @@ import Observation
     func show(_ s: SayState) {
         guard s != state else { return }
         if s.picture != state.picture { image = nil; pictureProblem = nil }
+        if s.deck != state.deck || s.slide != state.slide { selection = nil }
+        zoom = nil
         withAnimation(.spring(response: 0.42, dampingFraction: 0.72)) { state = s }
         onShow?(s)
     }
