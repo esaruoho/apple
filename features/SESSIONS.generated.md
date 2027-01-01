@@ -186,7 +186,7 @@
 - Tooling touched: INDEX.md
 - Cards touched (3): filechat.feature, lens.feature, obsidian-process.feature
 
-### `ebe24e72-7c34-4bc7-99ea-147a93f22aad`  (2026-12-20 → 2026-12-27)
+### `ebe24e72-7c34-4bc7-99ea-147a93f22aad`  (2026-12-20 → 2027-01-01)
 - Resume: `claude --resume ebe24e72-7c34-4bc7-99ea-147a93f22aad`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/ebe24e72-7c34-4bc7-99ea-147a93f22aad.jsonl
 - Tooling touched: .githooks/post-merge, .githooks/pre-commit, INDEX.md, STATUS.md, cards.conf, gen-sessions.py, gen-status.py, print-card.py, report-card-stamp.sh
@@ -226,7 +226,7 @@
 - Resume: `claude --resume 7a3b0e8b-524d-4821-a9db-6227a2c937b3`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/7a3b0e8b-524d-4821-a9db-6227a2c937b3.jsonl
 - Tooling touched: .githooks/pre-commit, INDEX.md, STATUS.md, gen-sessions.py, gen-status.py, print-card.py, report-card-stamp.sh
-- Cards touched (18): aimeat-roundtable.feature, apple-harness.feature, disk-valve.feature, filechat.feature, film.feature, find-my.feature, iphone-covers.feature, lens.feature, metal-purge.feature, notes-process.feature, obsidian-process.feature, safari-hogs.feature, saytv.feature, session-checkpoint.feature … (+4)
+- Cards touched (19): aimeat-roundtable.feature, apple-harness.feature, disk-valve.feature, filechat.feature, film.feature, find-my.feature, iphone-covers.feature, lens.feature, metal-purge.feature, notes-process.feature, obsidian-process.feature, safari-hogs.feature, saytv.feature, session-checkpoint.feature … (+5)
 
 ### `071bd43e-28f3-45d8-93b9-a30b6b186d3c`  (2026-12-26 → 2026-12-27)
 - Resume: `claude --resume 071bd43e-28f3-45d8-93b9-a30b6b186d3c`

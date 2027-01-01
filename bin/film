@@ -63,10 +63,48 @@ def pretty(f):
         rest = " ".join(w[:1].upper() + w[1:] for w in rest.split())
         return f"EFTV {int(m.group(1))} · {rest or 'Overview'}", "EFTV"
     name = st.rsplit("__", 1)[0] if "__" in st else st
+    name = re.sub(r"\.[a-z0-9-]+-speaks$", "", name)   # speaker cut: the tag says so
     name = re.sub(r"[-_]+", " ", name).strip()
     if re.fullmatch(r"[A-Za-z0-9 ]{11}", name) and " " not in name:
         name = f"({name})"
     return (name[:1].upper() + name[1:]) or st, (pk or "").replace("-", " ").title()
+
+
+def dedupe(fs):
+    """Hide copies of the same film; keep versions whose quality differs, and say which is which.
+    Same title + same YouTube id + size within 10% = one film (keep the plain name).
+    Same title, sizes further apart = two qualities: both stay, tagged HD / SD with their size.
+    Same title but a different id outside EFTV (Timtron's re-uploads) are different videos: kept."""
+    try: size = get("/films")
+    except Exception: size = {}
+    for f in fs: f["mb"] = round(size.get(f["stem"], 0) / 1e6)
+    groups = {}
+    for f in fs:
+        m = re.match(r"EFTV \d+", f["t"])  # one episode, whatever its title says
+        groups.setdefault(m.group(0) if m else f["t"], []).append(f)
+    out = []
+    for t, g in groups.items():
+        g.sort(key=lambda f: (len(f["stem"]), -f["mb"]))
+        keep = []
+        for f in g:
+            base = f["id"][:11]
+            twin = next((k for k in keep if k["id"][:11] == base and abs(k["mb"] - f["mb"]) <= 0.1 * max(k["mb"], 1)), None)
+            if twin: continue
+            sfx = f["stem"].rsplit(".", 1)[-1] if "." in f["stem"] else ""
+            if sfx in ("f251", "f250", "f249", "f140", "f139"):
+                f["tag"] = "audio only"       # a yt-dlp audio stream left without its picture
+            elif "-" in sfx:
+                f["tag"] = "speaker cut"      # e.g. .eugene-mallove-speaks: one person's parts
+            keep.append(f)
+        eftv = t.startswith("EFTV ") and " · " not in t
+        if eftv and len(keep) > 1:
+            big = max(k["mb"] for k in keep)
+            for k in keep:
+                k.setdefault("tag", ("HD" if k["mb"] == big else "SD") + f" · {k['mb']} MB")
+        for k in keep:
+            if k.get("tag") and not k["t"].endswith("]"): k["t"] += f"  [{k['tag']}]"
+        out += keep
+    return out
 
 
 def secs(t):
@@ -189,14 +227,20 @@ def cmd_now():
         print("  said around now: " + (txt or "(no transcript words here)"))
 
 
-def cmd_say(words):
+def cmd_say(said):
+    if not STATE.exists():
+        sys.exit("nothing is playing: open a film first (film <words>)")
     f = json.loads(STATE.read_text())
-    q = norm(" ".join(words)).split()
+    q = norm(" ".join(said)).split()
+    hits = 0
     W = words(f["stem"])
     ws = [norm(w["word"]) for w in W]
     for i in range(len(ws) - len(q) + 1):
         if ws[i:i + len(q)] == q:
             print(f"{hms(W[i]['start'])}  …{' '.join(w['word'] for w in W[max(0,i-6):i+14])}…")
+            hits += 1
+    if not hits:
+        print(f"“{' '.join(said)}” isn't said in {pretty(f)[0]}")
 
 
 # ── the picker (no arguments) ── rulebook: wiki/concepts/tui-rulebook.md ─────────────
@@ -225,6 +269,7 @@ def tui():
                 n = re.match(r"EFTV (\d+)", f["t"])
                 f["k"] = (0, int(n.group(1)), f["t"]) if n else (1, f["g"].lower(), f["t"].lower())
                 f["hay"] += " " + norm(f["t"] + " " + f["g"])
+            fs = dedupe(fs)
             fs.sort(key=lambda f: f["k"])
             S["films"] = fs
         except Exception as e:
