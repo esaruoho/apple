@@ -337,10 +337,13 @@ struct ZoomLayer: View {
     var body: some View {
         ZStack {
             Color.black.opacity(0.992).ignoresSafeArea()
-            VStack(alignment: .leading, spacing: unit * 0.02) {
-                top.layoutPriority(2)          // the marked part keeps its size whatever the quote's length
-                quote.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                bottom.layoutPriority(2)
+            GeometryReader { geo in
+                let gap = unit * 0.04
+                let side = max(unit * 0.38, geo.size.width * 0.27)
+                HStack(alignment: .top, spacing: gap) {
+                    reading(width: geo.size.width - side - gap)       // left and middle: the marked part and the quote
+                    aside.frame(width: side)                           // the last third: the other boards
+                }
             }
             .padding(.horizontal, unit * 0.07)
             .padding(.top, unit * 0.11)
@@ -349,30 +352,16 @@ struct ZoomLayer: View {
         .transition(.opacity)
     }
 
-    /// The marked part, large enough to read, with what was looked for under it.
-    private var top: some View {
-        VStack(alignment: .leading, spacing: unit * 0.01) {
-            HStack(alignment: .top, spacing: unit * 0.02) {
-                if let crop = found.crop {
-                    Image(decorative: crop, scale: 1).resizable().scaledToFit()
-                        .clipShape(RoundedRectangle(cornerRadius: unit * 0.008))
-                        .overlay(RoundedRectangle(cornerRadius: unit * 0.008).stroke(Self.gold, lineWidth: max(1.5, unit * 0.003)))
-                        .frame(height: unit * 0.3, alignment: .topLeading)
-                        .layoutPriority(1)
-                }
-                Spacer(minLength: 0)
-                VStack(alignment: .trailing, spacing: unit * 0.012) {
-                    Button { model.onZoomClose?() } label: { Image(systemName: "xmark.circle.fill").font(.system(size: unit * 0.034)).foregroundStyle(.white.opacity(0.55)) }
-                        .buttonStyle(.plain).help("Back to the board (esc)")
-                    Button { model.onGemini?() } label: {
-                        Label(found.asking ? "Gemini is reading…" : (found.about.isEmpty ? "ask Gemini" : "Gemini chose these"), systemImage: "sparkles")
-                            .font(.system(size: unit * 0.019, weight: .semibold, design: .rounded)).foregroundStyle(Self.gold)
-                            .padding(.vertical, unit * 0.007).padding(.horizontal, unit * 0.014)
-                            .overlay(Capsule().stroke(Self.gold.opacity(0.6), lineWidth: 1))
-                    }
-                    .buttonStyle(.plain).disabled(found.asking).fixedSize()
-                    .help("Sends the marked part, its words and the candidate passages to Google's Gemini. The quotations still come from the archive.")
-                }
+    /// The marked part at a size worked out from its own shape (so it never moves), then the quote.
+    private func reading(width: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: unit * 0.014) {
+            if let crop = found.crop, crop.height > 0 {
+                let shape = CGFloat(crop.width) / CGFloat(crop.height)
+                let high = min(width / shape, unit * 0.36)
+                Image(decorative: crop, scale: 1).resizable()
+                    .frame(width: high * shape, height: high)
+                    .clipShape(RoundedRectangle(cornerRadius: unit * 0.008))
+                    .overlay(RoundedRectangle(cornerRadius: unit * 0.008).stroke(Self.gold, lineWidth: max(1.5, unit * 0.003)))
             }
             if !found.about.isEmpty {
                 Text(found.about).font(.system(size: unit * 0.02, design: .rounded)).foregroundStyle(.white.opacity(0.8))
@@ -380,6 +369,36 @@ struct ZoomLayer: View {
             } else if !found.text.isEmpty {
                 note("looked for: " + SayZoom.keywords(found.text).prefix(12).joined(separator: " · "))
             }
+            quote.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+        .frame(width: width, alignment: .topLeading)
+    }
+
+    /// The last third: close and Gemini, the other board sets, and at the bottom which quote this is.
+    private var aside: some View {
+        VStack(alignment: .leading, spacing: unit * 0.012) {
+            HStack(spacing: unit * 0.014) {
+                Button { model.onGemini?() } label: {
+                    Label(found.asking ? "Gemini is reading…" : (found.about.isEmpty ? "ask Gemini" : "Gemini chose these"), systemImage: "sparkles")
+                        .font(.system(size: unit * 0.019, weight: .semibold, design: .rounded)).foregroundStyle(Self.gold)
+                        .padding(.vertical, unit * 0.007).padding(.horizontal, unit * 0.014)
+                        .overlay(Capsule().stroke(Self.gold.opacity(0.6), lineWidth: 1))
+                }
+                .buttonStyle(.plain).disabled(found.asking).fixedSize()
+                .help("Sends the marked part, its words and the candidate passages to Google's Gemini. The quotations still come from the archive.")
+                Spacer(minLength: 0)
+                Button { model.onZoomClose?() } label: { Image(systemName: "xmark.circle.fill").font(.system(size: unit * 0.034)).foregroundStyle(.white.opacity(0.55)) }
+                    .buttonStyle(.plain).help("Back to the board (esc)")
+            }
+            .padding(.bottom, unit * 0.012)
+            if !found.boards.isEmpty {
+                Label("More boards", systemImage: "rectangle.stack").font(.system(size: unit * 0.02, weight: .bold, design: .rounded)).foregroundStyle(Self.gold)
+            }
+            ForEach(Array(found.boards.enumerated()), id: \.element.id) { i, board in boardRow(i, board) }
+            Spacer(minLength: 0)
+            if found.quotes.count > 1 { stepper.frame(maxWidth: .infinity, alignment: .trailing) }
+            note("← → next quote · ↩ or click: the page around it · esc: back to the board")
+                .frame(maxWidth: .infinity, alignment: .trailing).multilineTextAlignment(.trailing)
         }
     }
 
@@ -415,23 +434,6 @@ struct ZoomLayer: View {
         .id(q.id)
     }
 
-    private var bottom: some View {
-        HStack(alignment: .bottom, spacing: unit * 0.03) {
-            VStack(alignment: .leading, spacing: unit * 0.007) {
-                if !found.boards.isEmpty {
-                    Label("More boards", systemImage: "rectangle.stack").font(.system(size: unit * 0.018, weight: .bold, design: .rounded)).foregroundStyle(Self.gold)
-                }
-                ForEach(Array(found.boards.enumerated()), id: \.element.id) { i, board in boardRow(i, board) }
-            }
-            .frame(width: unit * 0.62, alignment: .leading)
-            Spacer(minLength: 0)
-            VStack(alignment: .trailing, spacing: unit * 0.01) {
-                if found.quotes.count > 1 { stepper }
-                note("← → next quote · ↩ or click: the page around it · esc: back to the board")
-            }
-        }
-    }
-
     private var stepper: some View {
         HStack(spacing: unit * 0.014) {
             step("chevron.left", -1)
@@ -450,10 +452,11 @@ struct ZoomLayer: View {
 
     private func boardRow(_ i: Int, _ board: SayZoomFound.Board) -> some View {
         Button { model.onZoomPick?(i) } label: {
-            HStack(spacing: unit * 0.01) {
+            HStack(alignment: .top, spacing: unit * 0.01) {
                 Text("\(i + 1)").font(.system(size: unit * 0.016, weight: .bold, design: .rounded)).foregroundStyle(.black)
                     .frame(width: unit * 0.026, height: unit * 0.026).background(Circle().fill(Self.gold))
-                Text(board.name.replacingOccurrences(of: "-", with: " ")).lineLimit(1).truncationMode(.middle)
+                Text(board.name.replacingOccurrences(of: "-", with: " ")).lineLimit(2).multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
                 Text("\(board.pictures)").foregroundStyle(.white.opacity(0.45)).monospacedDigit()
             }
             .font(.system(size: unit * 0.019, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.9))
