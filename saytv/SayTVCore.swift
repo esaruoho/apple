@@ -163,6 +163,48 @@ enum SayDeck {
     }
 }
 
+/// 8-bit rooms: the pixel pictures that `convey 8bit` makes (<name>.8bit.png beside its source).
+/// "8 bit tesla" shows the ones that fit; "make an 8 bit of rain" has convey draw a new one.
+/// The files are found, and convey is run, by the Mac (SayTVDecks.swift).
+enum SayEightBit {
+    struct Ask: Equatable { let name: String; let make: Bool }
+
+    static let eights: Set<String> = ["8", "eight", "kahdeksan", "kasi"]
+    static let bits: Set<String> = ["bit", "bits", "bitti", "bittiä", "bittinen", "bittiset", "bittistä", "bitin"]
+    static let joined: Set<String> = ["8bit", "8bits", "eightbit", "8bittinen", "kahdeksanbittinen"]
+    static let makeWords: Set<String> = ["make", "new", "create", "generate", "draw", "paint", "tee", "uusi", "luo", "piirrä"]
+    static let fillers: Set<String> = SayDeck.fillers.union(["room", "rooms", "picture", "pictures", "pixel", "art", "with", "in",
+                                                             "huone", "huoneet", "kuva", "kuvat"])
+
+    /// Words with their digits kept ("8-bit" → "8", "bit"); SayState.words drops the 8.
+    static func tokens(_ text: String) -> [String] {
+        text.lowercased().components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }
+    }
+
+    /// Nil unless "8 bit" / "eight bit" / "8bit" / "kahdeksan bittinen" is said. The name is what
+    /// follows it ("8 bit tesla"), else what came before ("tesla in 8 bit"); it may be empty (show all).
+    static func ask(_ text: String) -> Ask? {
+        let t = tokens(text)
+        var from: Int? = nil, to = 0
+        for i in t.indices {
+            if joined.contains(t[i]) { from = i; to = i + 1 }
+            else if eights.contains(t[i]), i + 1 < t.count, bits.contains(t[i + 1]) { from = i; to = i + 2 }
+        }
+        guard let from else { return nil }
+        let before = t[..<from], after = t[to...]
+        let make = before.contains { makeWords.contains($0) }
+        var name = Array(after.drop { fillers.contains($0) })    // "of rain falling on earth" keeps its "on"
+        if name.isEmpty { name = before.filter { !fillers.contains($0) && !makeWords.contains($0) } }
+        return Ask(name: name.joined(separator: " "), make: make)
+    }
+
+    /// A file name for a new room: "Tesla's coil!" → "tesla-s-coil".
+    static func slug(_ name: String) -> String {
+        let s = tokens(name).joined(separator: "-")
+        return s.isEmpty ? "room" : String(s.prefix(60))
+    }
+}
+
 struct SayState: Equatable {
     /// The deck on screen (its folder name), or nil; which of its pictures, and how many it has.
     var deck: String? = nil
@@ -192,6 +234,7 @@ struct SayState: Equatable {
     @discardableResult
     mutating func apply(_ text: String) -> Bool {
         if SayDeck.query(text) != nil { return false }   // "boards tesla radio" names a deck; "radio" is not the story here
+        if SayEightBit.ask(text) != nil { return false } // "8 bit rain" names a pixel room, not the rain scene
         let words = SayState.words(text)
         var next = self
         var understood = false
@@ -251,7 +294,7 @@ struct SayState: Equatable {
     /// glass. True when it did something.
     @discardableResult
     mutating func applyOnce(_ text: String) -> Bool {
-        guard !SayState.wantsMore(text) else { return false }
+        guard !SayState.wantsMore(text), SayEightBit.ask(text) == nil, SayDeck.query(text) == nil else { return false }
         let w = SayState.words(text)
         if deck != nil {                       // turning the pages of a deck
             let turn = w.last { SayStory.nextWords.contains($0) || SayStory.backWords.contains($0) || SayDeck.firstWords.contains($0) || SayDeck.lastWords.contains($0) }

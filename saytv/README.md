@@ -61,6 +61,22 @@ cut short still counts. `curl 'localhost:8765/decks?q=tesla'` lists what a name 
 A set is any folder of pictures directly inside `~/work/merlib-dump/articles/boards`, this repo's
 `whiteboards/`, or a folder listed in `~/Library/Application Support/SayTV/decks.txt` (one per line).
 
+## 8-bit rooms
+
+`convey 8bit` draws a pixel room about a file, a folder or a topic and saves it as `<name>.8bit.png`
+beside what it drew from. SayTV shows those and can ask for new ones:
+
+- "8 bit keelynet" (or "eight bit …", "kahdeksan bittinen …", typed, or `saytv 8bit keelynet`) shows the
+  rooms whose name fits, best first; "next" goes on to the others. "8 bit" alone shows all, newest first.
+- "make an 8 bit of rain falling on earth" ("tee …", "new …") has `convey 8bit` draw a new room. The wait
+  is on screen at once and the room replaces it when it is ready. New rooms are kept in
+  `~/Library/Application Support/SayTV/8bit/`. This is the one thing in SayTV that leaves the Mac: convey
+  sends the topic to Gemini. Nothing is drawn unless you say "make".
+
+The rooms are looked up all over `~/work` in the background (the first look takes most of a minute, after
+that the list in `SayTV/8bit-index.txt` is used and refreshed). `curl 'localhost:8765/rooms?q=tesla'` lists
+what a name would find. The app starts `convey` through a login shell, so it needs `convey` to work in Terminal.
+
 ## The story
 
 Say "earth" (or "maapallo") and the window becomes a story in ten scenes: the planet, its

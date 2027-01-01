@@ -19,6 +19,9 @@ Card: [`features/saytv.feature`](../../features/saytv.feature). How to use: [`sa
   Senders pass whole transcripts; the last meaningful word wins.
 - **Boards** (`SayTVDecks.swift`): "boards zirbes gravity" / "taulut …" presents a folder of whiteboard
   pictures from the archive, page by page ("next", "takaisin"). Name matching is `SayDeck` in `SayTVCore.swift`.
+- **8-bit rooms** (`SayTVEightBit` in `SayTVDecks.swift`, words in `SayEightBit`): "8 bit keelynet" shows the
+  `*.8bit.png` rooms `convey 8bit` has made anywhere under `~/work`; "make an 8 bit of rain" runs
+  `convey 8bit "<topic>" --out … --no-open` through a login shell and shows the result.
 - **The story** (`SayTVStory.swift`): say "earth" / "maapallo" and the window plays "This is planet
   Earth", a three.js page in `saytv/stories/earth/` (not in git), in a web view. Scene words
   (`SayStory` in `SayTVCore.swift`) jump to scenes; the page shows the word that opens the next one.

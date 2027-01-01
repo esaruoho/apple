@@ -22,6 +22,8 @@ import Observation
     var image: CGImage? = nil
     /// The pictures of the deck on screen (state.deck), in order: full paths.
     var deckFiles: [String] = []
+    /// A name for each of those pictures when they are not one set (8-bit rooms); else empty.
+    var deckTitles: [String] = []
     /// Why a picture could not be made, shown under the prompt.
     var pictureProblem: String? = nil
     /// Names of the SayTV apps on Apple TVs this Mac is drawing on.

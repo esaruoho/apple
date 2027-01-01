@@ -115,3 +115,16 @@ sometimes did nothing, sometimes fast, sometimes slow: make it fast and proper.
 - Built: `saytv/SayTVDecks.swift`, `SayDeck` + `SayState.deck` in `SayTVCore.swift`, tests, readme, card.
   Board sets open by name and turn by voice. 8-bit rooms: not wired, no folder of them was found.
 - Checked over HTTP and in the window. Direct push, no PR.
+
+## 2027-01-01: 8-bit rooms
+- Same transcript and resume line as "the story" above.
+- Claude had reported that 8-bit rooms were not wired in and asked where they are saved. Esa: "Convey 8bit has
+  a method for doing it".
+- Read `convey 8bit` (convey/actions/generate-8bit-room.py): it saves `<name>.8bit.png` beside its source.
+- Built: `SayEightBit` in `SayTVCore.swift`, `SayTVEightBit` in `SayTVDecks.swift`, `eightBit` / `makeRoom` in
+  `SayTVMac.swift`, a title per picture in the model and view, tests, readme, wiki, card. `bin/saytv` now says
+  what is showing for boards, rooms and the story (it said "nothing").
+- Claude's choice, not Esa's: a new room is only drawn when "make" is said, so a misheard name costs nothing.
+- Checked over HTTP and in window snapshots, including one real room drawn by convey. Not spoken to.
+- Files: saytv/SayTVCore.swift, SayTVDecks.swift, SayTVMac.swift, SayTVModel.swift, SayTVView.swift,
+  saytv-tests.swift, README.md, bin/saytv, wiki/entities/saytv.md, features/saytv.feature. Direct push, no PR.

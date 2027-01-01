@@ -100,8 +100,21 @@ Feature: Press a button, say "circle", a circle appears on the living-room Apple
     And a deck name is never read as shape or story words, and a shape, a story word or "clear" closes the deck
   @built @untested
   Scenario: a board set is opened by a spoken name (rare names are hard for the recogniser; only typed and sent so far)
-  @todo
-  Scenario: 8-bit rooms as decks (no folder of them was found to point at; decks.txt takes any folder of pictures)
+  @built
+  Scenario: SayTV shows the 8-bit rooms convey has made: "8 bit keelynet", or "8 bit" for all of them
+    # saytv/SayTVCore.swift (SayEightBit), saytv/SayTVDecks.swift (SayTVEightBit), saytv/SayTVMac.swift (eightBit)
+    # 2027-01-01: "8-bit faraday", "show me the eight bit room about keelynet" and "eight bit" + "next" over /say
+    # opened the right rooms (9 found under ~/work); the KeelyNET room was looked at in a window snapshot.
+    Given convey 8bit saves each room as <name>.8bit.png beside what it drew from
+    Then SayTV finds them under ~/work in the background and keeps the list in SayTV/8bit-index.txt
+    And "a bit of rain" is not an 8-bit request, and "8 bit rain" is not the rain scene
+  @built
+  Scenario: "make an 8 bit of rain falling on earth" has convey 8bit draw a new room and shows it
+    # 2027-01-01: sent over /say; convey drew the room in 29 s and it replaced the wait on screen (snapshot looked at).
+    Then the room is kept in ~/Library/Application Support/SayTV/8bit/ and found again by name
+    And nothing is sent to Gemini unless "make" / "new" / "tee" / "uusi" is said
+  @built @untested
+  Scenario: 8-bit rooms are asked for by a real voice ("8-bit" as the recogniser writes it was only typed and sent)
   @todo
   Scenario: one sitting mixes boards, story scenes and drawn pictures in a saved order (a programme)
   @built @untested

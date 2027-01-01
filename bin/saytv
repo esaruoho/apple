@@ -7,6 +7,8 @@
   saytv tvs                which Apple TVs AirPlay can see right now
   saytv circle             send a word without speaking (any words: saytv blue heart, saytv suomi)
   saytv boards zirbes gravity   present a set of whiteboards by name; then: saytv next | back | first | last
+  saytv 8bit keelynet      show the pixel rooms convey 8bit has made (no name: all of them, newest first)
+  saytv make an 8bit of rain    have convey 8bit draw a new one (about half a minute; it goes through Gemini)
   saytv earth | rain | salama | next   the story "This is planet Earth": a scene word goes there
   saytv draw a red fox     generate a picture (or say "draw a red fox" / "piirrä kettu")
   saytv type kettu lumessa as if typed in the window: a shape, a flag, else a picture
@@ -134,6 +136,12 @@ def say(opts, text, quiet=False):
 
 
 def describe(st):
+    if st.get("error"):
+        return "nothing new (" + st["error"] + ")"
+    if st.get("deck"):
+        return f"{st['deck']}, picture {st.get('slide', 0) + 1} of {st.get('slides', 1)}"
+    if st.get("scene") is not None:
+        return f"the story, scene {st['scene'] + 1}"
     if st.get("picture"):
         return "a picture of " + st["picture"]
     if st.get("flag"):

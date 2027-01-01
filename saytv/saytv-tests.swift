@@ -190,6 +190,19 @@ func check(_ cond: Bool, _ name: String) {
         dk.apply("rain"); check(dk.deck == nil && dk.scene == 2, "deck: a story word leaves the deck")
         dk = SayState(); dk.deck = "x"; dk.slides = 2; dk.apply("clear"); check(dk.isEmpty, "deck: clear closes it")
 
+        // 8-bit rooms: the pictures convey 8bit makes.
+        check(SayEightBit.ask("8-bit tesla") == .init(name: "tesla", make: false), "8bit: \"8-bit tesla\" asks for the tesla room")
+        check(SayEightBit.ask("show me the eight bit room about the keelynet databank")?.name == "keelynet databank", "8bit: spoken \"eight bit\", fillers dropped")
+        check(SayEightBit.ask("make an 8 bit of rain") == .init(name: "rain", make: true), "8bit: \"make\" asks for a new one")
+        check(SayEightBit.ask("tee kahdeksan bittinen huone sade") == .init(name: "sade", make: true), "8bit: Finnish")
+        check(SayEightBit.ask("make an 8-bit room of rain falling on earth")?.name == "rain falling on earth", "8bit: the topic keeps its small words")
+        check(SayEightBit.ask("8bit") == .init(name: "", make: false), "8bit: no name shows them all")
+        check(SayEightBit.ask("faraday in 8 bit")?.name == "faraday", "8bit: the name may come first")
+        check(SayEightBit.ask("a bit of rain") == nil && SayEightBit.ask("eight stars") == nil, "8bit: \"a bit\" is not 8-bit")
+        var eb = SayState(); eb.scene = 3
+        check(!eb.apply("8 bit rain") && eb.scene == 3 && !eb.applyOnce("make an 8 bit of first contact"), "8bit: its words are not read as story or page words")
+        check(SayEightBit.slug("Tesla's coil!") == "tesla-s-coil" && SayEightBit.slug("") == "room", "8bit: file name for a new room")
+
         print(failures == 0 ? "all passed" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)
     }

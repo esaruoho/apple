@@ -17,6 +17,8 @@ final class SayTVMac {
     private var paintJob: Task<Void, Never>?
     private let memory = SayTVMemory()
     private let decks = SayTVDecks()
+    private let rooms = SayTVEightBit()
+    private var roomJob: Process?
     private var retryTimer: Timer?
 
     init(model: SayTVModel) {
@@ -54,6 +56,7 @@ final class SayTVMac {
         }
         model.typed = { [weak self] text in
             guard let self else { return }
+            if let ask = SayEightBit.ask(text) { self.eightBit(ask); return }
             if let q = SayDeck.query(text) { self.openDeck(q); return }
             if let prompt = SayState.typedPicture(text) {
                 self.log("typed “\(text)” → drawing “\(prompt)”")
@@ -81,8 +84,10 @@ final class SayTVMac {
             meter.partial = ""
             var understood = self.model.hear(text)
             if self.model.once(text) { understood = true }         // "next", "takaisin", a stir: the story, or a deck's pages
-            if let q = SayDeck.query(text), self.openDeck(q) { understood = true }
-            if let prompt = SayState.imagePrompt(text) {
+            let room = SayEightBit.ask(text)
+            if let room, self.eightBit(room) { understood = true }
+            if room == nil, let q = SayDeck.query(text), self.openDeck(q) { understood = true }
+            if room == nil, let prompt = SayState.imagePrompt(text) {
                 self.log("drawing “\(prompt)”")
                 self.draw(prompt)
                 understood = true
@@ -121,8 +126,68 @@ final class SayTVMac {
         s.slides = deck.files.count
         s.heard = query
         model.deckFiles = deck.files
+        model.deckTitles = []
         model.show(s)
         return true
+    }
+
+    // MARK: 8-bit rooms (convey 8bit; SayTVEightBit in SayTVDecks.swift)
+
+    /// "8 bit tesla": show the pixel rooms that fit, best first ("next" goes on to the others).
+    /// "make an 8 bit of rain": have convey draw a new one. False when there is nothing to show.
+    @discardableResult
+    func eightBit(_ ask: SayEightBit.Ask) -> Bool {
+        if ask.make {
+            guard !ask.name.isEmpty else { log("8-bit: make one of what?"); return false }
+            makeRoom(ask.name)
+            return true
+        }
+        let files = rooms.find(ask.name)
+        guard !files.isEmpty else {
+            log("8-bit: nothing fits “\(ask.name)” (\(rooms.count) rooms known). Say “make an 8 bit of \(ask.name)” to draw one.")
+            return false
+        }
+        log("8-bit “\(ask.name)” → \(files.count) rooms, first: \(SayTVEightBit.title(files[0]))")
+        showRooms(files, heard: ask.name)
+        return true
+    }
+
+    private func showRooms(_ files: [String], heard: String) {
+        paintJob?.cancel()
+        var s = SayState()
+        s.color = model.state.color
+        s.deck = "8-bit rooms"
+        s.slides = files.count
+        s.heard = heard
+        model.deckFiles = files
+        model.deckTitles = files.map { "8\u{2011}bit · " + SayTVEightBit.title($0) }   // a hyphen the badge does not turn into a space
+        model.show(s)
+    }
+
+    /// The wait goes on screen at once; the room replaces it when convey has drawn it (about a minute).
+    private func makeRoom(_ topic: String) {
+        let waiting = "8-bit room: " + topic
+        var s = SayState()
+        s.color = model.state.color
+        s.picture = waiting
+        s.heard = waiting
+        paintJob?.cancel()
+        roomJob?.terminate()
+        model.show(s)
+        model.image = nil
+        model.pictureProblem = nil
+        log("8-bit: asking convey to draw “\(topic)”")
+        roomJob = rooms.make(topic) { [weak self] result in
+            guard let self else { return }
+            switch result {
+            case .success(let path):
+                self.log("8-bit: convey drew \(path)")
+                if self.model.state.picture == waiting { self.showRooms([path], heard: topic) }   // not if you moved on meanwhile
+            case .failure(let problem):
+                self.log("8-bit: \(problem.why)")
+                if self.model.state.picture == waiting { self.model.pictureProblem = problem.why }
+            }
+        }
     }
 
     // MARK: pictures
@@ -239,8 +304,14 @@ final class SayTVMac {
         guard let req = SayHTTP.parse(raw) else { return nil }
         switch req.path {
         case "/say":                               // "boards <name>" needs the Mac's files; the rest falls through
+            if let ask = SayEightBit.ask(req.query["text"] ?? "") {
+                return SayHTTP.response(eightBit(ask) ? model.state.json : "{\"error\":\"no 8-bit room fits that; say make an 8 bit of it\"}")
+            }
             guard let q = SayDeck.query(req.query["text"] ?? "") else { return nil }
             return SayHTTP.response(openDeck(q) ? model.state.json : "{\"error\":\"no boards fit that\"}")
+        case "/rooms":                             // which 8-bit rooms a name would find, best first
+            let names = rooms.find(req.query["q"] ?? "").prefix(40).map(SayTVEightBit.title)
+            return SayHTTP.response(Self.json(["rooms": names.joined(separator: "\n")]))
         case "/decks":                             // which sets a name would find, best first
             let names = decks.find(req.query["q"] ?? "", limit: 8).map { "\($0.name) (\($0.files.count))" }
             return SayHTTP.response(Self.json(["decks": names.joined(separator: "\n")]))
