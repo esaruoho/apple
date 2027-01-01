@@ -269,6 +269,7 @@ struct PassageLayer: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                if !passage.boards.isEmpty { boards }
                 HStack(spacing: unit * 0.02) {
                     if let previous = passage.previous { walk("← " + previous, previous) }
                     if passage.of > 0 {
@@ -285,6 +286,35 @@ struct PassageLayer: View {
             .padding(.bottom, unit * 0.085)
         }
         .transition(.opacity)
+    }
+
+    /// Whiteboards to go on to from here: this person's, and those about these words. Always in view.
+    private var boards: some View {
+        VStack(alignment: .leading, spacing: unit * 0.008) {
+            Label("Whiteboards from here (click, or say the number)", systemImage: "rectangle.stack")
+                .font(.system(size: unit * 0.019, weight: .bold, design: .rounded)).foregroundStyle(Self.gold)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: unit * 0.012) {
+                    ForEach(Array(passage.boards.enumerated()), id: \.element.id) { i, board in boardChip(i, board) }
+                }
+            }
+        }
+    }
+
+    private func boardChip(_ i: Int, _ board: SayZoomFound.Board) -> some View {
+        Button { model.onPassageBoard?(i) } label: {
+            HStack(spacing: unit * 0.008) {
+                Text("\(i + 1)").font(.system(size: unit * 0.016, weight: .bold, design: .rounded)).foregroundStyle(.black)
+                    .frame(width: unit * 0.026, height: unit * 0.026).background(Circle().fill(Self.gold))
+                Text(board.name.replacingOccurrences(of: "-", with: " ")).lineLimit(1)
+                Text("\(board.pictures)").foregroundStyle(.white.opacity(0.45)).monospacedDigit()
+            }
+            .font(.system(size: unit * 0.019, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.92))
+            .padding(.vertical, unit * 0.006).padding(.horizontal, unit * 0.012)
+            .overlay(Capsule().stroke(Self.gold.opacity(0.45), lineWidth: 1))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
     }
 
     /// "quote 2 of 6 · " when this passage is one of the found ones.

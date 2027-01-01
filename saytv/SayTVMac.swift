@@ -34,6 +34,7 @@ final class SayTVMac {
         model.onZoomPick = { [weak self] i in self?.zoomPick(i) }
         model.onPassage = { [weak self] id in self?.openPassage(id) }
         model.onZoomStep = { [weak self] by in self?.zoomStep(by) }
+        model.onPassageBoard = { [weak self] i in self?.passagePick(i) }
         model.onGemini = { [weak self] in self?.askGemini() }
         model.onZoomClose = { [weak self] in self?.model.passage = nil; self?.model.zoom = nil }
         watchKeys()
@@ -142,6 +143,7 @@ final class SayTVMac {
         }
         if let open = model.passage {               // a passage whole: walk its ledger, or go back to the list
             let w = SayState.words(text)
+            if w.count == 1, let i = SayZoom.pick(text) { return passagePick(i) }      // a number: that whiteboard set
             // next / previous: the found quotes one after the other; from a passage reached some other way, its ledger.
             let found = model.zoom?.quotes ?? [], here = found.firstIndex(where: { $0.id == open.id })
             if w.contains(where: { ["previous", "edellinen"].contains($0) }) {
@@ -253,6 +255,7 @@ final class SayTVMac {
         if let known = (model.zoom?.quotes ?? []).first(where: { $0.id == id }) ?? model.passage?.near.first(where: { $0.id == id }) {
             start.who = known.who; start.title = known.title; start.words = known.words
         } else { start.who = String(id.prefix { $0 != "-" }) }
+        start.boards = boards(for: start)
         model.passage = start
         if let i = model.zoom?.quotes.firstIndex(where: { $0.id == id }) { model.zoom?.at = i }   // esc lands on the same quote
         log("passage \(id)")
@@ -261,13 +264,41 @@ final class SayTVMac {
             DispatchQueue.main.async {
                 guard let self, run == self.passageRun, self.model.passage != nil else { return }
                 switch result {
-                case .success(let whole): self.model.passage = whole
+                case .success(var whole):
+                    whole.before = Self.tidy(whole.before); whole.after = Self.tidy(whole.after)
+                    whole.boards = self.boards(for: whole)
+                    self.model.passage = whole
                 case .failure(let error):
                     self.model.passage?.busy = false
                     self.model.passage?.problem = (error as? SayTVPainter.Unavailable)?.why ?? "The Xanadu archive could not be asked."
                 }
             }
         }
+    }
+
+    /// "=== Page 154 ===" and the like are marks of the text file, not of the book.
+    private static func tidy(_ text: String) -> String {
+        var out = text
+        while let a = out.range(of: "=== Page "), let b = out.range(of: "===", range: a.upperBound..<out.endIndex), out.distance(from: a.upperBound, to: b.lowerBound) < 12 {
+            out.replaceSubrange(a.lowerBound..<b.upperBound, with: "")
+        }
+        return out.replacingOccurrences(of: "  ", with: " ")
+    }
+
+    /// Board sets to go on to from a passage: first the person's own, then those about its words.
+    private func boards(for passage: SayPassage) -> [SayZoomFound.Board] {
+        let current = model.deckTitles.indices.contains(model.state.slide) ? model.deckTitles[model.state.slide] : model.state.deck
+        var found = decks.related(SayState.words(passage.who).filter { $0.count >= 4 }, limit: 5, not: nil)
+        found += decks.related(SayZoom.keywords(passage.title + " " + passage.words), limit: 8, not: current)
+        var seen: Set<String> = [], out: [SayZoomFound.Board] = []
+        for deck in found where seen.insert(deck.name).inserted { out.append(.init(name: deck.name, pictures: deck.files.count)) }
+        return Array(out.prefix(8))
+    }
+
+    @discardableResult
+    private func passagePick(_ i: Int) -> Bool {
+        guard let boards = model.passage?.boards else { return false }
+        return open(related: boards, from: i)
     }
 
     // MARK: keys
@@ -319,15 +350,21 @@ final class SayTVMac {
 
     /// Open the board set with this number on the zoom screen.
     /// Where zoom was left for a related board, so esc comes back to it.
-    private struct Place { let state: SayState; let files: [String]; let titles: [String]; let mark: CGRect?; let zoom: SayZoomFound }
+    private struct Place { let state: SayState; let files: [String]; let titles: [String]; let mark: CGRect?; let zoom: SayZoomFound?; let passage: SayPassage? }
     private var cameFrom: [Place] = []
 
     /// Open a related board set. The other related sets follow it, so "next" keeps going through all
     /// of what was found instead of stopping at a set of one picture. Esc comes back to the zoom screen.
     @discardableResult
     private func zoomPick(_ i: Int) -> Bool {
-        guard let zoom = model.zoom, zoom.boards.indices.contains(i) else { return false }
-        let order = Array(zoom.boards[i...]) + Array(zoom.boards[..<i])
+        guard let zoom = model.zoom else { return false }
+        return open(related: zoom.boards, from: i)
+    }
+
+    /// From the zoom screen or from a passage: board i, then the others of the list. Esc comes back.
+    private func open(related boards: [SayZoomFound.Board], from i: Int) -> Bool {
+        guard boards.indices.contains(i) else { return false }
+        let order = Array(boards[i...]) + Array(boards[..<i])
         var files: [String] = [], titles: [String] = []
         for board in order {
             guard let deck = decks.named(board.name) else { continue }
@@ -335,12 +372,12 @@ final class SayTVMac {
             titles += deck.files.map { _ in deck.name }
         }
         guard !files.isEmpty else { return false }
-        cameFrom.append(Place(state: model.state, files: model.deckFiles, titles: model.deckTitles, mark: model.selection, zoom: zoom))
+        cameFrom.append(Place(state: model.state, files: model.deckFiles, titles: model.deckTitles, mark: model.selection, zoom: model.zoom, passage: model.passage))
         log("zoom: opening \(order[0].name), then the other related sets (\(files.count) pictures); esc comes back")
         paintJob?.cancel()
         var s = SayState()
         s.color = model.state.color
-        s.deck = "related to " + (model.state.deck ?? "this")
+        s.deck = "related to " + (model.passage?.id ?? model.state.deck ?? "this")
         s.slides = files.count
         s.heard = order[0].name
         model.deckFiles = files
@@ -357,7 +394,8 @@ final class SayTVMac {
         model.show(place.state)
         model.selection = place.mark
         model.zoom = place.zoom
-        log("back to the zoom screen")
+        model.passage = place.passage
+        log("back to " + (place.passage.map { "the passage " + $0.id } ?? "the zoom screen"))
         return true
     }
 

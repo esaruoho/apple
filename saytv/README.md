@@ -99,6 +99,10 @@ text before and after them, with the source, every file they stand in, their pla
 ledger, and similar wording from others (Xanadu's `passage` and `look`). There → ← still go to the next
 and previous found quote, ↑ ↓ walk the ledger.
 
+**Whiteboards from a passage:** the page shows the board sets of that person (Whittaker's, on a Whittaker
+passage) and those about its words, in a row above the footer. Click one or say its number; the others
+follow it with "next", and Esc comes back to the passage.
+
 **Esc** goes back one level: page → quote → the board with its gold frame → the plain board. The ✕ at the
 top right closes zoom too. While zoom is open the arrows and Esc always belong to it, even when the
 typing line has the cursor or has words in it.
