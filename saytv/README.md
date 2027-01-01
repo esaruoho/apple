@@ -140,6 +140,9 @@ from the page's own home (the "This is planet Earth" board), and `build.sh` puts
 `stories/` into the app. Without it the app says the story is missing and everything else works.
 On an Apple TV the story arrives over AirPlay (`saytv go`); the app on the TV itself cannot play it.
 
+Drag across the globe to turn it, in the scenes that show the whole Earth. The story takes the mouse but
+never the keyboard: the typing line keeps it.
+
 ## Typing
 The line at the bottom of the Mac window takes the same words, typed, in English or Finnish. A shape or
 a flag stays one; anything else ("kettu lumessa") is drawn as a picture. `saytv type …` does the same.

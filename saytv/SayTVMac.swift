@@ -597,6 +597,10 @@ final class SayTVMac {
             guard let path = req.query["path"] else { return SayHTTP.response("{\"error\":\"no path\"}") }
             MainActor.assumeIsolated { StoryStage.shared.snapshot(to: path) }
             return SayHTTP.response("{\"started\":true}")
+        case "/storyjs":                           // run a line of JavaScript in the story page (for checking it)
+            let js = req.query["js"] ?? ""
+            MainActor.assumeIsolated { StoryStage.shared.web.evaluateJavaScript(js) { _, _ in } }
+            return SayHTTP.response("{\"ran\":true}")
         case "/type":                              // as if typed into the window
             model.typed?(req.query["text"] ?? "")
             return SayHTTP.response(model.state.json)

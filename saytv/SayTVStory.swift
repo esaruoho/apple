@@ -58,7 +58,7 @@ final class StoryFiles: NSObject, WKURLSchemeHandler {
     private(set) lazy var web: WKWebView = {
         let config = WKWebViewConfiguration()
         config.setURLSchemeHandler(StoryFiles(), forURLScheme: StoryFiles.scheme)
-        let w = WKWebView(frame: .zero, configuration: config)
+        let w = StoryWebView(frame: .zero, configuration: config)
         w.navigationDelegate = self
         w.underPageBackgroundColor = .black
         return w
@@ -105,6 +105,12 @@ final class StoryFiles: NSObject, WKURLSchemeHandler {
             try? png.write(to: URL(fileURLWithPath: path))
         }
     }
+}
+
+/// The story's web view takes the mouse (drag the globe, stir the glass) but never the keyboard:
+/// the typing line keeps it, so words can still be typed while the story is on.
+final class StoryWebView: WKWebView {
+    override var acceptsFirstResponder: Bool { false }
 }
 
 struct StoryView: NSViewRepresentable {

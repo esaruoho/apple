@@ -163,3 +163,11 @@ sometimes did nothing, sometimes fast, sometimes slow: make it fast and proper.
 - Files: saytv/SayTVZoom.swift, SayTVCore.swift, SayTVMac.swift, SayTVModel.swift, SayTVView.swift, saytv-tests.swift,
   build.sh, README.md, bin/saytv, features/saytv.feature, shared/MarkdownAttributed.swift,
   shared/markdown-attributed-tests.swift. Direct push, no PR.
+
+## 2027-01-01, night: steering the globe
+- Same transcript and resume line as "the story" above.
+- Esa: "i just said earth. and the page opened. but i wasn't able to steer the earthglobe. why not? it didn't seem
+  to find where i was. and the textfield for writing was not autofocused either."
+- Cause: the page had no steering at all (only stirring in the last scene), and the web view took the keyboard.
+- Built: drag-to-turn in the page (earth.js, main.js), `StoryWebView` that refuses the keyboard, `/storyjs`.
+- Files: saytv/SayTVStory.swift, SayTVMac.swift, README.md, features/saytv.feature; the page itself is not in git.

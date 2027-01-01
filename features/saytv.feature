@@ -137,6 +137,11 @@ Feature: Press a button, say "circle", a circle appears on the living-room Apple
     And on the list the marked part and the other boards are on the left, so the quotes have the whole right side (Esa, 2027-01-01)
     And LaTeX in the page is shown as readable signs (shared/MarkdownAttributed.swift)
   @built
+  Scenario: the globe in the story turns when it is dragged, and the typing line keeps the keyboard
+    # saytv/stories/earth/js/earth.js (steer), js/main.js (pointer drag), saytv/SayTVStory.swift (StoryWebView)
+    # 2027-01-01: a drag sent to the page as pointer events turned the globe (before / after captures looked at).
+    # A real mouse drag in the window, and typing while the story is on, were not tried.
+  @built
   Scenario: → and ← turn the page wherever "next" and "back" would; esc closes what is on top
     # saytv/SayTVMac.swift (watchKeys). 2027-01-01: checked through /key (same code path); the keys themselves were not pressed.
   @built @untested
