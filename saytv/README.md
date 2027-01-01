@@ -77,8 +77,8 @@ The rooms are looked up all over `~/work` in the background (the first look take
 that the list in `SayTV/8bit-index.txt` is used and refreshed). `curl 'localhost:8765/rooms?q=tesla'` lists
 what a name would find. The app starts `convey` through a login shell, so it needs `convey` to work in Terminal.
 
-A name on its own works too: type or say "zirbes" or "lloyd zirbes" and its boards open, with no "boards"
-before it. This holds when a word of the line is a whole word of a set's name and the line asks for no
+A name on its own works too when typed: type "zirbes" or "lloyd zirbes" and its boards open, with no
+"boards" before it (said aloud it needs "boards", or any talk in the room would open boards). This holds when a word of the line is a whole word of a set's name and the line asks for no
 drawing; "draw zirbes" still draws.
 
 ## Zoom
@@ -91,7 +91,8 @@ Vision, on this Mac) and asks the Xanadu archive of verified quotations about th
 **The quotes, one at a time, large.** The screen shows one quotation big enough to read across the room,
 with who said it and its number. → and ← (or "next" / "previous", or "quote three") go through them.
 The marked part is small at the top left; other board sets that share its rarer words are at the bottom
-left (say a number or click one to open it).
+left (say a number or click one to open it). The set you pick opens with the other related sets after it,
+so "next" keeps going through everything that was found, and Esc comes back to the zoom screen.
 
 **The page around a quote:** ↩, a click, or "the whole page" ("koko sivu"). The words stand white in the
 text before and after them, with the source, every file they stand in, their place in that person's

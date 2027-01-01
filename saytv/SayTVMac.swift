@@ -92,8 +92,7 @@ final class SayTVMac {
             let room = SayEightBit.ask(text)
             if let room, self.eightBit(room) { understood = true }
             if room == nil, let q = SayDeck.query(text), self.openDeck(q) { understood = true }
-            // A name said on its own ("zirbes", "lloyd zirbes"): its boards. Two words at most, so talk does not open boards.
-            if room == nil, !understood, let q = SayDeck.bare(text, in: self.decks.names(), atMost: 2), self.openDeck(q) { understood = true }
+            // A name on its own opens boards only when typed: said aloud, any talk in the room would open boards.
             if room == nil, let prompt = SayState.imagePrompt(text) {
                 self.log("drawing “\(prompt)”")
                 self.draw(prompt)
@@ -168,6 +167,7 @@ final class SayTVMac {
         if w.contains(where: { ["previous", "edellinen"].contains($0) }) { zoomStep(-1); return true }
         if w.contains(where: { SayStory.nextWords.contains($0) }) { zoomStep(1); return true }
         if let turn = SayProgramme.turn(text), turn == .back { model.zoom = nil; return true }
+        if w.count == 1, let i = SayZoom.pick(text) { return zoomPick(i) }          // a number alone is always a board of the list
         if SayState.understood(text).isEmpty, SayProgramme.turn(text) == nil, let i = SayZoom.pick(text) { return zoomPick(i) }
         return nil
     }
@@ -177,7 +177,7 @@ final class SayTVMac {
     private func zoom(words: String) -> Bool {
         let s = model.state
         guard s.deck != nil, model.deckFiles.indices.contains(s.slide) else { log("zoom: there is no board on the screen"); return false }
-        let file = model.deckFiles[s.slide], mark = model.selection, skip = model.deckTitles.isEmpty ? s.deck : nil
+        let file = model.deckFiles[s.slide], mark = model.selection, skip = model.deckTitles.indices.contains(s.slide) ? model.deckTitles[s.slide] : s.deck
         zoomRun += 1
         let run = zoomRun
         model.zoom = SayZoomFound(crop: SayTVZoom.crop(file, to: mark), text: words)      // the marked part is there at once
@@ -279,7 +279,10 @@ final class SayTVMac {
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self, event.modifierFlags.intersection([.command, .option, .control]).isEmpty else { return event }
             // While zoom is open the arrows and esc are always its own. Otherwise they are left alone while text is being typed.
-            let typed = (NSApp.keyWindow?.firstResponder as? NSTextView)?.string ?? ""
+            // Only real words count as typing: a stray space in the line must not take the arrows and esc away.
+            let field = NSApp.keyWindow?.firstResponder as? NSTextView
+            let typed = (field?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            if typed.isEmpty, let field, !field.string.isEmpty, [123, 124, 125, 126, 53, 36, 49].contains(event.keyCode) { field.string = "" }
             let zoomed = self.model.zoom != nil || self.model.passage != nil
             if [123, 124, 125, 126, 53, 36, 49].contains(event.keyCode) { self.log("key \(event.keyCode)" + (typed.isEmpty ? "" : " while “\(typed)” is typed") + (zoomed ? " (zoom open)" : "")) }
             if !typed.isEmpty, !(zoomed && event.keyCode != 36) { return event }
@@ -289,7 +292,7 @@ final class SayTVMac {
             case 125 where self.model.passage != nil: if let id = self.model.passage?.next { self.openPassage(id) }; return nil      // ↓ on in the ledger
             case 126 where self.model.passage != nil: if let id = self.model.passage?.previous { self.openPassage(id) }; return nil  // ↑ back in the ledger
             case 36 where self.model.zoom != nil && self.model.passage == nil:      // ↩ the page around the quote on screen
-                if let typing = NSApp.keyWindow?.firstResponder as? NSTextView, !typing.string.isEmpty { return event }
+                if !typed.isEmpty { return event }
                 if let z = self.model.zoom, z.quotes.indices.contains(z.at) { self.openPassage(z.quotes[z.at].id); return nil }
                 return event
             case 49 where self.model.selection != nil && self.model.zoom == nil && typed.isEmpty:   // space on a marked part: zoom into it
@@ -299,6 +302,7 @@ final class SayTVMac {
                 if self.model.passage != nil { self.openPassage(nil) }
                 else if self.model.zoom != nil { self.model.zoom = nil }
                 else if self.model.selection != nil { self.model.selection = nil }
+                else if self.comeBack() { }
                 else { return event }
                 return nil
             default: return event
@@ -314,11 +318,46 @@ final class SayTVMac {
     }
 
     /// Open the board set with this number on the zoom screen.
+    /// Where zoom was left for a related board, so esc comes back to it.
+    private struct Place { let state: SayState; let files: [String]; let titles: [String]; let mark: CGRect?; let zoom: SayZoomFound }
+    private var cameFrom: [Place] = []
+
+    /// Open a related board set. The other related sets follow it, so "next" keeps going through all
+    /// of what was found instead of stopping at a set of one picture. Esc comes back to the zoom screen.
     @discardableResult
     private func zoomPick(_ i: Int) -> Bool {
-        guard let boards = model.zoom?.boards, boards.indices.contains(i), let deck = decks.named(boards[i].name) else { return false }
-        log("zoom: opening \(deck.name)")
-        show(deck, heard: deck.name)
+        guard let zoom = model.zoom, zoom.boards.indices.contains(i) else { return false }
+        let order = Array(zoom.boards[i...]) + Array(zoom.boards[..<i])
+        var files: [String] = [], titles: [String] = []
+        for board in order {
+            guard let deck = decks.named(board.name) else { continue }
+            files += deck.files
+            titles += deck.files.map { _ in deck.name }
+        }
+        guard !files.isEmpty else { return false }
+        cameFrom.append(Place(state: model.state, files: model.deckFiles, titles: model.deckTitles, mark: model.selection, zoom: zoom))
+        log("zoom: opening \(order[0].name), then the other related sets (\(files.count) pictures); esc comes back")
+        paintJob?.cancel()
+        var s = SayState()
+        s.color = model.state.color
+        s.deck = "related to " + (model.state.deck ?? "this")
+        s.slides = files.count
+        s.heard = order[0].name
+        model.deckFiles = files
+        model.deckTitles = titles
+        model.show(s)
+        return true
+    }
+
+    /// Back to the zoom screen a related board was opened from. False when there is none.
+    private func comeBack() -> Bool {
+        guard let place = cameFrom.popLast() else { return false }
+        model.deckFiles = place.files
+        model.deckTitles = place.titles
+        model.show(place.state)
+        model.selection = place.mark
+        model.zoom = place.zoom
+        log("back to the zoom screen")
         return true
     }
 
@@ -411,6 +450,7 @@ final class SayTVMac {
     }
 
     private func show(_ deck: SayTVDecks.Deck, heard: String) {
+        cameFrom = []
         paintJob?.cancel()
         var s = SayState()
         s.color = model.state.color
