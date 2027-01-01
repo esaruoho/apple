@@ -20,7 +20,7 @@
 | applebar-session | 8 | ✗ | — | — | @built @leak-fixed @shipped @verified |
 | archof | 6 | ✗ | — | — | @built @stock @verified |
 | arm-apple-skill | 17 | ✗ | — | ✓ | @built @hw-verified @observed |
-| ask-the-brain | 5 | ✗ | ✓ | — | @built @runtime-verified @untested |
+| ask-the-brain | 8 | ✗ | ✓ | — | @built @runtime-verified @untested |
 | auto-regen-indexes | 3 | ✗ | — | — | @sim-verified |
 | background | 4 | ✗ | — | — | @built @untested |
 | canvas | 8 | ✗ | — | ✓ | @built @hw-verified @sim-verified @untested |

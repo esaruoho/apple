@@ -7,6 +7,8 @@ The API key is NEVER in the file: Shortcuts asks for it when the shortcut is add
 Uses /v1beta/interactions because its request is flat; generateContent needs nested lists.
 
   build-ask-the-brain-shortcut.py           build and sign
+  build-ask-the-brain-shortcut.py --pcc     build "Brainbox" instead: same idea, answered by Apple's Private Cloud Compute,
+                                            no API key (iPhone with Apple Intelligence; signed on the Mini, macOS 27)
   build-ask-the-brain-shortcut.py --check   send the same request from this Mac ($GEMINI_API_KEY), no build
 Card: features/ask-the-brain.feature
 """
@@ -90,4 +92,44 @@ def build():
         sys.exit(f"sign failed ({r.returncode}): {r.stderr[-500:]}")
     print(f"Built: {OUT} ({OUT.stat().st_size} bytes)")
 
-check() if "--check" in sys.argv[1:] else build()
+def build_pcc():
+    ask = action("ask", WFAskActionPrompt="What's the question?", WFInputType="Text")
+    prompt = STYLE + "\n\nThe question: "
+    # "Apple Intelligence" is the stored name of the PCC model (see build-saytv-iphone-shortcut.py).
+    think = action("askllm", WFLLMModel="Apple Intelligence", WFGenerativeResultType="Automatic", FollowUp=False,
+                   WFLLMPrompt={"Value": {"string": prompt + "\ufffc",
+                                          "attachmentsByRange": {"{%d, 1}" % len(prompt): ref(ask, "Provided Input")}},
+                                "WFSerializationType": "WFTextTokenString"})
+    show = action("showresult", Text=text(think, "Response"))
+    plist = {
+        "WFWorkflowActions": [ask, think, show],
+        "WFWorkflowClientVersion": "2612.0.4",
+        "WFWorkflowHasOutputFallback": False,
+        "WFWorkflowHasShortcutInputVariables": False,
+        "WFWorkflowIcon": {"WFWorkflowIconGlyphNumber": 59458, "WFWorkflowIconStartColor": 2071128063},
+        "WFWorkflowImportQuestions": [],
+        "WFWorkflowInputContentItemClasses": ["WFStringContentItem"],
+        "WFWorkflowMinimumClientVersion": 900,
+        "WFWorkflowMinimumClientVersionString": "900",
+        "WFWorkflowOutputContentItemClasses": [],
+        "WFWorkflowTypes": [],
+    }
+    # Only macOS 26 and later will sign the Use Model action, so the Mini signs it.
+    sign = """set -e; d=$(mktemp -d); trap 'rm -rf "$d"' EXIT; cat > "$d/in.shortcut"
+/usr/bin/shortcuts sign --mode anyone --input "$d/in.shortcut" --output "$d/out.shortcut" >&2
+cat "$d/out.shortcut" """
+    r = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "cloudcity", sign],
+                       input=plistlib.dumps(plist, fmt=plistlib.FMT_BINARY), capture_output=True, timeout=90)
+    if r.returncode or not r.stdout.startswith(b"AEA1"):
+        sys.exit(f"sign failed ({r.returncode}): {r.stderr.decode(errors='replace')[-500:]}")
+    out = OUT.with_name("Brainbox.shortcut")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_bytes(r.stdout)
+    print(f"Built: {out} ({len(r.stdout)} bytes)")
+
+if "--check" in sys.argv[1:]:
+    check()
+elif "--pcc" in sys.argv[1:]:
+    build_pcc()
+else:
+    build()

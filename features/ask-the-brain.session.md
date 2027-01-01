@@ -17,8 +17,11 @@ Then: "can i use claude with homepodmini and get answers back", and "i have a ge
 - Gemini's Interactions API, because its request is flat. generateContent needs nested lists.
 - The key is asked for on adding and is never in the file. Requests are sent with store: false.
 
+- Later the same evening Esa: "for regular question, we want Apple PCC answer". So Brainbox (`--pcc`) was added: no API key.
+  Signed on the Mini, dropped in iCloud Drive/inbox-from-mac for the iPhone. The Gemini version stays as the spare.
+
 ## RESULT
 - Files: bin/build-ask-the-brain-shortcut.py, this card, wiki/devices/HomePod.md.
 - The .shortcut is gitignored; rebuild it with the script.
-- Not yet added to Shortcuts or tried on the HomePod.
+- Ask the Brain is added to Shortcuts; neither version has been tried on the HomePod yet.
 - direct-push, no PR. Commits: `git log -- features/ask-the-brain.feature`.

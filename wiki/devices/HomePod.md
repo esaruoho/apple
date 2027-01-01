@@ -56,6 +56,11 @@ Build it with `bin/build-ask-the-brain-shortcut.py` (`--check` tests the request
 when the Shortcut is added and is never in the file. Needs Personal Requests on, and the iPhone on the same Wi-Fi.
 Not yet confirmed on a real HomePod: see `features/ask-the-brain.feature`.
 
+**Preferred for general questions: Brainbox** (`--pcc`). "Hey Siri, Brainbox" → the iPhone asks Apple's Private Cloud
+Compute, no API key. Needs an iPhone with Apple Intelligence. Add it on the iPhone.
+
+HomePods pass Shortcuts only to an iPhone or iPad, never to a Mac.
+
 Room temperature: say "what's the temperature **in here**"; without "in here" Siri may give the weather.
 
 ## Cross-refs

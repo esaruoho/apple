@@ -356,15 +356,18 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 
 `features/ask-the-brain.feature` · [session](ask-the-brain.session.md)
 
-**Behaviour (5 scenarios):**
+**Behaviour (8 scenarios):**
 
 - Gemini accepts the request the Shortcut is built to send — `@runtime-verified`
 - The Shortcut builds and signs — `@runtime-verified`
 - The API key is asked for when the Shortcut is added — `@built @untested`
 - The Shortcut answers on the iPhone — `@untested`
 - The HomePod speaks the answer — `@untested`
+- PCC answers general questions quickly enough to try with Siri — `@runtime-verified`
+- Brainbox builds and is signed on the Mini — `@runtime-verified`
+- Brainbox answers on the iPhone, then through the HomePod — `@built @untested`
 
-**Grade:** @built ×1 · @runtime-verified ×2 · @untested ×3
+**Grade:** @built ×2 · @runtime-verified ×4 · @untested ×4
 
 
 <a id="auto-regen-indexes"></a>
