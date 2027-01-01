@@ -50,6 +50,9 @@ Feature: film — "show me this video" without the film on the laptop
     And when the sizes differ both stay, tagged [HD, N MB] / [SD, N MB] (EFTV 3: 953 vs 145 MB; EFTV 23: 1334 vs 803 MB)
     And a lone yt-dlp audio stream (.f251 etc.) is tagged [audio only]; a .<who>-speaks file is tagged [speaker cut]
     And same titles with different ids outside EFTV (Timtron re-uploads) are different videos and stay
+    And one YouTube id filed in two folders is one film: it joins its EFTV episode, and an audio-only
+      stream is hidden once a video of the same id exists
+    # 2027-01-01: EFTV 4 showed only its .f251 audio; the 3.86 GB video was in howard-johnson/. Now one entry.
 
 
   @built @hw-verified

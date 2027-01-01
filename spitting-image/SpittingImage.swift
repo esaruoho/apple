@@ -368,7 +368,10 @@ final class Studio: ObservableObject {
 
 // MARK: - Duet (the Back to the Future II Cafe 80s screens: two heads talking to each other)
 
-struct DuetLine: Identifiable { let id = UUID(); let slug: String; let name: String; let text: String }
+struct DuetLine: Identifiable {
+    let id = UUID(); let slug: String; let name: String; let text: String
+    var clip: RealClip? = nil; var key: String? = nil       // REAL: their own filmed clip (key = source@start)
+}
 
 final class Duet: ObservableObject {
     @Published var a: String = "tom-bearden"
@@ -380,59 +383,94 @@ final class Duet: ObservableObject {
     @Published var thinking: String? = nil
     @Published var maxTurns = 10
     @Published var note = ""
+    @Published var real = true                   // each answers with their own filmed clip when one fits
+    @Published var videoA: AVPlayer? = nil
+    @Published var videoB: AVPlayer? = nil
     let speakerA = Speaker(), speakerB = Speaker()
     private var gen = 0
-    private var prefetched: (slug: String, text: String)? = nil
+    private var prefetched: DuetLine? = nil
+    private var endObs: NSObjectProtocol?, boundary: (AVPlayer, Any)?
+
+    func video(_ slug: String) -> AVPlayer? { slug == a ? videoA : videoB }
+    func caption(_ slug: String) -> String { talking == slug ? (lines.last { $0.slug == slug }?.text ?? "") : "" }
 
     func speaker(_ slug: String) -> Speaker { slug == a ? speakerA : speakerB }
     func other(_ slug: String) -> String { slug == a ? b : a }
 
     func start(_ names: [String: String]) {
         stop(); lines = []; running = true; gen += 1
-        fetch(a, names, gen) { [weak self] t in self?.say(self!.a, t, names, self!.gen) }
+        fetch(a, names, gen) { [weak self] l in self?.say(l, names, self!.gen) }
     }
     func stop() {
         gen += 1; running = false; talking = nil; thinking = nil; prefetched = nil
         speakerA.onFinish = nil; speakerB.onFinish = nil; speakerA.stop(); speakerB.stop()
+        clearVideo()
     }
 
-    private func fetch(_ slug: String, _ names: [String: String], _ g: Int, _ done: @escaping (String) -> Void) {
-        let hist = lines.map { ["name": $0.name, "text": $0.text] }
+    private func clearVideo() {
+        if let o = endObs { NotificationCenter.default.removeObserver(o); endObs = nil }
+        if let (p, b) = boundary { p.removeTimeObserver(b); boundary = nil }
+        videoA?.pause(); videoB?.pause(); videoA = nil; videoB = nil
+    }
+
+    private func fetch(_ slug: String, _ names: [String: String], _ g: Int, _ done: @escaping (DuetLine) -> Void) {
+        let hist = lines.map { ["name": $0.name, "text": $0.text, "clip": $0.key ?? ""] }
         let hp = NSTemporaryDirectory() + "spit-duet-\(UUID().uuidString).json"
         if let d = try? JSONSerialization.data(withJSONObject: hist) { try? d.write(to: URL(fileURLWithPath: hp)) }
         if talking == nil { thinking = slug }
-        Convey.spit(["duet", slug, "--with", other(slug), "--topic", topic, "--history", hp]) { obj, err in
+        Convey.spit(["duet", slug, "--with", other(slug), "--topic", topic, "--history", hp] + (real ? ["--real"] : [])) { obj, err in
             guard g == self.gen else { return }
             if self.thinking == slug { self.thinking = nil }
             guard let d = obj as? [String: Any], let t = d["answer"] as? String else {
                 self.note = (obj as? [String: Any])?["error"] as? String ?? err ?? "no reply"; self.running = false; return
             }
-            done(t)
+            var l = DuetLine(slug: slug, name: names[slug] ?? slug, text: t)
+            if let c = d["clip"] as? [String: Any], let path = c["path"] as? String {
+                l.clip = RealClip(path: path, start: c["start"] as? Double ?? 0, end: c["end"] as? Double,
+                                  text: t, sim: c["sim"] as? Double ?? 0)
+                l.key = c["key"] as? String
+            }
+            done(l)
         }
     }
 
-    private func say(_ slug: String, _ text: String, _ names: [String: String], _ g: Int) {
+    private func say(_ line: DuetLine, _ names: [String: String], _ g: Int) {
         guard g == gen else { return }
-        lines.append(DuetLine(slug: slug, name: names[slug] ?? slug, text: text))
-        let out = NSTemporaryDirectory() + "spit-duet-\(UUID().uuidString).wav"
+        let slug = line.slug
+        lines.append(line)
         let next = other(slug)
         let more = lines.count < maxTurns
-        // the other one thinks while this one speaks, so the reply is ready when the mouth stops
+        // the other one thinks while this one speaks, so the reply is ready when this one stops
         prefetched = nil
-        if more { fetch(next, names, g) { t in
-            if self.talking == nil && g == self.gen { self.say(next, t, names, g) } else { self.prefetched = (next, t) }
+        if more { fetch(next, names, g) { l in
+            if self.talking == nil && g == self.gen { self.say(l, names, g) } else { self.prefetched = l }
         } }
-        Convey.spit(["say", slug, text, "--out", out]) { _, _ in
+        let finished = {
+            guard g == self.gen else { return }
+            self.clearVideo()
+            self.talking = nil
+            if let p = self.prefetched { self.prefetched = nil; self.say(p, names, g) }
+            else if !more { self.running = false }
+            else { self.thinking = next }
+        }
+        if let c = line.clip {                       // REAL: play their own filmed words on their screen
+            let url = c.path.hasPrefix("http") ? URL(string: c.path)! : URL(fileURLWithPath: c.path)
+            let item = AVPlayerItem(url: url), pl = AVPlayer(playerItem: item)
+            if slug == a { videoA = pl } else { videoB = pl }
+            talking = slug
+            pl.seek(to: CMTime(seconds: c.start, preferredTimescale: 600)) { _ in pl.play() }
+            endObs = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { _ in finished() }
+            if let e = c.end, e > c.start {
+                boundary = (pl, pl.addBoundaryTimeObserver(forTimes: [NSValue(time: CMTime(seconds: e, preferredTimescale: 600))], queue: .main) { finished() })
+            }
+            return
+        }
+        let out = NSTemporaryDirectory() + "spit-duet-\(UUID().uuidString).wav"
+        Convey.spit(["say", slug, line.text, "--out", out]) { _, _ in
             guard g == self.gen, FileManager.default.fileExists(atPath: out) else { return }
             self.talking = slug
             let sp = self.speaker(slug)
-            sp.onFinish = {
-                guard g == self.gen else { return }
-                self.talking = nil
-                if let p = self.prefetched { self.prefetched = nil; self.say(p.slug, p.text, names, g) }
-                else if !more { self.running = false }
-                else { self.thinking = next }
-            }
+            sp.onFinish = finished
             sp.play(out)
         }
     }
@@ -447,7 +485,8 @@ struct DuetView: View {
         let p = studio.people.first { $0.id == slug }
         return VStack(spacing: 8) {
             FaceView(speaker: duet.speaker(slug), pair: p.flatMap { $0.faces[studio.style.rawValue] ?? studio.faceFor($0) },
-                     name: p?.name ?? slug, thinking: duet.thinking == slug)
+                     name: p?.name ?? slug, thinking: duet.thinking == slug,
+                     video: duet.video(slug), caption: duet.caption(slug))
                 .overlay(RoundedRectangle(cornerRadius: 18).stroke(duet.talking == slug ? Color.orange : Color.clear, lineWidth: 3))
                 .frame(maxWidth: 380)
             Picker("", selection: binding) {
@@ -467,6 +506,8 @@ struct DuetView: View {
             }.padding(.top, 16)
             HStack {
                 TextField("What should they talk about?", text: $duet.topic).textFieldStyle(.roundedBorder)
+                Toggle("Own filmed words", isOn: $duet.real).toggleStyle(.checkbox).fixedSize().disabled(duet.running)
+                    .help("Each answers with their own filmed clip when one fits; otherwise a written answer in a stand-in voice")
                 Stepper("\(duet.maxTurns) turns", value: $duet.maxTurns, in: 2...40, step: 2).fixedSize()
                 if duet.running {
                     Button { duet.stop() } label: { Label("Stop", systemImage: "stop.fill") }
@@ -481,7 +522,12 @@ struct DuetView: View {
                     LazyVStack(alignment: .leading, spacing: 10) {
                         ForEach(duet.lines) { l in
                             VStack(alignment: .leading, spacing: 3) {
-                                Text(l.name).font(.caption.bold()).foregroundColor(l.slug == duet.a ? .orange : .cyan)
+                                HStack(spacing: 6) {
+                                    Text(l.name).font(.caption.bold()).foregroundColor(l.slug == duet.a ? .orange : .cyan)
+                                    Text(l.clip != nil ? "REAL · filmed" : "SYNTH").font(.system(size: 9, weight: .heavy))
+                                        .padding(.horizontal, 4).padding(.vertical, 1)
+                                        .background((l.clip != nil ? Color.green : Color.gray).opacity(0.6)).cornerRadius(3)
+                                }
                                 Text(l.text).textSelection(.enabled)
                             }.id(l.id)
                         }
@@ -489,7 +535,8 @@ struct DuetView: View {
                 }
                 .onChange(of: duet.lines.count) { _ in if let l = duet.lines.last { withAnimation { proxy.scrollTo(l.id, anchor: .bottom) } } }
             }
-            Text("SYNTH — written from each person's archived words, spoken by a stand-in voice. Not a recording.")
+            Text(duet.real ? "REAL lines are their own filmed words, chosen to answer each other. SYNTH lines (no clip fits) are written from their words, spoken by a stand-in voice."
+                           : "SYNTH — written from each person's archived words, spoken by a stand-in voice. Not a recording.")
                 .font(.caption2).foregroundColor(.secondary).padding(.bottom, 8)
         }
     }

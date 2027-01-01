@@ -78,6 +78,24 @@ def dedupe(fs):
     try: size = get("/films")
     except Exception: size = {}
     for f in fs: f["mb"] = round(size.get(f["stem"], 0) / 1e6)
+    AUDIO = ("f251", "f250", "f249", "f140", "f139")
+    def sfx(f): return f["stem"].rsplit(".", 1)[-1] if "." in f["stem"] else ""
+    def yid(f):                           # the YouTube id the file names end in, if any
+        core = f["stem"].rsplit(".", 1)[0] if sfx(f) in AUDIO or "-" in sfx(f) else f["stem"]
+        return core[-11:] if (len(core) == 11 or "__" in core) else None
+    # one video filed in two folders (EFTV 4 sits in eftv-04-… AND howard-johnson) is one film:
+    # every copy joins the EFTV episode, and an audio-only stream goes once a picture exists
+    by = {}
+    for f in fs:
+        if yid(f): by.setdefault(yid(f), []).append(f)
+    drop = set()
+    for v, g in by.items():
+        ep = next((f for f in g if re.match(r"EFTV \d+", f["t"])), None)
+        if ep:
+            for f in g: f["t"], f["g"], f["k"] = ep["t"], ep["g"], ep.get("k", f.get("k"))
+        if any(sfx(f) not in AUDIO for f in g):
+            drop |= {id(f) for f in g if sfx(f) in AUDIO}
+    fs = [f for f in fs if id(f) not in drop]
     groups = {}
     for f in fs:
         m = re.match(r"EFTV \d+", f["t"])  # one episode, whatever its title says
