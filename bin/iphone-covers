@@ -1,0 +1,205 @@
+#!/usr/bin/env python3
+"""iphone-covers: measure and delete the cover pictures the iPhone's Music app hoards (can be many GB).
+
+  iphone-covers                 how many covers, how big, how many belong to nothing (read-only)
+  iphone-covers delete          dry run: what would go
+  iphone-covers delete --yes    delete one as a test, then the rest, and show the space gained
+  iphone-covers delete --yes --wait   the same, but first wait up to 2 hours for the phone to be plugged in
+
+iPhone on a cable, unlocked, trusted. Needs libimobiledevice (Homebrew): Apple ships no tool that reaches this folder.
+Touches only /iTunes_Control/iTunes/Artwork/Originals: pictures of music, never songs, playlists or photos.
+Turn off Settings > Apps > Music > Sync Library first, or the covers come back.
+Page: wiki/concepts/iphone-music-album-covers.md   Test: bin/test-iphone-covers
+FEATURE-CARD >> features/iphone-covers.feature
+"""
+import ctypes as C, glob, os, re, sqlite3, sys, tempfile, time
+from multiprocessing import Pool
+
+ROOT = "/iTunes_Control/iTunes/Artwork/Originals"
+DB = "/iTunes_Control/iTunes/MediaLibrary.sqlitedb"
+SAFE = re.compile(re.escape(ROOT) + r"/[0-9a-f]{2}/[0-9A-Za-z_-]+")
+CONNECTIONS = 5
+NOT_FOUND = 8  # AFC_E_OBJECT_NOT_FOUND
+
+
+class Phone:
+    """The phone's media folder over the cable (AFC)."""
+    def __init__(self):
+        libs = glob.glob("/opt/homebrew/lib/libimobiledevice-1.0.dylib") + glob.glob("/usr/local/lib/libimobiledevice-1.0.dylib")
+        if not libs:
+            sys.exit("libimobiledevice is missing: brew install libimobiledevice")
+        L = self.L = C.CDLL(libs[0])
+        strings = C.POINTER(C.c_char_p)
+        L.afc_client_start_service.argtypes = [C.c_void_p, C.POINTER(C.c_void_p), C.c_char_p]
+        L.afc_read_directory.argtypes = L.afc_get_file_info.argtypes = [C.c_void_p, C.c_char_p, C.POINTER(strings)]
+        L.afc_get_device_info.argtypes = [C.c_void_p, C.POINTER(strings)]
+        L.afc_dictionary_free.argtypes = [strings]
+        L.afc_remove_path.argtypes = [C.c_void_p, C.c_char_p]
+        L.afc_file_open.argtypes = [C.c_void_p, C.c_char_p, C.c_int, C.POINTER(C.c_uint64)]
+        L.afc_file_read.argtypes = [C.c_void_p, C.c_uint64, C.c_char_p, C.c_uint32, C.POINTER(C.c_uint32)]
+        L.afc_file_close.argtypes = [C.c_void_p, C.c_uint64]
+        dev, self.a = C.c_void_p(), C.c_void_p()
+        if L.idevice_new(C.byref(dev), None) or L.afc_client_start_service(dev, C.byref(self.a), b"iphone-covers"):
+            raise ConnectionError("no iPhone: plug it in, unlock it, tap Trust")
+
+    def _take(self, out):
+        r, i = [], 0
+        while out and out[i]:
+            r.append(out[i].decode()); i += 1
+        if out:
+            self.L.afc_dictionary_free(out)
+        return r
+
+    def names(self, path):
+        out = C.POINTER(C.c_char_p)()
+        e = self.L.afc_read_directory(self.a, path.encode(), C.byref(out))
+        if e == NOT_FOUND:
+            return []
+        if e:
+            raise OSError(f"cannot list {path} (error {e})")
+        return [x for x in self._take(out) if x not in (".", "..")]
+
+    def size(self, path):
+        """Bytes on the phone, or None when the file is not there."""
+        out = C.POINTER(C.c_char_p)()
+        e = self.L.afc_get_file_info(self.a, path.encode(), C.byref(out))
+        if e == NOT_FOUND:
+            return None
+        if e:
+            raise OSError(f"cannot read {path} (error {e})")
+        r = self._take(out)
+        return int(dict(zip(r[::2], r[1::2])).get("st_size", 0))
+
+    def remove(self, path):
+        return self.L.afc_remove_path(self.a, path.encode())
+
+    def free(self):
+        out = C.POINTER(C.c_char_p)()
+        if self.L.afc_get_device_info(self.a, C.byref(out)):
+            return None
+        r = self._take(out)
+        return int(dict(zip(r[::2], r[1::2])).get("FSFreeBytes", 0))
+
+    def fetch(self, path, dest):
+        h, got, buf = C.c_uint64(), C.c_uint32(), C.create_string_buffer(1 << 20)
+        if self.L.afc_file_open(self.a, path.encode(), 1, C.byref(h)):
+            return False
+        with open(dest, "wb") as o:
+            while self.L.afc_file_read(self.a, h, buf, 1 << 20, C.byref(got)) == 0 and got.value:
+                o.write(buf.raw[:got.value])
+        self.L.afc_file_close(self.a, h)
+        return True
+
+
+class Folder:
+    """A pretend phone in a local folder, for the tests."""
+    def __init__(self, base): self.b = base
+    def names(self, p): return sorted(os.listdir(self.b + p)) if os.path.isdir(self.b + p) else []
+    def size(self, p): return os.path.getsize(self.b + p) if os.path.exists(self.b + p) else None
+    def free(self): return None
+    def remove(self, p):
+        if os.environ.get("IPHONE_COVERS_REFUSE"): return 10
+        if not os.path.exists(self.b + p): return NOT_FOUND
+        os.remove(self.b + p); return 0
+    def fetch(self, p, dest):
+        if not os.path.exists(self.b + p): return False
+        open(dest, "wb").write(open(self.b + p, "rb").read()); return True
+
+
+def connect():
+    fake = os.environ.get("IPHONE_COVERS_FAKE")
+    return Folder(fake) if fake else Phone()
+
+
+def scan(part):
+    phone, found = connect(), []
+    for d in part:
+        for x in phone.names(f"{ROOT}/{d}"):
+            p = f"{ROOT}/{d}/{x}"
+            if SAFE.fullmatch(p):
+                found.append((p, phone.size(p) or 0))
+    return found
+
+
+def wipe(part):
+    phone, r = connect(), {}
+    for p in part:
+        if SAFE.fullmatch(p):
+            e = phone.remove(p); r[e] = r.get(e, 0) + 1
+    return r
+
+
+def spread(work, things):
+    parts = [things[i::CONNECTIONS] for i in range(CONNECTIONS) if things[i::CONNECTIONS]]
+    if not parts:
+        return []
+    with Pool(len(parts)) as pool:
+        return pool.map(work, parts)
+
+
+def belonging(phone):
+    """(covers listed, covers nothing in the library uses, songs, albums) from a copy of the phone's music list."""
+    with tempfile.TemporaryDirectory() as t:
+        if not phone.fetch(DB, t + "/m.db"):
+            return None
+        for s in ("-wal", "-shm"):
+            phone.fetch(DB + s, t + "/m.db" + s)
+        try:
+            c = sqlite3.connect(t + "/m.db")
+            one = lambda q: c.execute(q).fetchone()[0]
+            return (one("select count(*) from artwork where relative_path<>''"),
+                    one("select count(*) from artwork where relative_path<>'' and artwork_token not in (select artwork_token from artwork_token)"),
+                    one("select count(*) from item"), one("select count(*) from album"))
+        except sqlite3.Error:
+            return None
+
+
+def gb(n): return f"{n / 1e9:.2f} GB"
+
+
+def main(argv):
+    if argv and argv[0] in ("-h", "--help", "help"):
+        print(__doc__.strip()); return 0
+    verb = argv[0] if argv and not argv[0].startswith("-") else "status"
+    flags = {a for a in argv if a.startswith("-")}
+    if verb not in ("status", "delete") or flags - {"--yes", "--wait"}:
+        print(__doc__.strip(), file=sys.stderr); return 2
+    end = time.time() + (7200 if "--wait" in flags else 0)
+    while True:
+        try:
+            phone = connect(); break
+        except ConnectionError as e:
+            if time.time() >= end:
+                print(e, file=sys.stderr); return 1
+            time.sleep(5)
+    covers = [x for part in spread(scan, phone.names(ROOT)) for x in part]
+    total = sum(s for _, s in covers)
+    print(f"{len(covers):,} covers, {gb(total)}")
+    if verb == "status":
+        b = belonging(phone)
+        if b:
+            print(f"The phone's music list: {b[2]:,} songs, {b[3]:,} albums.")
+            print(f"Of {b[0]:,} covers on its list, {b[1]:,} belong to nothing in the library.")
+        return 0
+    if "--yes" not in flags:
+        print("Dry run: nothing deleted. Add --yes to delete them."); return 0
+    if not covers:
+        print("Nothing to delete."); return 0
+    before, first = phone.free(), covers[0][0]
+    e = phone.remove(first)
+    if e or phone.size(first) is not None:
+        print(f"The phone refused the one-cover test (error {e}). Stopped; nothing else touched.", file=sys.stderr); return 1
+    tally = {0: 1}
+    for r in spread(wipe, [p for p, _ in covers[1:]]):
+        for k, n in r.items():
+            tally[k] = tally.get(k, 0) + n
+    refused = sum(n for k, n in tally.items() if k not in (0, NOT_FOUND))
+    print(f"Deleted {tally[0]:,}" + (f", refused {refused:,}" if refused else ""))
+    after = phone.free()
+    if before is not None and after is not None:
+        print(f"Free on the phone: {gb(before)} before, {gb(after)} now")
+    return 1 if refused else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

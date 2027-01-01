@@ -52,6 +52,7 @@
 | image-playground | 16 | ✗ | — | — | @built @caveat @untested @verified-live |
 | iphone-clip | 4 | ✗ | — | — | @built @verified |
 | iphone-compass | 5 | ✓ | ✓ | ✓ | @built @code-verified @hw-verified @runtime-verified @stock @wontfix |
+| iphone-covers | 7 | ✗ | — | ✓ | @built @hw-verified @sim-verified @todo @untested |
 | iphone-latest | 13 | ✗ | — | ✓ | @apple @built @hw-verified @iphone @menubar @untested |
 | iphonemirror-rotated-live-mirror | 33 | ✗ | — | ✓ | @built @hw-verified @todo @untested |
 | lens | 17 | ✗ | — | ✓ | @built @hw-verified @todo @untested |
@@ -106,8 +107,8 @@
 | xcode-skills | 10 | ✗ | — | ✓ | @built @designed @hw-verified @sim-verified @todo @untested |
 
 ## Tally (computed)
-- Cards: 94
+- Cards: 95
 - Build-verified: 9
 - Runtime-verified: 11 full + 5 partial
-- **Hardware-verified: 49**  ·  hardware-untested: 0
+- **Hardware-verified: 50**  ·  hardware-untested: 0
 

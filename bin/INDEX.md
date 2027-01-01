@@ -203,6 +203,7 @@ Regenerate: `python3 bin/gen-skill-indexes.py`
 `invert` — non-destructive darkmode -> lightmode for an image OR a folder of images. — `bin/invert`
 `iphone` — same tool as `find-device` — `bin/iphone`
 `iphone-clip` — get an iPhone photo onto the macOS clipboard, so Cmd-V pastes — `bin/iphone-clip`
+`iphone-covers` — (no description) — `bin/iphone-covers`
 `iphone-import` — pull a full-resolution photo off a USB-tethered iPhone via — `bin/iphone-import`
 `iphone-latest` — grab the NEWEST photo off the USB-cabled iPhone, convert it — `bin/iphone-latest`
 `iphone-photo` — thin wrapper that execs the in-bundle binary so Bundle.main — `bin/iphone-photo`
@@ -391,6 +392,7 @@ Regenerate: `python3 bin/gen-skill-indexes.py`
 `tag-watcher` — (no description) — `bin/tag-watcher`
 `tagpages` — list every isolate job waiting on ONE human ear. — `bin/tagpages`
 `terminal-session-titles` — (no description) — `bin/terminal-session-titles`
+`test-iphone-covers` — (no description) — `bin/test-iphone-covers`
 `test-latex2unicode` — (no description) — `bin/test-latex2unicode`
 `test-tabgroups` — (no description) — `bin/test-tabgroups`
 `test-tag-result-handler` — (no description) — `bin/test-tag-result-handler`

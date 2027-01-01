@@ -96,3 +96,6 @@ Added `wiki/concepts/convert-to-mp3-quick-action.md`: why the Quick Action faile
 
 ## [2026-12-27] diagnose | Spotlight index runaway filled the disk
 Added `concepts/spotlight-index-runaway.md`: a broken Spotlight index took the laptop to 0 GB free and into a crash loop on 2026-12-26; turning indexing off freed about 300 GB. Covers symptoms, checks, how to stop it and how to turn it back on safely. Routed from `skill.md` and `spotlight-automation.md`.
+
+## [2027-01-01] diagnose | The iPhone's hoard of album covers
+Added `concepts/iphone-music-album-covers.md` and `bin/iphone-covers`: "Music" used 15 GB on a phone with about 10 MB of songs. It was 57,904 cover files, a third of them already unused. Deleting them over the cable freed 14.6 GB. Routed from `skill.md`.

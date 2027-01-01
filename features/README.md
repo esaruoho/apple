@@ -48,6 +48,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - [image-playground — on-device pictures, locally, as the prose's twin](#image-playground) — `image-playground.feature`
 - [An iPhone photo, on the Mac clipboard, the way you took it](#iphone-clip) — `iphone-clip.feature`
 - [Read the iPhone Compass onto the Mac and point out East](#iphone-compass) — `iphone-compass.feature`
+- [Delete the album covers the iPhone's Music app hoards](#iphone-covers) — `iphone-covers.feature`
 - [iPhoneLatest.app — take a photo with the iPhone, drag it into any chat](#iphone-latest) — `iphone-latest.feature`
 - [iPhoneMirror — live, auto-oriented, auto-cropped mirror of a USB iPhone screen](#iphonemirror-rotated-live-mirror) — `iphonemirror-rotated-live-mirror.feature`
 - [Lens — capture the macOS screen as an image and as text, then find it again, zero tokens](#lens) — `lens.feature`
@@ -1015,6 +1016,24 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 **How it does it:** **Key procs:** `compass`, `turn_to_east`, `iphone-screen` · **Source files:** `bin/compass.py`
 
 **Grade:** @built ×4 · @code-verified ×2 · @hw-verified ×1 · @runtime-verified ×1 · @stock ×1
+
+
+<a id="iphone-covers"></a>
+## Delete the album covers the iPhone's Music app hoards
+
+`features/iphone-covers.feature` · [session](iphone-covers.session.md)
+
+**Behaviour (7 scenarios):**
+
+- covers can be deleted over the cable — `@built @hw-verified`
+- `iphone-covers` counts covers and shows how many belong to nothing in the library — `@built @hw-verified`
+- `delete` without --yes changes nothing — `@built @sim-verified`
+- if the phone refuses the one-cover test, nothing else is touched — `@built @sim-verified`
+- songs, the music list and files with unexpected names are left alone — `@built @sim-verified`
+- `delete --yes` and `--wait` in the finished tool, on a real phone that has covers — `@built @untested`
+- find out whether the covers come back when Sync Library is turned on again — `@todo`
+
+**Grade:** @built ×6 · @hw-verified ×2 · @sim-verified ×3 · @todo ×1 · @untested ×1
 
 
 <a id="iphone-latest"></a>

@@ -1,0 +1,34 @@
+#!/usr/bin/env python3
+"""Tests for bin/iphone-covers on a pretend phone in a temporary folder. Never touches a real one."""
+import os, pathlib, sqlite3, subprocess, sys, tempfile
+TOOL = pathlib.Path(__file__).with_name("iphone-covers")
+bad = 0
+def check(name, ok):
+    global bad
+    print(("ok   " if ok else "FAIL ") + name); bad += not ok
+def run(base, *args, **env):
+    r = subprocess.run([sys.executable, str(TOOL), *args], capture_output=True, text=True, timeout=60,
+                       env={**os.environ, "IPHONE_COVERS_FAKE": str(base), **env})
+    return r.returncode, r.stdout + r.stderr
+with tempfile.TemporaryDirectory() as t:
+    it = pathlib.Path(t) / "iTunes_Control/iTunes"; art = it / "Artwork/Originals"
+    def fill():
+        for i in range(12):
+            d = art / f"{i % 3:02x}"; d.mkdir(parents=True, exist_ok=True); (d / f"abc{i}").write_bytes(b"x" * 1000)
+    fill()
+    song = pathlib.Path(t) / "Music/Downloads/song.m4p"; song.parent.mkdir(parents=True); song.write_bytes(b"s")
+    odd = art / "00" / "not a cover.txt"; odd.write_text("keep")
+    c = sqlite3.connect(it / "MediaLibrary.sqlitedb")
+    c.executescript("create table artwork(artwork_token,relative_path);create table artwork_token(artwork_token);create table item(a);create table album(a);"
+                    "insert into artwork values('a','x'),('b','y'),('c','z'),('d','');insert into artwork_token values('a');insert into item values(1),(2);insert into album values(1);")
+    c.commit(); c.close()
+    left = lambda: len([p for p in art.rglob("abc*")])
+    r, o = run(t); check("status counts covers", r == 0 and "12 covers" in o)
+    check("status counts covers that belong to nothing", "Of 3 covers on its list, 2 belong to nothing" in o)
+    r, o = run(t, "delete"); check("delete without --yes changes nothing", r == 0 and "Dry run" in o and left() == 12)
+    r, o = run(t, "delete", "--yes", IPHONE_COVERS_REFUSE="1"); check("a refused test cover stops everything", r == 1 and left() == 12)
+    r, o = run(t, "delete", "--yes"); check("delete --yes removes every cover", r == 0 and "Deleted 12" in o and left() == 0)
+    check("songs, the music list and unknown files stay", song.exists() and odd.exists() and (it / "MediaLibrary.sqlitedb").exists())
+    r, o = run(t, "delete", "--yes"); check("a second run has nothing to do", r == 0 and "Nothing to delete" in o)
+    r, o = run(t, "zap"); check("an unknown word is refused", r == 2)
+sys.exit(bad)
