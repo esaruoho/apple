@@ -31,6 +31,29 @@ Feature: Any camera and any microphone, wherever it is
     Then a missing camera, a microphone that may not be used, and a Mini that does not answer are each said in words
     And a request older than two minutes starts nothing: nobody is standing there any more
 
+  @sim-verified
+  Scenario: everything at once
+    When I run "recburn --all" and end it with Ctrl-C
+    Then every camera and microphone here and on the Mini has filmed, and the phones' films are fetched
+    And they are lined up and cut into one film (rec-together.feature)
+    And what fails is said and does not stop the rest
+    # cite: bin/rec-from film_all(); webcam-capture-worker.sh serve_rec_requests() film_one()
+    # convey/test_rec_from.py: this Mac, the Mini and an iPhone on the Mini in one pretend room; 0.0001 s apart after lining up
+
+  @built @untested
+  Scenario: a phone on a cable, here or at the Mini
+    When I press record on the phone, and stop it at the end
+    Then its film is fetched over the cable; nothing on the phone is changed; radios are not used
+    And the Mini tells what was plugged in within seconds (queue/webcam-inputs.json)
+    # cite: bin/phone-films; webcam-capture-worker.sh fetch_phones() publish_inputs()
+    # No phone was on a cable on 2027-01-01. The Mini got libimobiledevice that evening. Android needs USB debugging, and adb on that Mac.
+
+  @built @untested
+  Scenario: an RME interface is the sound of the finished film
+    Then it is recorded with all its inputs, and the ones that heard something are kept
+    And it is chosen first, unless it is silent
+    # cite: bin/rec-from is_rme() one_voice(); bin/rec-together clearest(). No RME was connected.
+
   @built @untested
   Scenario: film with a camera on this Mac
     # cite: bin/rec-from film_here(). Not run with Esa's camera.

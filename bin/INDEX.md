@@ -301,6 +301,7 @@ Regenerate: `python3 bin/gen-skill-indexes.py`
 `patch-sal-libraries-for-current-bundle-ids.sh` — Patch Sal's installed .scptd libraries to use current Apple bundle IDs. — `bin/patch-sal-libraries-for-current-bundle-ids.sh`
 `pcc-brain` — (no description) — `bin/pcc-brain`
 `pdf-textlen` — self-building Swift wrapper around PDFKit. Prints, per PDF path, — `bin/pdf-textlen`
+`phone-films` — FEATURE-CARD >> features/rec-from.feature — `bin/phone-films`
 `photo-submit` — ask CloudcityMacMini to photograph EACH video input device. — `bin/photo-submit`
 `port-revive` — (no description) — `bin/port-revive`
 `prism` — FEATURE-CARD >> ~/work/convey/features/convey-prism.feature — `bin/prism`
@@ -313,6 +314,7 @@ Regenerate: `python3 bin/gen-skill-indexes.py`
 `rec-audio` — (no description) — `bin/rec-audio`
 `rec-from` — FEATURE-CARD >> features/rec-from.feature — `bin/rec-from`
 `rec-subtitle` — (no description) — `bin/rec-subtitle`
+`rec-together` — FEATURE-CARD >> features/rec-together.feature — `bin/rec-together`
 `recburn` — the full screencast in one word: screen + system audio + microphone + — `bin/recburn`
 `recburn-click-reset` — put the burned-in CLICKS counter back to 0, mid-recording. — `bin/recburn-click-reset`
 `recburn-install-deps` — REPORT-CARD >> features/recburn-whisper-deps.feature — `bin/recburn-install-deps`

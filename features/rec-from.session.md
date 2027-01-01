@@ -18,3 +18,8 @@
 ## Decisions
 - No web page. No second recorder on the Mini: the program that owns the camera does the filming.
 - Filmed as mkv, so what is filmed survives a crash; closed as mp4.
+
+## Later: everything at once
+- Esa asked what happens when many machines and webcams record: "do I get a stream where all the content is spliced together, or is it just good luck?" It was good luck. Then: a phone plugged into either computer, and an RME microphone on the laptop, "should not require any thinking, but should just work".
+- A phone films with its own camera app; only its film is fetched. A Mac cannot press that button over the cable, and an iPhone X is too old for Continuity Camera, which also needs the radios.
+- Lined up by sound; clocks only when there is no shared sound.

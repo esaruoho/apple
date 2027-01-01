@@ -15,6 +15,7 @@
 # WATCH: libmp3lame attached_pic compression_level
 #
 # RESULT-LOG >> (auto-maintained by the report-card hooks — newest below)
+#   2027-01-01  direct-commit  touched: attached_pic
 #   2026-12-24  direct-commit  touched: libmp3lame
 #   2026-12-24  direct-commit  touched: libmp3lame attached_pic compression_level
 # =============================================================================

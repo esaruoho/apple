@@ -1,50 +1,82 @@
 #!/usr/bin/env python3
 # FEATURE-CARD >> features/rec-from.feature
-"""rec-from — film with any camera and microphone, on this Mac or on the Mac Mini. No window, no web page.
+"""rec-from — film with any camera, microphone and phone, on this Mac and on the Mac Mini. No window, no web page.
 
-  rec-from --inputs                     every camera and microphone that can be used now
-  rec-from insta360                     film with that camera and the microphone beside it; Ctrl-C ends it
-  rec-from facetime --mic caldigit      this Mac: any camera with any microphone
-  rec-from mini                         the first camera on the Mac Mini
-      --out film.mp4   --seconds 60   --no-mic
+  rec-from --inputs                     everything that can be used now
+  rec-from all                          every camera and microphone at once, and the phones on a cable; Ctrl-C ends it all
+  rec-from insta360 facetime            those two at once
+  rec-from insta360                     one camera, one film
+      --out FILE-OR-FOLDER   --seconds 1800   --mic caldigit   --no-mic   --apart (do not cut them into one film)
 
-The last line printed is the finished file. `recburn --inputs` and `recburn --from <camera>` come here too.
-This Mac: ffmpeg. The Mini: a request in the shared folder, answered by convey/actions/webcam-capture-worker.sh.
+More than one: every film is kept whole, they are lined up by their sound and cut into one film (rec-together).
+A phone films by itself, with its own camera app: press record on it, and stop it when you are done. Its film is fetched
+over the cable (phone-films). An RME interface, when it is there, is the sound of the finished film.
+
+The last line printed is the finished file. `recburn --inputs`, `recburn --all` and `recburn --from <camera>` come here too.
+This Mac: ffmpeg. The Mini: requests in the shared folder, answered by convey/actions/webcam-capture-worker.sh.
 """
-import argparse, json, os, re, shutil, signal, socket, subprocess, sys, time, urllib.request
+import argparse, json, os, re, shutil, signal, socket, subprocess, sys, threading, time, urllib.request
 from pathlib import Path
 
+HERE = Path(__file__).resolve().parent
 Q = Path(os.environ.get("REC_FROM_QUEUE", Path.home() / "work/comms/queue"))
 MINI = "Mac Mini"
 VIRTUAL = ("virtual", "capture screen", "teams", "loopback", "aggregate")
+RME = ("rme", "babyface", "fireface", "madiface", "digiface", "ucx", "ufx", "multiface")      # the real microphone: always the first choice
+CHILD = os.environ.get("REC_FROM_CHILD")
 say = lambda *a: print(*a, file=sys.stderr, flush=True)
+
+
+is_rme = lambda name: any(re.search(rf"\\b{w}", name.lower()) for w in RME)
+
+
+def phones_here():
+    try:
+        return [{"where": "this Mac", "kind": "phone", "name": p["name"], "id": p["id"]} for p in json.loads(
+            subprocess.run([str(HERE / "phone-films"), "--list", "--json"], capture_output=True, text=True, timeout=30).stdout)]
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return []
 
 
 def here():
     err = subprocess.run(["ffmpeg", "-hide_banner", "-f", "avfoundation", "-list_devices", "true", "-i", ""], capture_output=True, text=True).stderr
+    try:
+        sounds = {d["_name"]: d for d in json.loads(subprocess.run(["system_profiler", "SPAudioDataType", "-json"], capture_output=True, text=True, timeout=15).stdout)["SPAudioDataType"][0]["_items"]
+                  if d.get("coreaudio_device_input")}
+    except Exception:
+        sounds = {}
     out, kind = [], None
     for l in err.splitlines():
         kind = "camera" if "AVFoundation video devices" in l else "microphone" if "AVFoundation audio devices" in l else kind
         m = re.search(r"\] \[(\d+)\] (.+?)\s*$", l)
         if m and kind:
-            out.append({"where": "this Mac", "kind": kind, "name": re.sub(r"\s*\[uid:.*\]$", "", m[2]), "index": m[1]})
-    return out
+            i = {"where": "this Mac", "kind": kind, "name": re.sub(r"\s*\[uid:.*\]$", "", m[2]), "index": m[1]}
+            if kind == "microphone" and i["name"] in sounds:
+                i["channels"] = sounds[i["name"]]["coreaudio_device_input"]; i["default"] = bool(sounds[i["name"]].get("coreaudio_default_audio_input_device"))
+            out.append(i)
+    return out + phones_here()
 
 
 def mini():
-    try:
-        d = json.loads((Q / "machine-card-CloudcityMacMini.json").read_text())
-    except (OSError, ValueError):
+    """What the Mini has. Its camera program writes the list the moment something is plugged in; the machine card is older."""
+    lists = []
+    for f in ("webcam-inputs.json", "machine-card-CloudcityMacMini.json"):
+        try:
+            lists.append(json.loads((Q / f).read_text()))
+        except (OSError, ValueError):
+            pass
+    if not lists:
         return [], None
-    s, age = d.get("shape", {}), time.time() - d.get("ts", 0)
+    d = max(lists, key=lambda d: d.get("ts", 0) + (1e9 if "inputs" in d else 0)); s, age = d.get("shape", {}), time.time() - d.get("ts", 0)
+    if "inputs" in d:
+        return [{**i, "where": MINI} for i in d["inputs"]], age
     return ([{"where": MINI, "kind": "camera", "name": c["name"]} for c in s.get("cameras", [])] +
             [{"where": MINI, "kind": "microphone", "name": c["name"], "default": c.get("default")} for c in s.get("audio_inputs", [])]), age
 
 
 def inputs():
     m, age = mini()
-    real = [i for i in here() + m if not any(v in i["name"].lower() for v in VIRTUAL)]
-    return real, age
+    return [i for i in here() + m if i["kind"] == "phone" or not any(v in i["name"].lower() for v in VIRTUAL)], age
 
 
 def choose(all_, kind, words, where=None):
@@ -56,29 +88,52 @@ def choose(all_, kind, words, where=None):
     return hit[0] if hit else None
 
 
+def mic_for(all_, cam, rme=True):
+    """RME first, then the camera's own, then the one this computer listens with."""
+    pool = [i for i in all_ if i["kind"] == "microphone" and i["where"] == cam["where"]]
+    return min(pool, key=lambda i: (not (rme and is_rme(i["name"])), i["name"] not in cam["name"] and cam["name"] not in i["name"], not i.get("default")), default=None)
+
+
+def one_voice(raw):
+    """An interface has many inputs and a microphone in one of them: keep the ones that heard something."""
+    err = subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-i", str(raw), "-map", "0:a:0", "-af", "astats=measure_overall=none:measure_perchannel=RMS_peak", "-f", "null", "-"], capture_output=True, text=True).stderr
+    loud = [float(x) if "inf" not in x else -200.0 for x in re.findall(r"RMS peak dB: (\S+)", err)]
+    if not loud:
+        return []
+    keep = [i for i, x in enumerate(loud) if x >= max(loud) - 20]
+    return ["-af", "pan=mono|c0=" + "+".join(f"{1 / len(keep):.4f}*c{i}" for i in keep)]
+
+
 def film_here(cam, mic, out, longest):
-    dev = cam["index"] + (":" + mic["index"] if mic else "")
-    sound = ["-c:a", "aac", "-b:a", "160k", "-ar", "48000"] if mic else []
+    dev = (cam["index"] if cam else "") + (":" + mic["index"] if mic else "")
+    many = bool(mic) and mic.get("channels", 1) > 2
+    sound = (["-c:a", "pcm_s24le"] if many else ["-c:a", "aac_at", "-b:a", "160k", "-ar", "48000"]) if mic else []
+    picture = ["-vf", "scale='min(1920,iw)':-2", "-c:v", "h264_videotoolbox", "-b:v", "8M", "-pix_fmt", "yuv420p"] if cam else []
     raw = out.with_name("." + out.stem + ".mkv")
-    for rate in (["-framerate", "30"], []):
+    for rate in (["-framerate", "30"], []) if cam else ([],):
+        began = time.time()
         p = subprocess.Popen(["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-f", "avfoundation", *rate, "-thread_queue_size", "1024", "-i", dev,
-                              "-t", str(longest), "-vf", "scale='min(1920,iw)':-2", "-c:v", "h264_videotoolbox", "-b:v", "8M", "-pix_fmt", "yuv420p", *sound, "-flush_packets", "1", "-y", str(raw)],
+                              "-t", str(longest), *picture, *sound, "-flush_packets", "1", "-y", str(raw)],
                              start_new_session=True, stderr=subprocess.PIPE, text=True)
-        t = time.time()
-        while time.time() - t < 10 and p.poll() is None and not (raw.exists() and raw.stat().st_size > 20000):
+        while time.time() - began < 10 and p.poll() is None and not (raw.exists() and raw.stat().st_size > 20000):
             time.sleep(0.2)
         if raw.exists() and raw.stat().st_size > 20000:
             break
         p.kill(); why = p.communicate()[1].strip()
     else:
         raw.unlink(missing_ok=True)
-        sys.exit(f"rec-from: no picture from {cam['name']}. {why[-300:]}")
+        sys.exit(f"rec-from: nothing came from {(cam or mic)['name']}. {why[-300:]}")
+    if CHILD:
+        say(f"began {began}")
     say("● Filming. Ctrl-C when you are done.")
     try:
         p.wait()
     except KeyboardInterrupt:
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
         p.terminate(); p.wait()
-    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", raw, "-c", "copy", "-movflags", "+faststart", "-y", out], check=True)
+    voice = one_voice(raw) if many else []
+    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", raw, *(["-c:v", "copy"] if cam else []), *(voice + ["-c:a", "aac_at", "-b:a", "192k", "-ar", "48000"] if many else ["-c:a", "copy"] if mic else []),
+                    "-movflags", "+faststart", "-y", out], check=True)
     raw.unlink()
 
 
@@ -92,12 +147,12 @@ def nudge(sub):
 
 
 def film_mini(cam, mic, out, longest, patience=60):
-    name = f"{time.strftime('%Y%m%d-%H%M%S')}-{socket.gethostname().split('.')[0].lower()}"
+    name = f"{time.strftime('%Y%m%d-%H%M%S')}-{socket.gethostname().split('.')[0].lower()}-{os.getpid()}"      # several can ask in one second
     req, d = Q / "webcam-rec-requests", Q / "webcam-recordings" / name
     req.mkdir(parents=True, exist_ok=True)
     ask, stop = req / f"{name}.rec", req / f"{name}.stop"
     part = req / f".{name}.tmp"
-    part.write_text(f"{cam['name']}|{mic['name'] if mic else ''}|{longest}\n"); part.rename(ask)
+    part.write_text(f"{cam['name'] if cam else ''}|{mic['name'] if mic else ''}|{longest}\n"); part.rename(ask)
     nudge("queue/webcam-rec-requests")
     say("· asking the Mac Mini ...")
 
@@ -117,6 +172,8 @@ def film_mini(cam, mic, out, longest, patience=60):
             sys.exit("rec-from: the Mac Mini did not answer. Nothing is being filmed.")
         if (d / "_filming.txt").exists():
             note = (d / "_filming.txt").read_text().strip()
+            if CHILD and (d / "_began.txt").exists():
+                say("began " + (d / "_began.txt").read_text().strip())
             say("● Filming on the Mac Mini" + (f" ({note})" if note != "filming" else "") + ". Ctrl-C when you are done.")
             until("_done.txt", longest + 30)
     except KeyboardInterrupt:
@@ -145,13 +202,105 @@ def film_mini(cam, mic, out, longest, patience=60):
         shutil.rmtree(d)                                            # ours, and copied; the Mini keeps its own on the archive drive
 
 
+def phones_of_mini(since, folder, wait):
+    """The Mini fetches what its phones filmed, makes it 1080p and sends it here. Its archive drive keeps the originals."""
+    name = f"{time.strftime('%Y%m%d-%H%M%S')}-phones"
+    req, d = Q / "webcam-rec-requests", Q / "webcam-recordings" / name
+    part = req / f".{name}.tmp"
+    part.write_text(f"{since}|{wait}\n"); part.rename(req / f"{name}.phone")
+    nudge("queue/webcam-rec-requests")
+    t = time.time()
+    while not (d / "_done.txt").exists():
+        if time.time() - t > wait + 600:
+            return [], "the Mini did not send the phone's film"
+        time.sleep(0.5)
+    want, got, t = [l.split(None, 1) for l in (d / "_films.txt").read_text().splitlines()] if (d / "_films.txt").exists() else [], [], time.time()
+    for size, f in want:
+        while not (d / f).exists() or (d / f).stat().st_size != int(size):
+            if time.time() - t > 900:
+                return got, f"{f} stopped arriving; it is in {d} on the Mini"
+            time.sleep(0.5)
+        shutil.copy2(d / f, folder / f); got.append(folder / f)
+    note = (d / "_done.txt").read_text().strip()
+    if len(got) == len(want):
+        shutil.rmtree(d)
+    return got, "" if got else note
+
+
+def film_all(chosen, all_, folder, longest, no_mic, only_mic):
+    """chosen: cameras, microphones and phones. Each camera and microphone is its own rec-from; what fails does not stop the rest."""
+    folder.mkdir(parents=True, exist_ok=True)
+    phones, jobs, lock = [c for c in chosen if c["kind"] == "phone"], [], threading.Lock()
+    since = time.time()
+    slug = lambda s: re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")
+    for n, c in enumerate([c for c in chosen if c["kind"] != "phone"], 1):
+        cam = c["kind"] == "camera"
+        out = folder / f"{n}-{slug(c['name'])}{'-mini' if c['where'] == MINI else ''}{'.mp4' if cam else '.m4a'}"
+        mic = (None if no_mic else choose(all_, "microphone", only_mic, c["where"]) if only_mic else mic_for(all_, c, rme=False)) if cam else c      # the RME is a recording of its own here
+        cmd = [sys.executable, __file__, *([c["name"]] if cam else ["--only-sound"]), "--on", c["where"], *(["--mic", mic["name"]] if mic else ["--no-mic"]), "--seconds", str(longest), "--out", str(out)]
+        j = {"n": n, "name": c["name"], "where": c["where"], "file": out.name, "main": not cam and is_rme(c["name"]), "on": False, "began": None,
+             "p": subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True, env={**os.environ, "REC_FROM_CHILD": "1"})}
+
+        def listen(j=j):
+            for l in j["p"].stdout:
+                l = l.strip()
+                if l.startswith("began "):
+                    j["began"] = float(l[6:])
+                elif l.startswith("●"):
+                    note = re.search(r"\((no sound.+)\)", l)
+                    with lock:
+                        say(f"● {j['n']} {j['name']} ({j['where']}) is on" + (f", {note[1]}" if note else "")); j["on"] = True
+                elif l.startswith(("rec-from:", "!")):
+                    with lock:
+                        say(f"  ! {j['n']} {j['name']} ({j['where']}): {l.replace('rec-from: ', '')}")
+        j["t"] = threading.Thread(target=listen, daemon=True); j["t"].start(); jobs.append(j)
+    for p in phones:
+        say(f"  {p['name']} ({p['where']}): press record on the phone now")
+    try:
+        while any(j["p"].poll() is None and not j["on"] for j in jobs):
+            time.sleep(0.2)
+        if not phones and not any(j["on"] for j in jobs):
+            sys.exit("rec-from: nothing is filming")
+        say("● Everything that can film is filming. Ctrl-C when you are done.")
+        while any(j["p"].poll() is None for j in jobs) or (phones and not jobs):
+            time.sleep(0.3)
+    except KeyboardInterrupt:
+        pass
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    for j in jobs:
+        if j["p"].poll() is None:
+            j["p"].send_signal(signal.SIGINT)
+    say("· fetching the films ..." + (" Stop the phone now too." if phones else ""))
+    films, wait = [], 90
+    for j in jobs:
+        j["p"].wait(); j["t"].join(3)
+        if (folder / j["file"]).exists():
+            films.append({k: j[k] for k in ("name", "where", "file", "began", "main")})
+    got = []
+    if any(p["where"] == MINI for p in phones):
+        new, why = phones_of_mini(since - 3, folder, wait); got += new
+        if why:
+            say(f"  ! phone on the Mac Mini: {why}")
+    for p in (p for p in phones if p["where"] != MINI):
+        r = subprocess.run([str(HERE / "phone-films"), "--since", str(since - 3), "--id", p["id"], "--wait", str(wait), "--out", str(folder)], stdout=subprocess.PIPE, text=True)
+        got += [Path(l) for l in r.stdout.splitlines()]
+    for f in got:
+        long = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(f)], capture_output=True, text=True).stdout
+        films.append({"name": f.stem, "where": "phone", "file": f.name, "began": f.stat().st_mtime - float(long or 0), "main": False})
+    (folder / "films.json").write_text(json.dumps(films, indent=1, ensure_ascii=False))
+    if not films:
+        sys.exit("rec-from: there are no films")
+    return films
+
+
 def main():
     p = argparse.ArgumentParser(prog="rec-from", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("camera", nargs="?"); p.add_argument("--inputs", "--list", action="store_true"); p.add_argument("--json", action="store_true")
-    p.add_argument("--mic"); p.add_argument("--on", choices=["this Mac", MINI], help="when both computers have a camera of that name"); p.add_argument("--no-mic", action="store_true"); p.add_argument("--out"); p.add_argument("--seconds", type=int, default=1800)
+    p.add_argument("camera", nargs="*"); p.add_argument("--inputs", "--list", action="store_true"); p.add_argument("--json", action="store_true")
+    p.add_argument("--mic"); p.add_argument("--on", choices=["this Mac", MINI], help="when both computers have a camera of that name"); p.add_argument("--no-mic", action="store_true")
+    p.add_argument("--only-sound", action="store_true"); p.add_argument("--apart", action="store_true"); p.add_argument("--no-words", action="store_true"); p.add_argument("--out"); p.add_argument("--seconds", type=int, default=7200)
     a = p.parse_args()
     all_, age = inputs()
-    if a.inputs or not a.camera:
+    if a.inputs or not (a.camera or a.only_sound):
         if a.json:
             return print(json.dumps(all_, indent=1))
         for where in ("this Mac", MINI):
@@ -160,15 +309,45 @@ def main():
                 if i["where"] == where:
                     print(f"  {i['kind']:<11} {i['name']}")
         return
-    cam = choose(all_, "camera", a.camera, a.on)
-    if not cam:
-        sys.exit(f"rec-from: no camera called \"{a.camera}\". See: rec-from --inputs")
-    mic = None if a.no_mic else choose(all_, "microphone", a.mic, cam["where"])
-    if a.mic and not mic:
-        sys.exit(f"rec-from: no microphone called \"{a.mic}\" on {cam['where']}. Camera and microphone must be on the same computer, or sound and picture drift apart.")
-    out = Path(a.out or f"{time.strftime('%Y-%m-%d-%H-%M-%S')}.mp4").expanduser().resolve()
-    say(f"  camera      {cam['name']} ({cam['where']})\n  microphone  {mic['name'] if mic else 'none'}")
-    (film_mini if cam["where"] == MINI else film_here)(cam, mic, out, a.seconds)
+    every = a.camera == ["all"]
+    found = [i for i in all_ if i["kind"] == "camera"] if every else []
+    if not every:
+        for w in [w.strip() for x in a.camera for w in x.split(",") if w.strip()]:
+            c = choose(all_, "phone", w if w.lower() != "phone" else None, a.on) if "phone" in w.lower() else choose(all_, "camera", w, a.on) or choose(all_, "phone", w, a.on)
+            if not c:
+                sys.exit(f"rec-from: no camera called \"{w}\". See: rec-from --inputs")
+            if c not in found:
+                found.append(c)
+    if every or len(found) > 1 or any(c["kind"] == "phone" for c in found):
+        used = {(c["where"], m["name"]) for c in found if c["kind"] == "camera" for m in [mic_for(all_, c, rme=False)] if m}
+        if not a.no_mic and not a.mic:
+            found += [i for i in all_ if i["kind"] == "microphone" and (i["where"], i["name"]) not in used and (every or is_rme(i["name"]))]
+        if every:
+            found += [i for i in all_ if i["kind"] == "phone"]
+        out = Path(a.out or f"{time.strftime('%Y-%m-%d-%H-%M-%S')}-films").expanduser().resolve()
+        folder = out.with_suffix("") if out.suffix in (".mp4", ".mov") else out
+        film_all(found, all_, folder, a.seconds, a.no_mic, a.mic)
+        if a.apart:
+            return print(folder)
+        say("· lining them up ...")
+        r = subprocess.run([str(HERE / "rec-together"), str(folder), *(["--no-words"] if a.no_words else [])], stdout=subprocess.PIPE, text=True)
+        if r.returncode:
+            sys.exit(f"rec-from: the films are safe in {folder}, but they could not be put together. Try again: rec-together {folder}")
+        last = Path(r.stdout.strip().splitlines()[-1])
+        if folder != out and last.suffix == ".mp4":
+            out.unlink(missing_ok=True); os.link(last, out)
+            if (folder / "together.srt").exists():
+                shutil.copyfile(folder / "together.srt", out.with_suffix(".srt"))
+            last = out
+        return print(last)
+    cam = None if a.only_sound else found[0]
+    where = a.on or (cam["where"] if cam else None)
+    mic = None if a.no_mic else choose(all_, "microphone", a.mic, where) if a.mic or not cam else mic_for(all_, cam)
+    if (a.mic or not cam) and not mic:
+        sys.exit(f"rec-from: no microphone called \"{a.mic}\" on {where}. For one film, camera and microphone must be on the same computer.")
+    out = Path(a.out or f"{time.strftime('%Y-%m-%d-%H-%M-%S')}.{'mp4' if cam else 'm4a'}").expanduser().resolve()
+    say(f"  camera      {cam['name'] + ' (' + cam['where'] + ')' if cam else 'none'}\n  microphone  {mic['name'] if mic else 'none'}")
+    (film_mini if (cam or mic)["where"] == MINI else film_here)(cam, mic, out, a.seconds)
     print(out)
 
 

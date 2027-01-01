@@ -74,6 +74,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - [Post-process a screen recording's audio (split / flatten)](#rec-audio) — `rec-audio.feature`
 - [Any camera and any microphone, wherever it is](#rec-from) — `rec-from.feature`
 - [Subtitle a screen recording (.srt sidecar + burn-in)](#rec-subtitle) — `rec-subtitle.feature`
+- [It is not good luck any more](#rec-together) — `rec-together.feature`
 - [Two presses of the same key always get the shell back](#recburn-abort) — `recburn-abort.feature`
 - [Trigger recburn from anywhere through one seam, and hand off a typed result](#recburn-automation-surfaces) — `recburn-automation-surfaces.feature`
 - [Deliver a recording at a normal listening level, measured not guessed](#recburn-loudness) — `recburn-loudness.feature`
@@ -1530,16 +1531,19 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 
 `features/rec-from.feature` · [session](rec-from.session.md)
 
-**Behaviour (6 scenarios):**
+**Behaviour (9 scenarios):**
 
 - see what there is — `@built`
 - film on the Mac Mini from here — `@sim-verified`
 - the Mini's watchdog does not cut a talk in half — `@sim-verified`
 - what goes wrong is said — `@sim-verified`
+- everything at once — `@sim-verified`
+- a phone on a cable, here or at the Mini — `@built @untested`
+- an RME interface is the sound of the finished film — `@built @untested`
 - film with a camera on this Mac — `@built @untested`
 - camera and microphone must be on the same computer
 
-**Grade:** @built ×2 · @sim-verified ×3 · @untested ×1
+**Grade:** @built ×4 · @sim-verified ×4 · @untested ×3
 
 
 <a id="rec-subtitle"></a>
@@ -1573,6 +1577,21 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 **Grade:** @built ×5 · @hw-verified ×13
 
 **Commits:** `4725ebc` (srt + burn-in), 1705700 (--mini Mini routing + one-command --burn chain).
+
+
+<a id="rec-together"></a>
+## It is not good luck any more
+
+`features/rec-together.feature`
+
+**Behaviour (4 scenarios):**
+
+- every film begins at the same moment — `@sim-verified`
+- what did not hear the same thing is not forced — `@sim-verified`
+- one film — `@sim-verified`
+- ffmpeg's own sound encoder is not used
+
+**Grade:** @sim-verified ×3
 
 
 <a id="recburn-abort"></a>

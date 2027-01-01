@@ -1,0 +1,324 @@
+#!/usr/bin/env python3
+# FEATURE-CARD >> features/rec-together.feature
+"""rec-together — many films of one moment, lined up by their sound, and one film cut from them.
+
+  rec-together FOLDER                     what rec-from filmed (or any folder of films)
+  rec-together a.mp4 b.mov phone.mov      any films, from any camera or phone
+      --out FOLDER    --sound 2 (whose sound; otherwise the clearest)    --no-cut (only line them up)
+
+Gives  lined-up/1-….mp4, 2-….mp4 …   every film whole, all beginning at the same moment (black until a camera had begun)
+       together.mp4                  one film: changes camera where the talking pauses; the same sound all through
+       together.srt                  the words. "Camera two." said on its own changes to it and stays; "All cameras." lets go.
+The films it is given are never changed.
+"""
+import argparse, json, os, re, shutil, subprocess, sys, tempfile, time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+RATE, FPS, W, H = 8000, 30, 1920, 1080
+SHORTEST, LONGEST = 5.0, 14.0            # seconds on one camera
+KINDS = (".mp4", ".mov", ".m4v", ".mkv", ".3gp", ".m4a", ".wav")
+say = lambda *a: print(*a, file=sys.stderr, flush=True)
+
+
+def ff(*a):
+    r = subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-v", "error", "-y", *map(str, a)], capture_output=True)
+    if r.returncode:
+        raise RuntimeError("ffmpeg: " + r.stderr.decode(errors="replace")[-600:])
+    return r.stdout
+
+
+def look(path):
+    j = json.loads(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type:stream_disposition=attached_pic:format=duration", "-of", "json", str(path)], capture_output=True, text=True).stdout or "{}")
+    kinds = [s["codec_type"] for s in j.get("streams", []) if not s.get("disposition", {}).get("attached_pic")]
+    return float(j.get("format", {}).get("duration", 0)), "video" in kinds, "audio" in kinds
+
+
+def sound(path):
+    return np.frombuffer(ff("-i", path, "-map", "0:a:0", "-af", "aresample=async=1:first_pts=0", "-ac", 1, "-ar", RATE, "-f", "f32le", "-"), np.float32)
+
+
+def cross(a, b, lo=150, hi=3400, rate=RATE, whiten=True):
+    """correlation c[k]: b delayed by k fits a. Negative k at the end."""
+    n = 1 << int(np.ceil(np.log2(len(a) + len(b))))
+    x = np.fft.rfft(a, n) * np.conj(np.fft.rfft(b, n))
+    if whiten:
+        x /= np.abs(x) + 1e-9
+        f = np.fft.rfftfreq(n, 1 / rate); x[(f < lo) | (f > hi)] = 0
+    return np.fft.irfft(x, n)
+
+
+def rises(x):
+    """How the loudness goes up and down, 100 times a second: the same in every microphone, near or far."""
+    n = RATE // 100
+    e = np.log(np.sqrt(np.mean(x[:len(x) // n * n].reshape(-1, n) ** 2, axis=1)) + 1e-5)
+    d = np.diff(e, prepend=e[:1])
+    return ((d - d.mean()) / (d.std() + 1e-9)).astype(np.float32)
+
+
+def place(ref, x):
+    """(speed, start, sure): what is at t in x is at t*speed + start in ref. None when they do not hear the same thing."""
+    if len(ref) < RATE * 3 or len(x) < RATE * 3:
+        return None
+    c = cross(rises(ref), rises(x), whiten=False)
+    best = None
+    near = c.copy()
+    for _ in range(6):                                    # the six likeliest fits, each tried on the sound itself
+        k = int(np.argmax(near)); near[max(0, k - 20):k + 21] = -np.inf
+        rough = (k if k < len(c) // 2 else k - len(c)) / 100
+        a, b = max(0, -rough), min(len(x) / RATE, len(ref) / RATE - rough)
+        if b - a < 3:
+            continue
+        size = min(12.0, b - a)
+        hits = []
+        for t in np.linspace(a, b - size, max(1, min(9, int((b - a) / size) + 1))):
+            piece = x[int(t * RATE):int((t + size) * RATE)]
+            r0 = int((t + rough - 0.6) * RATE); r = ref[max(0, r0):int((t + rough + size + 0.6) * RATE)]
+            if len(piece) < RATE or len(r) < RATE or piece.std() < 1e-5 or r.std() < 1e-5:
+                continue
+            g = cross(r, piece); m = int(1.3 * RATE)
+            g = np.concatenate([g[-m:], g[:m]])
+            j = int(np.argmax(g)); z = g[j] / (g.std() + 1e-12)
+            if z > 9:
+                hits.append((t + size / 2, (j - m + max(0, r0)) / RATE - t, z))
+        if not hits:
+            continue
+        h = np.array(hits); mid = np.median(h[:, 1]); h = h[np.abs(h[:, 1] - mid) < 0.15]
+        score = h[:, 2].sum()
+        if len(h) >= max(1, len(hits) * 0.5) and (not best or score > best[0]):
+            best = (score, h)
+    if not best:
+        return None
+    h = best[1]
+    slope = np.polyfit(h[:, 0], h[:, 1], 1)[0] if len(h) >= 4 and np.ptp(h[:, 0]) > 60 else 0.0
+    if abs(slope) > 5e-4:                                # no clock is that wrong
+        slope = 0.0
+    start = float(np.median(h[:, 1] - slope * h[:, 0]))
+    return 1 + slope, start, float(np.median(h[:, 2]))
+
+
+def line_up(films):
+    """Gives every film 'speed' and 'start' on one clock whose zero is the first beginning, and 'by': sound, clock or guess."""
+    heard = sorted((f for f in films if f["heard"] is not None), key=lambda f: -len(f["heard"]))
+    for f in films:
+        f["by"] = ""
+    if heard:
+        heard[0].update(speed=1.0, start=0.0, by="sound")
+    todo, again = heard[1:], True
+    while todo and again:
+        again = False
+        for f in list(todo):
+            fits = []
+            for g in (g for g in heard if g["by"] == "sound"):
+                p = place(g["heard"], f["heard"])
+                if p:
+                    fits.append((p[2], p[0] * g["speed"], p[1] * g["speed"] + g["start"]))
+            if fits:
+                _, f["speed"], f["start"] = max(fits); f["by"] = "sound"; todo.remove(f); again = True
+    known = next((f for f in films if f["by"] == "sound" and f.get("began")), None)
+    for f in films:
+        if f["by"]:
+            continue
+        f["speed"] = 1.0
+        if known and f.get("began"):
+            f.update(start=known["start"] + f["began"] - known["began"], by="clock")
+        elif not heard and f.get("began"):
+            f.update(start=f["began"], by="clock")
+        else:
+            f.update(start=min((g["start"] for g in films if g["by"]), default=0.0), by="guess")
+    zero = min(f["start"] for f in films)
+    for f in films:
+        f["start"] -= zero; f["end"] = f["start"] + f["seconds"] * f["speed"]
+        f["alone"] = len(films) > 1 and f["by"] == "sound" and sum(g["by"] == "sound" for g in films) == 1
+
+
+def level(x):
+    n = RATE // 50
+    return 20 * np.log10(np.sqrt(np.mean(x[:len(x) // n * n].reshape(-1, n) ** 2, axis=1)) + 1e-6)
+
+
+def clearest(films):
+    """The sound with the most distance between talking and silence, among those that are there nearly all the time."""
+    have = [f for f in films if f["heard"] is not None]
+    longest = max((f["seconds"] for f in have), default=0)
+
+    def clear(f):
+        l = level(f["heard"])
+        if not len(l) or np.percentile(l, 95) < -65:
+            return -1
+        clipped = float(np.mean(np.abs(f["heard"]) > 0.985))
+        return np.percentile(l, 95) - np.percentile(l, 10) - 400 * clipped
+    enough = [f for f in have if f["seconds"] >= longest * 0.85]
+    chosen = next((f for f in enough if f.get("main") and clear(f) > 6), None)       # a real microphone on an interface goes first, unless it is silent
+    return chosen or max(enough, key=clear, default=None)
+
+
+def pauses(x):
+    l = level(x)
+    if len(l) < 50:
+        return []
+    l = np.convolve(l, np.ones(5) / 5, "same")
+    quiet = l < np.percentile(l, 10) + 0.35 * (np.percentile(l, 95) - np.percentile(l, 10))
+    edge = np.flatnonzero(np.diff(np.concatenate([[0], quiet.astype(int), [0]])))
+    return [(a + b) / 2 / 50 for a, b in zip(edge[::2], edge[1::2]) if b - a >= 15]
+
+
+NUMBERS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
+           "to": 2, "too": 2, "for": 4}         # as Whisper hears them; only when it is the whole phrase
+
+
+def orders(srt):
+    """[(when, camera or 0)]. Only when it is the whole sentence: "the camera two people hold" is not an order."""
+    found = []
+    for block in re.split(r"\n\s*\n", srt.strip()):
+        m = re.search(r"(\d+):(\d+):(\d+)[,.](\d+)\s*-->\s*(\d+):(\d+):(\d+)[,.](\d+)\s*\n(.+)", block, re.S)
+        if not m:
+            continue
+        n = [int(v) for v in m.groups()[:8]]
+        a, b = (n[i] * 3600 + n[i + 1] * 60 + n[i + 2] + n[i + 3] / 1000 for i in (0, 4))
+        text, at = " ".join(m[9].split()), 0
+        for s in re.split(r"(?<=[.!?,])\s+", text):
+            at += len(s) + 1
+            w = re.sub(r"[^a-z0-9 ]", "", s.lower()).strip()
+            o = re.fullmatch(r"(?:go to |switch to |now )?camera (?:number )?(\d|" + "|".join(NUMBERS) + ")", w)
+            if o or w in ("all cameras", "every camera"):
+                when = a + (b - a) * min(1, at / max(1, len(text)))
+                found.append((when, 0 if not o else int(NUMBERS.get(o[1], o[1]))))
+    return found
+
+
+def choose(cams, first, last, rests, told):
+    """[(from, to, camera)] from first to last. cams: [{n,start,end,by}]. A camera that was only placed by the clocks
+    is shown when it is asked for, or when nothing else was on: its lips would not fit the sound."""
+    told = [(t, n) for t, n in told if n == 0 or any(c["n"] == n for c in cams)]
+    t, out, seen = first, [], {}
+    while last - t > 1 / FPS:
+        here = [c for c in cams if c["start"] <= t + 0.02 and c["end"] > t + 0.1]
+        want = next((n for at, n in reversed(told) if at <= t + 0.02), 0)
+        pick = next((c for c in here if c["n"] == want), None)
+        if not pick and here:
+            now = out[-1][2] if out else None
+            pick = min(here, key=lambda c: (c.get("by", "sound") != "sound", c["end"] < min(last, t + SHORTEST), c["n"] == now, seen.get(c["n"], -1), c["n"]))   # the one not seen for longest
+        stops = [x for x, _ in told if x > t + 0.05] + [pick["end"] if pick else min((c["start"] for c in cams if c["start"] > t), default=last)]
+        stop = min([last] + stops)
+        end = next((p for p in rests if t + SHORTEST <= p <= t + LONGEST), t + LONGEST)
+        end = stop if end > stop - 1.5 else end                              # no scraps before a change that must come
+        n = pick["n"] if pick else None
+        if n is not None:
+            seen[n] = len(out)
+        if out and out[-1][2] == n:
+            out[-1] = (out[-1][0], end, n)
+        else:
+            out.append((t, end, n))
+        t = end
+    return out
+
+
+def whole(f, to):
+    """This film on the common clock. Near 1 a changed speed cannot be heard; it is what the two clocks differ."""
+    d, v = f["start"], f["speed"]
+    bent = abs(v - 1) * f["seconds"] > 0.02
+    pic = ["-vf", f"setpts=PTS{f'*{v:.9f}' if bent else ''},scale='min(1920,iw)':'min(1920,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1,fps={FPS}:start_time=0,tpad=start_duration={d:.4f}:color=black",
+           "-c:v", "libx264", "-preset", "veryfast", "-crf", 17, "-g", FPS, "-pix_fmt", "yuv420p"] if f["video"] else []
+    snd = ["-af", f"aresample=48000:async=1:first_pts=0{f',atempo={1 / v:.9f}' if bent else ''},adelay={d * 1000:.1f}:all=1", "-c:a", "aac_at", "-b:a", "192k"] if f["audio"] else []
+    maps = (["-map", "0:v:0"] if f["video"] else []) + (["-map", "0:a:0"] if f["audio"] else [])
+    ff("-i", f["path"], *maps, *pic, *snd, "-movflags", "+faststart", to)
+
+
+def together(films, mic, folder, srt, out):
+    cams = [f for f in films if f["video"]]
+    first = max(mic["start"] if mic else 0, min(c["start"] for c in cams))
+    last = min(mic["end"] if mic else 1e9, max(c["end"] for c in cams))
+    first = np.ceil(first * FPS) / FPS
+    rests = [p * mic["speed"] + mic["start"] for p in pauses(mic["heard"])] if mic else []
+    plan = choose(cams, float(first), last, rests, [(t + first, n) for t, n in orders(srt)])
+    with tempfile.TemporaryDirectory(dir=folder) as tmp:
+        tmp, jobs, at = Path(tmp), [], 0
+        for i, (a, b, n) in enumerate(plan):
+            k0, k1 = at, round((b - first) * FPS); at = k1           # whole frames, counted from the start: nothing drifts
+            if k1 > k0:
+                jobs.append((tmp / f"{i:04}.mp4", first + k0 / FPS, k1 - k0, n))
+
+        def piece(j):
+            to, a, frames, n = j
+            fit = f"scale={W}:{H}:force_original_aspect_ratio=decrease:force_divisible_by=2,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:color=0x080c12,setsar=1,fps={FPS},tpad=stop=-1:stop_mode=clone"
+            src = ["-ss", f"{a:.4f}", "-i", next(c["lined"] for c in cams if c["n"] == n)] if n else ["-f", "lavfi", "-i", f"color=0x080c12:s={W}x{H}:r={FPS}"]
+            ff(*src, "-an", "-vf", fit, "-frames:v", frames, "-c:v", "libx264", "-preset", "veryfast", "-crf", 18, "-pix_fmt", "yuv420p", to)
+        with ThreadPoolExecutor(3) as ex:
+            list(ex.map(piece, jobs))
+        (tmp / "list.txt").write_text("".join(f"file '{j[0]}'\n" for j in jobs))
+        ff("-f", "concat", "-safe", 0, "-i", tmp / "list.txt", *(["-i", folder / "sound.m4a"] if mic else []), "-map", "0:v", *(["-map", "1:a"] if mic else []),
+           "-c", "copy", "-movflags", "+faststart", out)
+    return [(round(a - float(first), 2), round(b - float(first), 2), n) for a, b, n in plan]
+
+
+def main():
+    p = argparse.ArgumentParser(prog="rec-together", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("films", nargs="+"); p.add_argument("--out"); p.add_argument("--sound", type=int); p.add_argument("--no-cut", action="store_true"); p.add_argument("--no-words", action="store_true")
+    a = p.parse_args()
+    src = [Path(f).expanduser().resolve() for f in a.films]
+    known, paths = {}, []
+    for s in src:
+        if s.is_dir():
+            if (s / "films.json").exists():
+                known.update({str((s / f["file"]).resolve()): f for f in json.loads((s / "films.json").read_text())})
+            paths += sorted(f for f in s.iterdir() if f.suffix.lower() in KINDS and not f.name.startswith((".", "together", "sound.")))
+        elif s.is_file():
+            paths.append(s)
+        else:
+            sys.exit(f"rec-together: there is no {s}")
+    folder = Path(a.out).expanduser().resolve() if a.out else src[0] if src[0].is_dir() else src[0].parent / (src[0].stem + "-together")
+    folder.mkdir(parents=True, exist_ok=True)
+    with ThreadPoolExecutor(4) as ex:
+        seen = list(ex.map(look, paths))
+        films = [{"path": f, "name": known.get(str(f), {}).get("name") or f.stem, "began": known.get(str(f), {}).get("began"), "main": known.get(str(f), {}).get("main"), "seconds": s, "video": v, "audio": u}
+                 for f, (s, v, u) in zip(paths, seen) if s > 0.5 and (v or u)]
+        if not films:
+            sys.exit("rec-together: no films there")
+        for f, x in zip(films, ex.map(lambda f: sound(f["path"]) if f["audio"] else None, films)):
+            f["heard"] = x if x is not None and len(x) and np.abs(x).max() > 1e-4 else None
+    films.sort(key=lambda f: not f["video"])              # cameras first, so that "camera two" is the second camera
+    for n, f in enumerate(films, 1):
+        f["n"] = n
+    line_up(films)
+    for f in films:
+        how = {"sound": "by its sound", "clock": "by the clocks only, so up to a second or two wrong; kept out of the cut film unless you ask for it", "guess": "NOT lined up: it heard nothing the others heard, and has no clock"}[f["by"]]
+        if f["alone"]:
+            how = "the others are placed against it, but heard nothing in common with it"
+        say(f"  {f['n']} {f['name']}: begins at {f['start']:.2f} s, {how}")
+    lined = folder / "lined-up"; lined.mkdir(exist_ok=True)
+    for f in films:
+        f["lined"] = lined / f"{f['n']}-{re.sub(r'^[0-9]+-', '', re.sub(r'[^a-z0-9]+', '-', f['name'].lower()).strip('-')) or 'film'}{'.mp4' if f['video'] else '.m4a'}"
+    with ThreadPoolExecutor(2) as ex:
+        list(ex.map(lambda f: whole(f, f["lined"]), films))
+    say(f"  ✓ every film whole, beginning at the same moment: {lined}")
+    cams = [f for f in films if f["video"]]
+    plan, mic = [], next((f for f in films if f["n"] == a.sound and f["heard"] is not None), None) if a.sound else clearest(films)
+    if cams and not a.no_cut:
+        srt = ""
+        if mic:
+            first = np.ceil(max(mic["start"], min(c["start"] for c in cams)) * FPS) / FPS
+            last = min(mic["end"], max(c["end"] for c in cams))
+            if last - first < 1:
+                sys.exit("rec-together: the clearest sound and the cameras were not on at the same time. Choose another with --sound")
+            ff("-ss", f"{first:.4f}", "-i", mic["lined"], "-t", f"{last - first:.4f}", "-vn", "-af", "loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000", "-c:a", "aac_at", "-b:a", "192k", folder / "sound.m4a")
+            say(f"  ✓ sound: {mic['n']} {mic['name']}")
+            if not a.no_words:
+                r = subprocess.run([str(HERE / "rec-subtitle"), str(folder / "sound.m4a")], capture_output=True, text=True)
+                s = folder / "sound.srt"
+                if s.exists():
+                    srt = s.read_text(encoding="utf-8"); s.replace(folder / "together.srt")
+                else:
+                    say("  ! the words could not be written down; cameras change at pauses only. " + (r.stderr or r.stdout).strip()[-160:])
+        plan = together(films, mic, folder, srt, folder / "together.mp4")
+        (folder / "sound.m4a").unlink(missing_ok=True)
+        say(f"  ✓ one film, {len(plan)} shot{'s' * (len(plan) != 1)}")
+    (folder / "together.json").write_text(json.dumps({"films": [{k: (str(f[k]) if isinstance(f[k], Path) else f[k]) for k in ("n", "name", "path", "lined", "start", "speed", "seconds", "by")} for f in films],
+                                                      "sound": mic["n"] if mic else None, "shots": plan}, indent=1, ensure_ascii=False))
+    print(folder / "together.mp4" if plan else lined)
+
+
+if __name__ == "__main__":
+    main()

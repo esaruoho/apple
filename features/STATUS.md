@@ -76,8 +76,9 @@
 | notes-variants | 8 | ✗ | — | — | @built @sim-verified @todo @untested |
 | obsidian-process | 3 | ✗ | — | ✓ | @built @hw-verified @untested |
 | rec-audio | 4 | ✗ | — | ✓ | @hw-verified |
-| rec-from | 6 | ✗ | — | — | @built @note @sim-verified @untested |
+| rec-from | 9 | ✗ | — | — | @built @note @sim-verified @untested |
 | rec-subtitle | 18 | ✗ | — | ✓ | @built @hw-verified |
+| rec-together | 4 | ✗ | — | — | @note @sim-verified |
 | recburn-abort | 9 | ✗ | — | ✓ | @built @hw-verified @note |
 | recburn-automation-surfaces | 14 | ✗ | — | ✓ | @built @hw-verified @note |
 | recburn-loudness | 9 | ✗ | — | ✓ | @hw-verified @note |
@@ -112,7 +113,7 @@
 | xcode-skills | 10 | ✗ | — | ✓ | @built @designed @hw-verified @sim-verified @todo @untested |
 
 ## Tally (computed)
-- Cards: 100
+- Cards: 101
 - Build-verified: 9
 - Runtime-verified: 12 full + 5 partial
 - **Hardware-verified: 52**  ·  hardware-untested: 0
