@@ -24,6 +24,10 @@ import Observation
     var deckFiles: [String] = []
     /// A name for each of those pictures when they are not one set (8-bit rooms); else empty.
     var deckTitles: [String] = []
+    /// The running order being walked through, as shown in the corner ("demo", step 2 of 5), or nil.
+    var programme: String? = nil
+    var programmeStep = 0
+    var programmeSteps = 0
     /// Why a picture could not be made, shown under the prompt.
     var pictureProblem: String? = nil
     /// Names of the SayTV apps on Apple TVs this Mac is drawing on.

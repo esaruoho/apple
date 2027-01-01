@@ -1769,7 +1769,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 
 `features/saytv.feature` · [session](saytv.session.md)
 
-**Behaviour (43 scenarios):**
+**Behaviour (44 scenarios):**
 
 - one command puts SayTV on the Apple TV — `@built @hw-verified`
 - `saytv off` takes it off the TV — `@built @hw-verified`
@@ -1799,7 +1799,8 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - SayTV shows the 8-bit rooms convey has made: "8 bit keelynet", or "8 bit" for all of them — `@built`
 - "make an 8 bit of rain falling on earth" has convey 8bit draw a new room and shows it — `@built`
 - 8-bit rooms are asked for by a real voice ("8-bit" as the recogniser writes it was only typed and sent) — `@built @untested`
-- one sitting mixes boards, story scenes and drawn pictures in a saved order (a programme) — `@todo`
+- a programme is a saved running order of boards, 8-bit rooms, story scenes, pictures and shapes — `@built`
+- a programme is started, walked and added to by a real voice (only sent as words so far) — `@built @untested`
 - the story is steered by a real voice, and plays smoothly on an Apple TV over AirPlay — `@built @untested`
 - the story's captions in Finnish (only the "say this word" prompts are bilingual) — `@todo`
 - scrolling the story by hand tells SayTV which scene is on (now "next" counts from the last spoken scene) — `@todo`
@@ -1815,7 +1816,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - SayTV on the iPhone, as a Shortcut that asks PCC by itself (no Mac, no Mini) — `@built @untested`
 - a real SayTV iPhone app over TestFlight — `@todo`
 
-**Grade:** @built ×35 · @hw-verified ×13 · @sim-verified ×11 · @todo ×8 · @untested ×9
+**Grade:** @built ×37 · @hw-verified ×13 · @sim-verified ×11 · @todo ×7 · @untested ×10
 
 
 <a id="screen-audio-record"></a>

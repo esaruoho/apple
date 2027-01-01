@@ -203,6 +203,23 @@ func check(_ cond: Bool, _ name: String) {
         check(!eb.apply("8 bit rain") && eb.scene == 3 && !eb.applyOnce("make an 8 bit of first contact"), "8bit: its words are not read as story or page words")
         check(SayEightBit.slug("Tesla's coil!") == "tesla-s-coil" && SayEightBit.slug("") == "room", "8bit: file name for a new room")
 
+        // Programmes: a saved running order.
+        check(SayProgramme.ask("programme rain day") == .open("rain day"), "programme: \"programme rain day\" opens it")
+        check(SayProgramme.ask("avaa ohjelma sade") == .open("sade") && SayProgramme.ask("start the program called demo") == .open("demo"), "programme: Finnish, and fillers dropped")
+        check(SayProgramme.ask("add this to programme demo") == .add("demo") && SayProgramme.ask("lisää tämä ohjelmaan demo") == .add("demo"), "programme: \"add this to programme demo\"")
+        check(SayProgramme.ask("programme") == nil && SayProgramme.ask("red circle") == nil, "programme: no name, no programme")
+        check(SayProgramme.steps("# my show\nearth\n\n  boards zirbes gravity \n8 bit keelynet\n") == ["earth", "boards zirbes gravity", "8 bit keelynet"], "programme: lines are steps; blanks and # lines are not")
+        check(SayProgramme.turn("and next") == .next && SayProgramme.turn("takaisin") == .back && SayProgramme.turn("boards next door") == nil && SayProgramme.turn("red") == nil, "programme: turn words")
+        var pg = SayState()
+        check(SayProgramme.target(.next, at: 1, count: 4, state: pg) == 2 && SayProgramme.target(.back, at: 1, count: 4, state: pg) == 0, "programme: next and back move one step")
+        pg.deck = "zirbes-gravity"; pg.slides = 5; pg.slide = 3
+        check(SayProgramme.target(.next, at: 1, count: 4, state: pg) == nil && SayProgramme.target(.back, at: 1, count: 4, state: pg) == nil, "programme: inside a deck the pages turn first")
+        pg.slide = 4; check(SayProgramme.target(.next, at: 1, count: 4, state: pg) == 2, "programme: after the deck's last page, next is the next step")
+        pg.slide = 0; check(SayProgramme.target(.back, at: 1, count: 4, state: pg) == 0, "programme: before the deck's first page, back is the step before")
+        var pq = SayState(); pq.scene = 3
+        check(!pq.apply("programme rain day") && pq.scene == 3, "programme: its name is not read as story words")
+        check(SayStory.names.count == SayStory.sceneCount && SayStory.names.enumerated().allSatisfy { SayStory.words[$0.element] == $0.offset }, "programme: each scene has a word that opens it")
+
         print(failures == 0 ? "all passed" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)
     }

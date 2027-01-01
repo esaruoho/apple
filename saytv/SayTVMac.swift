@@ -18,6 +18,7 @@ final class SayTVMac {
     private let memory = SayTVMemory()
     private let decks = SayTVDecks()
     private let rooms = SayTVEightBit()
+    private let programmes = SayTVProgrammes()
     private var roomJob: Process?
     private var retryTimer: Timer?
 
@@ -56,16 +57,8 @@ final class SayTVMac {
         }
         model.typed = { [weak self] text in
             guard let self else { return }
-            if let ask = SayEightBit.ask(text) { self.eightBit(ask); return }
-            if let q = SayDeck.query(text) { self.openDeck(q); return }
-            if let prompt = SayState.typedPicture(text) {
-                self.log("typed “\(text)” → drawing “\(prompt)”")
-                self.draw(prompt)
-            } else {
-                self.log("typed “\(text)”")
-                self.model.hear(text)
-                self.model.once(text)
-            }
+            if self.programmeHears(text) != nil { return }
+            self.perform(text)
         }
         ear.onEvent = { [weak self] line in self?.log(line) }
         ear.patience = { SayState.wantsMore($0) ? 1.5 : 0.6 }     // "draw a …" gets time to finish
@@ -82,6 +75,7 @@ final class SayTVMac {
         ear.onUtterance = { [weak self] text, language in
             guard let self else { return true }
             meter.partial = ""
+            if let took = self.programmeHears(text) { return took }   // "programme demo", "add this to programme demo", its "next"
             var understood = self.model.hear(text)
             if self.model.once(text) { understood = true }         // "next", "takaisin", a stir: the story, or a deck's pages
             let room = SayEightBit.ask(text)
@@ -107,6 +101,94 @@ final class SayTVMac {
         let stamp = Date().formatted(date: .omitted, time: .standard)
         events.append("\(stamp)  \(line)")
         if events.count > 60 { events.removeFirst(events.count - 60) }
+    }
+
+    /// Do what a typed line (or a line of a programme) says: boards, a room, a scene, a shape, else a picture.
+    private func perform(_ text: String) {
+        if let ask = SayEightBit.ask(text) { eightBit(ask); return }
+        if let q = SayDeck.query(text) { openDeck(q); return }
+        if let prompt = SayState.typedPicture(text) {
+            log("typed “\(text)” → drawing “\(prompt)”")
+            draw(prompt)
+        } else {
+            log("typed “\(text)”")
+            model.hear(text)
+            model.once(text)
+        }
+    }
+
+    // MARK: programmes (SayTVProgramme.swift)
+
+    /// Nil when the words are not about a programme. Else whether they did something.
+    private func programmeHears(_ text: String) -> Bool? {
+        switch SayProgramme.ask(text) {
+        case .open(let said):
+            guard let found = programmes.find(said) else {
+                log("no programme fits “\(said)” (there are: \(programmes.names.joined(separator: ", ")))")
+                return false
+            }
+            programmes.running = found
+            log("programme “\(found.name)”: \(found.steps.count) steps")
+            step(to: 0)
+            return true
+        case .add(let said):
+            guard let line = currentLine() else { log("programme: nothing on the screen to add"); return false }
+            guard let (name, count) = programmes.add(line, to: said) else { log("programme: could not write “\(said)”"); return false }
+            log("programme “\(name)”: step \(count) is now “\(line)”")
+            if programmes.running?.name == name { programmes.running = nil; showProgramme() }   // the file changed under it
+            return true
+        case nil: break
+        }
+        if SayState.words(text).contains(where: { SayState.clearWords.contains($0) }), programmes.running != nil {
+            programmes.running = nil                // "clear" ends the programme, and then clears as always
+            showProgramme()
+            return nil
+        }
+        guard let run = programmes.running, let turn = SayProgramme.turn(text),
+              let to = SayProgramme.target(turn, at: run.at, count: run.steps.count, state: model.state) else { return nil }
+        guard run.steps.indices.contains(to) else {
+            log("programme “\(run.name)”: that was the \(to < 0 ? "first" : "last") step")
+            return true
+        }
+        step(to: to)
+        return true
+    }
+
+    private func step(to: Int) {
+        guard var run = programmes.running, run.steps.indices.contains(to) else { return }
+        let backwards = to < (programmes.running?.at ?? 0)
+        run.at = to
+        programmes.running = run
+        showProgramme()
+        log("programme “\(run.name)” \(to + 1)/\(run.steps.count): \(run.steps[to])")
+        perform(run.steps[to])
+        if backwards, model.state.deck != nil, model.state.slides > 1 {   // walking back into a set: its last picture first
+            var s = model.state
+            s.slide = s.slides - 1
+            model.show(s)
+        }
+    }
+
+    private func showProgramme() {
+        model.programme = programmes.running?.name
+        model.programmeStep = programmes.running?.at ?? 0
+        model.programmeSteps = programmes.running?.steps.count ?? 0
+    }
+
+    /// What is on the screen, as a line that would bring it back. Nil for an empty screen or a wait.
+    private func currentLine() -> String? {
+        let s = model.state
+        if let deck = s.deck {
+            if model.deckTitles.indices.contains(s.slide), model.deckFiles.indices.contains(s.slide) {
+                return "8 bit " + SayTVEightBit.title(model.deckFiles[s.slide])
+            }
+            return "boards " + deck
+        }
+        if let scene = s.scene, SayStory.names.indices.contains(scene) { return SayStory.names[scene] }
+        if let picture = s.picture { return picture.hasPrefix("8-bit room: ") ? nil : "draw " + picture }
+        if s.flag != nil { return s.heard.isEmpty ? nil : s.heard }
+        if let shape = s.shape { return ([s.color.rawValue] + (s.color2.map { ["and", $0.rawValue] } ?? []) + [shape.rawValue]).joined(separator: " ") }
+        return nil
     }
 
     // MARK: decks (SayTVDecks.swift)
@@ -304,11 +386,18 @@ final class SayTVMac {
         guard let req = SayHTTP.parse(raw) else { return nil }
         switch req.path {
         case "/say":                               // "boards <name>" needs the Mac's files; the rest falls through
+            if let took = programmeHears(req.query["text"] ?? "") {
+                return SayHTTP.response(took ? model.state.json : "{\"error\":\"no programme fits that, or nothing to add\"}")
+            }
             if let ask = SayEightBit.ask(req.query["text"] ?? "") {
                 return SayHTTP.response(eightBit(ask) ? model.state.json : "{\"error\":\"no 8-bit room fits that; say make an 8 bit of it\"}")
             }
             guard let q = SayDeck.query(req.query["text"] ?? "") else { return nil }
             return SayHTTP.response(openDeck(q) ? model.state.json : "{\"error\":\"no boards fit that\"}")
+        case "/programmes":                        // the saved running orders, and the one that is on
+            var o = ["programmes": programmes.names.joined(separator: "\n")]
+            if let run = programmes.running { o["running"] = "\(run.name) \(run.at + 1)/\(run.steps.count): \(run.steps[run.at])" }
+            return SayHTTP.response(Self.json(o))
         case "/rooms":                             // which 8-bit rooms a name would find, best first
             let names = rooms.find(req.query["q"] ?? "").prefix(40).map(SayTVEightBit.title)
             return SayHTTP.response(Self.json(["rooms": names.joined(separator: "\n")]))

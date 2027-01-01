@@ -107,6 +107,8 @@ enum SayStory {
         "swirl": 9, "vortex": 9, "whirlpool": 9, "stir": 9, "spin": 9, "glass": 9,
         "pyörre": 9, "pyöritä": 9, "sekoita": 9, "lasi": 9,
     ]
+    /// One plain word for each scene, in order (what a programme writes down for "this scene").
+    static let names = ["earth", "atmosphere", "rain", "cloud", "lightning", "measured", "electricity", "veins", "drop", "swirl"]
     /// Words that mean a scene only while the story is on the screen (otherwise "Suomi" is a flag).
     static let insideWords: [String: Int] = ["finland": 5, "suomi": 5, "finnish": 5, "finish": 5, "suomessa": 5, "suomen": 5]
     static let stems: [(String, Int)] = [
@@ -160,6 +162,56 @@ enum SayDeck {
             scored.append((i, score - Double(n.count) * 0.01))     // of two equal fits, the shorter name
         }
         return scored.sorted { $0.1 > $1.1 }.map(\.0)
+    }
+}
+
+/// Programmes: a saved running order. Each line of the file is something you could say
+/// ("earth", "boards zirbes gravity", "8 bit keelynet", "draw a fox", "red star"); "next" and
+/// "back" walk through the lines. The files are read and written by the Mac (SayTVProgramme.swift).
+enum SayProgramme {
+    enum Ask: Equatable { case open(String), add(String) }
+    enum Turn { case next, back, first, last }
+
+    static let openWords: Set<String> = ["programme", "program", "programmes", "ohjelma", "ohjelman", "ohjelmaan", "ohjelmaa"]
+    static let addWords: Set<String> = ["add", "save", "remember", "put", "lisää", "tallenna", "muista", "pane"]
+    static let fillers: Set<String> = SayDeck.fillers.union(["called", "named", "as", "to", "this", "that", "it", "in", "into", "run", "start", "play",
+                                                             "nimeltä", "nimellä", "tämä", "tuo", "se", "aloita", "käynnistä"])
+
+    /// "programme demo" opens it; "add this to programme demo" puts what is on screen at its end.
+    static func ask(_ text: String) -> Ask? {
+        let w = SayState.words(text)
+        guard let i = w.lastIndex(where: { openWords.contains($0) }) else { return nil }
+        let name = w[(i + 1)...].filter { !fillers.contains($0) }.joined(separator: " ")
+        guard !name.isEmpty else { return nil }
+        return w[..<i].contains { addWords.contains($0) } ? .add(name) : .open(name)
+    }
+
+    /// The steps in a programme file: its lines, without blank ones and "#" comments.
+    static func steps(_ file: String) -> [String] {
+        file.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty && !$0.hasPrefix("#") }
+    }
+
+    /// "next" / "back" / "first" / "last" in a sentence that asks for nothing else.
+    static func turn(_ text: String) -> Turn? {
+        guard ask(text) == nil, SayEightBit.ask(text) == nil, SayDeck.query(text) == nil, !SayState.wantsMore(text) else { return nil }
+        for w in SayState.words(text).reversed() {
+            if SayStory.nextWords.contains(w) { return .next }
+            if SayStory.backWords.contains(w) { return .back }
+            if SayDeck.firstWords.contains(w) { return .first }
+            if SayDeck.lastWords.contains(w) { return .last }
+        }
+        return nil
+    }
+
+    /// Where a turn lands. Nil = not the programme's to take: the deck on screen still has pages that way.
+    static func target(_ turn: Turn, at: Int, count: Int, state: SayState) -> Int? {
+        let inDeck = state.deck != nil
+        switch turn {
+        case .next: return inDeck && state.slide + 1 < state.slides ? nil : at + 1
+        case .back: return inDeck && state.slide > 0 ? nil : at - 1
+        case .first: return inDeck && state.slides > 1 ? nil : 0
+        case .last: return inDeck && state.slides > 1 ? nil : count - 1
+        }
     }
 }
 
@@ -234,6 +286,7 @@ struct SayState: Equatable {
     @discardableResult
     mutating func apply(_ text: String) -> Bool {
         if SayDeck.query(text) != nil { return false }   // "boards tesla radio" names a deck; "radio" is not the story here
+        if SayProgramme.ask(text) != nil { return false } // "programme rain day" names a programme
         if SayEightBit.ask(text) != nil { return false } // "8 bit rain" names a pixel room, not the rain scene
         let words = SayState.words(text)
         var next = self
@@ -294,7 +347,7 @@ struct SayState: Equatable {
     /// glass. True when it did something.
     @discardableResult
     mutating func applyOnce(_ text: String) -> Bool {
-        guard !SayState.wantsMore(text), SayEightBit.ask(text) == nil, SayDeck.query(text) == nil else { return false }
+        guard !SayState.wantsMore(text), SayEightBit.ask(text) == nil, SayDeck.query(text) == nil, SayProgramme.ask(text) == nil else { return false }
         let w = SayState.words(text)
         if deck != nil {                       // turning the pages of a deck
             let turn = w.last { SayStory.nextWords.contains($0) || SayStory.backWords.contains($0) || SayDeck.firstWords.contains($0) || SayDeck.lastWords.contains($0) }

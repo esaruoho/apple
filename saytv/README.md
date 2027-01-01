@@ -77,6 +77,25 @@ The rooms are looked up all over `~/work` in the background (the first look take
 that the list in `SayTV/8bit-index.txt` is used and refreshed). `curl 'localhost:8765/rooms?q=tesla'` lists
 what a name would find. The app starts `convey` through a login shell, so it needs `convey` to work in Terminal.
 
+## Programmes
+
+A programme is a saved running order: boards, 8-bit rooms, story scenes, drawn pictures and shapes, one
+after the other. Say "programme demo" ("ohjelma demo") to start it. "next" and "back" walk through it. A set
+of boards turns its own pages first and hands over to the next step after its last page. The corner shows
+the name and "2 / 4". "clear" ends it.
+
+Build one by voice: put something on the screen and say "add this to programme demo" ("lisää tämä ohjelmaan
+demo"). Or write it: `~/Library/Application Support/SayTV/programmes/demo.txt`, one line per step, each line
+something you could say to SayTV (`#` starts a comment):
+
+    earth
+    boards zirbes-gravity
+    8 bit KeelyNET Databank
+    draw a fox in the snow
+    red star
+
+`saytv programmes` lists them and says which one is on.
+
 ## The story
 
 Say "earth" (or "maapallo") and the window becomes a story in ten scenes: the planet, its

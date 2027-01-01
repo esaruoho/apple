@@ -9,6 +9,8 @@
   saytv boards zirbes gravity   present a set of whiteboards by name; then: saytv next | back | first | last
   saytv 8bit keelynet      show the pixel rooms convey 8bit has made (no name: all of them, newest first)
   saytv make an 8bit of rain    have convey 8bit draw a new one (about half a minute; it goes through Gemini)
+  saytv programme demo     start a saved running order; then: saytv next | back (boards turn their own pages first)
+  saytv add this to programme demo   put what is on screen at the end of it · saytv programmes lists them
   saytv earth | rain | salama | next   the story "This is planet Earth": a scene word goes there
   saytv draw a red fox     generate a picture (or say "draw a red fox" / "piirrä kettu")
   saytv type kettu lumessa as if typed in the window: a shape, a flag, else a picture
@@ -309,6 +311,11 @@ def main():
         print("\n".join(names) if names else "No AirPlay receiver in sight.")
     elif cmd == "lang" and len(words) > 1:
         print(json.dumps(get(target(opts), "/lang?set=" + words[1][:2].lower())))
+    elif cmd == "programmes":
+        got = get(target(opts), "/programmes")
+        print(got.get("programmes") or "no programmes yet. Put something on the screen, then: saytv add this to programme demo")
+        if got.get("running"):
+            print("running: " + got["running"])
     elif cmd == "log":
         print("\n".join(get(target(opts), "/log").get("log", [])))
     elif cmd == "learn":

@@ -118,6 +118,20 @@ struct SayTVView: View {
                 TVBadge(names: model.tvNames, unit: unit)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                     .padding(unit * 0.035)
+                if let programme = model.programme {
+                    HStack(spacing: unit * 0.012) {
+                        Image(systemName: "list.number")
+                        Text(programme.replacingOccurrences(of: "-", with: " "))
+                        Text("\(model.programmeStep + 1) / \(model.programmeSteps)").monospacedDigit().foregroundStyle(Color(red: 1.0, green: 0.89, blue: 0.48))
+                    }
+                    .font(.system(size: unit * 0.022, weight: .medium, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.85))
+                    .padding(.vertical, unit * 0.01)
+                    .padding(.horizontal, unit * 0.02)
+                    .background(Capsule().fill(Color.black.opacity(0.6)))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    .padding(unit * 0.035)
+                }
                 if showHelp { SayTVHelp(unit: unit) }
             }
             .frame(width: geo.size.width, height: geo.size.height)

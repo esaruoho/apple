@@ -115,8 +115,17 @@ Feature: Press a button, say "circle", a circle appears on the living-room Apple
     And nothing is sent to Gemini unless "make" / "new" / "tee" / "uusi" is said
   @built @untested
   Scenario: 8-bit rooms are asked for by a real voice ("8-bit" as the recogniser writes it was only typed and sent)
-  @todo
-  Scenario: one sitting mixes boards, story scenes and drawn pictures in a saved order (a programme)
+  @built
+  Scenario: a programme is a saved running order of boards, 8-bit rooms, story scenes, pictures and shapes
+    # saytv/SayTVCore.swift (SayProgramme), saytv/SayTVProgramme.swift, saytv/SayTVMac.swift (programmeHears, step, currentLine)
+    # 2027-01-01: over /say, "add this to programme demo" after earth, a board set, an 8-bit room and a red star wrote
+    # four lines; "programme demo" then walked them with next / back, the five boards turning their own pages in between.
+    Given a text file in ~/Library/Application Support/SayTV/programmes, one line per step, each something you could say
+    When "programme demo" is said
+    Then "next" and "back" walk the steps, a set of boards turns its own pages first, and the corner shows "demo 2 / 4"
+    And "add this to programme demo" puts what is on screen at the end of it, and "clear" ends the programme
+  @built @untested
+  Scenario: a programme is started, walked and added to by a real voice (only sent as words so far)
   @built @untested
   Scenario: the story is steered by a real voice, and plays smoothly on an Apple TV over AirPlay
     # the same listening path as shapes, but no word was spoken to it and no TV was connected during the build

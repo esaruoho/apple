@@ -128,3 +128,12 @@ sometimes did nothing, sometimes fast, sometimes slow: make it fast and proper.
 - Checked over HTTP and in window snapshots, including one real room drawn by convey. Not spoken to.
 - Files: saytv/SayTVCore.swift, SayTVDecks.swift, SayTVMac.swift, SayTVModel.swift, SayTVView.swift,
   saytv-tests.swift, README.md, bin/saytv, wiki/entities/saytv.md, features/saytv.feature. Direct push, no PR.
+
+## 2027-01-01, later: programmes
+- Same transcript and resume line as "the story" above.
+- Claude had listed a saved running order as still not built. Esa: "build the unbuilt".
+- Built: `saytv/SayTVProgramme.swift`, `SayProgramme` in `SayTVCore.swift`, `programmeHears` / `step` /
+  `currentLine` in `SayTVMac.swift`, a corner badge, `/programmes`, `saytv programmes`, tests, readme, wiki, card.
+- Checked over HTTP and in a window snapshot. Not spoken to. A `demo` programme was left in place as an example.
+- Files: saytv/SayTVProgramme.swift, SayTVCore.swift, SayTVMac.swift, SayTVModel.swift, SayTVView.swift,
+  saytv-tests.swift, build.sh, README.md, bin/saytv, wiki/entities/saytv.md, features/saytv.feature. Direct push, no PR.
