@@ -18,6 +18,8 @@ Feature: Any camera and any microphone, wherever it is
     When I run "recburn --from insta360" and end it with Ctrl-C
     Then the film comes back here with picture and sound, and a copy stays on the Mini's archive drive
     # cite: bin/rec-from film_mini(); webcam-capture-worker.sh serve_rec_requests()
+    # 2027-01-01 20:30, the real Insta360 Link 2: 4 s without sound, began 8 s after asking, 1080p, back at once.
+    # Its microphone, and Ctrl-C against the real Mini, are not tried yet.
 
   @sim-verified
   Scenario: the Mini's watchdog does not cut a talk in half
