@@ -62,7 +62,7 @@ def film_here(cam, mic, out, longest):
     raw = out.with_name("." + out.stem + ".mkv")
     for rate in (["-framerate", "30"], []):
         p = subprocess.Popen(["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-f", "avfoundation", *rate, "-thread_queue_size", "1024", "-i", dev,
-                              "-t", str(longest), "-c:v", "h264_videotoolbox", "-b:v", "8M", "-pix_fmt", "yuv420p", *sound, "-flush_packets", "1", "-y", str(raw)],
+                              "-t", str(longest), "-vf", "scale='min(1920,iw)':-2", "-c:v", "h264_videotoolbox", "-b:v", "8M", "-pix_fmt", "yuv420p", *sound, "-flush_packets", "1", "-y", str(raw)],
                              start_new_session=True, stderr=subprocess.PIPE, text=True)
         t = time.time()
         while time.time() - t < 10 and p.poll() is None and not (raw.exists() and raw.stat().st_size > 20000):
@@ -148,7 +148,7 @@ def film_mini(cam, mic, out, longest, patience=60):
 def main():
     p = argparse.ArgumentParser(prog="rec-from", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("camera", nargs="?"); p.add_argument("--inputs", "--list", action="store_true"); p.add_argument("--json", action="store_true")
-    p.add_argument("--mic"); p.add_argument("--no-mic", action="store_true"); p.add_argument("--out"); p.add_argument("--seconds", type=int, default=1800)
+    p.add_argument("--mic"); p.add_argument("--on", choices=["this Mac", MINI], help="when both computers have a camera of that name"); p.add_argument("--no-mic", action="store_true"); p.add_argument("--out"); p.add_argument("--seconds", type=int, default=1800)
     a = p.parse_args()
     all_, age = inputs()
     if a.inputs or not a.camera:
@@ -160,7 +160,7 @@ def main():
                 if i["where"] == where:
                     print(f"  {i['kind']:<11} {i['name']}")
         return
-    cam = choose(all_, "camera", a.camera)
+    cam = choose(all_, "camera", a.camera, a.on)
     if not cam:
         sys.exit(f"rec-from: no camera called \"{a.camera}\". See: rec-from --inputs")
     mic = None if a.no_mic else choose(all_, "microphone", a.mic, cam["where"])
