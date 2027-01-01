@@ -15,6 +15,7 @@
                            sets and passages from the Xanadu archive; then saytv two opens find 2, saytv back returns.
                            saytv zoom into lloyd zirbes asks with words instead of a marked part.
                            saytv quote one reads a found quote whole, on its page; saytv next walks the ledger.
+                           saytv trail shows where you went today, as a tree (pages you open are kept in Xanadu).
                            saytv ask gemini lets Gemini read the marked part and choose the passages (goes to Google).
                            In the window: → ← turn pages and quotes, ↩ the page around a quote, esc closes.
   saytv earth | rain | salama | next   the story "This is planet Earth": a scene word goes there
@@ -319,6 +320,10 @@ def main():
         print("\n".join(names) if names else "No AirPlay receiver in sight.")
     elif cmd == "lang" and len(words) > 1:
         print(json.dumps(get(target(opts), "/lang?set=" + words[1][:2].lower())))
+    elif cmd == "trail":
+        got = get(target(opts), "/trail")
+        print(got.get("trail") or "nothing yet today. Open boards, mark a part, zoom, open a quote.")
+        print("\n" + got.get("file", ""))
     elif cmd == "programmes":
         got = get(target(opts), "/programmes")
         print(got.get("programmes") or "no programmes yet. Put something on the screen, then: saytv add this to programme demo")

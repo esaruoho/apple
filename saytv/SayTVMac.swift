@@ -184,6 +184,11 @@ final class SayTVMac {
         let run = zoomRun
         model.zoom = SayZoomFound(crop: SayTVZoom.crop(file, to: mark), text: words)      // the marked part is there at once
         log("zoom: " + (words.isEmpty ? (mark == nil ? "the whole board" : "the marked part") : "“\(words)”"))
+        var step: [String: Any] = ["deck": skip ?? "", "file": file, "picture": s.slide + 1]
+        if let mark { step["mark"] = [mark.minX, mark.minY, mark.width, mark.height].map { (Double($0) * 1000).rounded() / 1000 } }
+        if !words.isEmpty { step["words"] = words }
+        stepZoom = trail.add("zoom", from: stepBoards, step)
+        stepPassage = nil
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let crop = SayTVZoom.crop(file, to: mark)
             let text = words.isEmpty ? (crop.map(SayTVZoom.read) ?? "") : words
@@ -193,6 +198,7 @@ final class SayTVMac {
                 self.model.zoom?.text = text
                 self.model.zoom?.boards = self.decks.related(SayZoom.keywords(text), limit: 5, not: skip).map { .init(name: $0.name, pictures: $0.files.count) }
                 self.log("zoom read: “\(text.prefix(140))” → \(self.model.zoom?.boards.count ?? 0) boards")
+                if words.isEmpty, !text.isEmpty { self.trail.add("read", from: self.stepZoom, ["text": text]) }
                 if SayZoom.keywords(text).isEmpty { self.model.zoom?.busy = false; self.model.zoom?.problem = "No words could be read there."; return }
             }
             guard !SayZoom.keywords(text).isEmpty else { return }
@@ -201,7 +207,9 @@ final class SayTVMac {
                 guard let self, run == self.zoomRun, self.model.zoom != nil else { return }
                 self.model.zoom?.busy = false
                 switch result {
-                case .success(let quotes): self.model.zoom?.quotes = quotes; self.log("zoom: \(quotes.count) passages from the archive")
+                case .success(let quotes):
+                    self.model.zoom?.quotes = quotes; self.log("zoom: \(quotes.count) passages from the archive")
+                    if let first = quotes.first { self.trail.add("quote", from: self.stepZoom, ["anchor": first.id]) }
                 case .failure(let error): self.model.zoom?.problem = (error as? SayTVPainter.Unavailable)?.why ?? "The Xanadu archive could not be asked."
                 }
             }
@@ -212,7 +220,10 @@ final class SayTVMac {
     /// The next or the previous found quote, large.
     private func zoomStep(_ by: Int) {
         guard let zoom = model.zoom, !zoom.quotes.isEmpty else { return }
-        model.zoom?.at = max(0, min(zoom.quotes.count - 1, zoom.at + by))
+        let to = max(0, min(zoom.quotes.count - 1, zoom.at + by))
+        guard to != zoom.at else { return }
+        model.zoom?.at = to
+        trail.add("quote", from: stepZoom, ["anchor": zoom.quotes[to].id])
     }
 
     /// Let Gemini read the marked part and choose the passages. This is the one part of zoom that leaves the Mac.
@@ -229,6 +240,7 @@ final class SayTVMac {
                 switch result {
                 case .success(let got):
                     self.model.zoom?.about = got.about
+                    self.trail.add("gemini", from: self.stepZoom, ["about": got.about, "chose": got.quotes.map(\.id)])
                     if !got.quotes.isEmpty {        // Gemini's choices first, then the ones it passed over
                         let chosen = Set(got.quotes.map(\.id))
                         let rest = (self.model.zoom?.quotes ?? []).filter { !chosen.contains($0.id) }
@@ -249,8 +261,13 @@ final class SayTVMac {
     /// Show one passage of the archive whole (nil closes it): what is known at once, the page around it when Xanadu answers.
     private func openPassage(_ id: String?) {
         passageRun += 1
-        guard let id else { model.passage = nil; return }
+        guard let id else { model.passage = nil; stepPassage = nil; return }
         let run = passageRun
+        // The trail: a found quote opened is a branch of the marked part; a ledger step or a similar wording, of the page before.
+        let found = (model.zoom?.quotes ?? []).contains { $0.id == id }
+        let before = model.passage?.id
+        stepPassage = trail.add("passage", from: found ? (stepZoom ?? stepBoards) : (stepPassage ?? stepZoom ?? stepBoards), ["anchor": id])
+        keepInXanadu(id, by: found ? nil : before)
         var start = SayPassage(id: id)
         if let known = (model.zoom?.quotes ?? []).first(where: { $0.id == id }) ?? model.passage?.near.first(where: { $0.id == id }) {
             start.who = known.who; start.title = known.title; start.words = known.words
@@ -273,6 +290,23 @@ final class SayTVMac {
                     self.model.passage?.problem = (error as? SayTVPainter.Unavailable)?.why ?? "The Xanadu archive could not be asked."
                 }
             }
+        }
+    }
+
+    /// A page opened is handed to the Xanadu archive: into the journey's trail, with a remark on how it was reached.
+    private func keepInXanadu(_ id: String, by way: String?) {
+        let s = model.state, name = journey, step = stepPassage
+        let deck = (model.deckTitles.indices.contains(s.slide) ? model.deckTitles[s.slide] : s.deck) ?? ""
+        var note = "Reached in SayTV from the board “\(deck)”, picture \(s.slide + 1)"
+        if let text = model.zoom?.text, !text.isEmpty { note += ", marked part: “" + text.prefix(220) + (text.count > 220 ? "…" : "") + "”" }
+        if let way { note += ", by way of \(way)" }
+        note += "."
+        trail.keep(anchor: id, trail: name, note: note) { [weak self] kept, why in
+            guard let self else { return }
+            self.log(kept ? "Xanadu: \(id) kept in the trail “\(name)”" : "Xanadu: \(id) not kept (\(why))")
+            var line: [String: Any] = ["anchor": id, "trail": name]
+            if !kept { line["problem"] = why }
+            self.trail.add("xanadu", from: step, line)
         }
     }
 
@@ -349,8 +383,17 @@ final class SayTVMac {
     }
 
     /// Open the board set with this number on the zoom screen.
+    // MARK: the trail (SayTVTrail.swift)
+
+    private let trail = SayTVTrail()
+    /// The steps the screen stands on now: the board set, the marked part, the page.
+    private var stepBoards: Int?, stepZoom: Int?, stepPassage: Int?
+    /// The board set the journey started from: the name of its Xanadu trail.
+    private var journey: String { "SayTV · " + (cameFrom.first?.state.deck ?? model.state.deck ?? "boards") }
+
     /// Where zoom was left for a related board, so esc comes back to it.
-    private struct Place { let state: SayState; let files: [String]; let titles: [String]; let mark: CGRect?; let zoom: SayZoomFound?; let passage: SayPassage? }
+    private struct Place { let state: SayState; let files: [String]; let titles: [String]; let mark: CGRect?; let zoom: SayZoomFound?; let passage: SayPassage?
+                           let steps: (Int?, Int?, Int?) }
     private var cameFrom: [Place] = []
 
     /// Open a related board set. The other related sets follow it, so "next" keeps going through all
@@ -372,7 +415,10 @@ final class SayTVMac {
             titles += deck.files.map { _ in deck.name }
         }
         guard !files.isEmpty else { return false }
-        cameFrom.append(Place(state: model.state, files: model.deckFiles, titles: model.deckTitles, mark: model.selection, zoom: model.zoom, passage: model.passage))
+        cameFrom.append(Place(state: model.state, files: model.deckFiles, titles: model.deckTitles, mark: model.selection, zoom: model.zoom, passage: model.passage,
+                              steps: (stepBoards, stepZoom, stepPassage)))
+        stepBoards = trail.add("boards-from", from: stepPassage ?? stepZoom ?? stepBoards, ["sets": order.map(\.name)])
+        stepZoom = nil; stepPassage = nil
         log("zoom: opening \(order[0].name), then the other related sets (\(files.count) pictures); esc comes back")
         paintJob?.cancel()
         var s = SayState()
@@ -395,6 +441,7 @@ final class SayTVMac {
         model.selection = place.mark
         model.zoom = place.zoom
         model.passage = place.passage
+        (stepBoards, stepZoom, stepPassage) = place.steps
         log("back to " + (place.passage.map { "the passage " + $0.id } ?? "the zoom screen"))
         return true
     }
@@ -489,6 +536,8 @@ final class SayTVMac {
 
     private func show(_ deck: SayTVDecks.Deck, heard: String) {
         cameFrom = []
+        stepBoards = trail.add("boards", from: nil, ["deck": deck.name, "pictures": deck.files.count])
+        stepZoom = nil; stepPassage = nil
         paintJob?.cancel()
         var s = SayState()
         s.color = model.state.color
@@ -713,6 +762,8 @@ final class SayTVMac {
             return SayHTTP.response(Self.json(["text": z.text, "busy": "\(z.busy)", "problem": z.problem ?? "", "at": "\(z.at)", "about": z.about, "asking": "\(z.asking)",
                                                "boards": z.boards.map { "\($0.name) (\($0.pictures))" }.joined(separator: "\n"),
                                                "quotes": z.quotes.map { "\($0.id) \($0.who): \($0.words)" }.joined(separator: "\n")]))
+        case "/trail":                             // where you went today, as a tree
+            return SayHTTP.response(Self.json(["trail": SayTVTrail.tree(), "file": SayTVTrail.file().path]))
         case "/programmes":                        // the saved running orders, and the one that is on
             var o = ["programmes": programmes.names.joined(separator: "\n")]
             if let run = programmes.running { o["running"] = "\(run.name) \(run.at + 1)/\(run.steps.count): \(run.steps[run.at])" }

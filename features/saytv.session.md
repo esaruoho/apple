@@ -196,3 +196,15 @@ sometimes did nothing, sometimes fast, sometimes slow: make it fast and proper.
   belong to zoom while it is open, a close button is added. Tested with real keyboard events sent to the app
   (CGEvent to its pid): right, right, left, return, right, esc, esc walked quote 3, 2, page, next page, quote, board.
 - Files: saytv/SayTVZoom.swift, SayTVMac.swift, SayTVModel.swift, README.md. Direct push, no PR.
+
+## 2027-01-01, evening: related boards, passage boards, the trail
+- Esa's words, in order: "when i click on related board, it only shows the one ... and then, after clicking.. guess what.
+  esc stops working."; "i should be able to see the whittaker whiteboards that exist related to this segment ... continue
+  from here to additional whiteboards"; "the say tv should not be hitting text on top of the whiteboard. this is getting
+  to be the best board system i have had"; "what i want is for saytv to be recording these branches ... can we feed it
+  into xanaduspace then".
+- Found in the key log: a stray space in the typing line made the app give up arrows and esc.
+- Built: related sets open one after the other with esc back; whiteboards row on the passage page; board kept clear of
+  labels; a name alone opens boards when typed; SayTVTrail + trail_xanadu.py.
+- Files: saytv/SayTVTrail.swift, trail_xanadu.py, SayTVMac.swift, SayTVZoom.swift, SayTVDecks.swift, SayTVModel.swift,
+  SayTVCore.swift, saytv-tests.swift, build.sh, README.md, bin/saytv, features/saytv.feature. Direct push, no PR.

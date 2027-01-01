@@ -8,7 +8,7 @@
 set -e
 cd "$(dirname "$0")"
 SRC="SayTVCore.swift SayTVServer.swift SayTVModel.swift SayTVView.swift SayTVApp.swift ../shared/SupportHelp.swift"
-MACSRC="$SRC SayTVLearning.swift SayTVMac.swift SayTVStory.swift SayTVDecks.swift SayTVProgramme.swift SayTVZoom.swift ../shared/MarkdownAttributed.swift ../shared/ContinuousDictation.swift"
+MACSRC="$SRC SayTVLearning.swift SayTVMac.swift SayTVStory.swift SayTVDecks.swift SayTVProgramme.swift SayTVZoom.swift SayTVTrail.swift ../shared/MarkdownAttributed.swift ../shared/ContinuousDictation.swift"
 BUNDLE_ID="org.esaruoho.saytv"
 
 echo "==> Core tests..."
@@ -46,6 +46,7 @@ iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/SayTV.icns"
 # The stories SayTV can tell (web pages steered by voice, SayTVStory.swift), if any are here.
 [ -d stories ] && /bin/cp -R stories "$APP/Contents/Resources/stories"
 /bin/cp zoom_gemini.py "$APP/Contents/Resources/zoom_gemini.py"
+/bin/cp trail_xanadu.py "$APP/Contents/Resources/trail_xanadu.py"
 
 # A stable signature keeps the microphone / speech permissions across rebuilds (ad-hoc re-asks every time).
 ID="$(security find-identity -v -p codesigning | awk -F'"' '/Apple Development/ {print $2; exit}')"

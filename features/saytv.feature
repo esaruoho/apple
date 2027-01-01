@@ -152,6 +152,16 @@ Feature: Press a button, say "circle", a circle appears on the living-room Apple
     And the quotations always come from Xanadu word for word; Gemini only chooses, orders and says why, without labelling the claim
     And maths in a quote is readable (f₀, c²): shared/MarkdownAttributed.swift learned subscripts and superscripts
   @built
+  Scenario: SayTV records the branches and hands opened pages to Xanadu
+    # saytv/SayTVTrail.swift, saytv/trail_xanadu.py, saytv/SayTVMac.swift (stepBoards/stepZoom/stepPassage, keepInXanadu)
+    # 2027-01-01: Esa: "what i want is for saytv to be recording these branches, i.e., went from this image, to this
+    # segment, to this quote, to this area - that way we can xanadu-benefit this. can we feed it into xanaduspace then".
+    # Tried with real key events: boards zirbes → marked part → two quotes → page Maxwell-2815 → related boards.
+    # `saytv trail` printed the tree; Xanadu's lists.jsonl got the trail step and the remark, and passage() shows the remark.
+    Then every step is a line in the day's file with the step it came from, and `saytv trail` prints the tree
+    And a page opened joins the Xanadu trail "SayTV · <starting board set>" with a remark on the board and marked words that led to it
+    And nothing leaves this Mac, and the same step or remark is not written twice
+  @built
   Scenario: → and ← turn the page wherever "next" and "back" would; esc closes what is on top
     # saytv/SayTVMac.swift (watchKeys). 2027-01-01: checked through /key (same code path); the keys themselves were not pressed.
   @built @untested

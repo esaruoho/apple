@@ -1847,7 +1847,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 
 `features/saytv.feature` · [session](saytv.session.md)
 
-**Behaviour (50 scenarios):**
+**Behaviour (51 scenarios):**
 
 - one command puts SayTV on the Apple TV — `@built @hw-verified`
 - `saytv off` takes it off the TV — `@built @hw-verified`
@@ -1881,6 +1881,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - a found quote opens whole: its page, its sources, its neighbours (Xanadu passage + look) — `@built`
 - the globe in the story turns when it is dragged, and the typing line keeps the keyboard — `@built`
 - zoom shows the quotes one at a time, large, and Gemini can choose them in context — `@built`
+- SayTV records the branches and hands opened pages to Xanadu — `@built`
 - → and ← turn the page wherever "next" and "back" would; esc closes what is on top — `@built`
 - the part is marked by a real drag of the mouse (the frame was only set over /select), and "zoom" by a real voice — `@built @untested`
 - a programme is a saved running order of boards, 8-bit rooms, story scenes, pictures and shapes — `@built`
@@ -1900,7 +1901,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - SayTV on the iPhone, as a Shortcut that asks PCC by itself (no Mac, no Mini) — `@built @untested`
 - a real SayTV iPhone app over TestFlight — `@todo`
 
-**Grade:** @built ×43 · @hw-verified ×13 · @sim-verified ×11 · @todo ×7 · @untested ×11
+**Grade:** @built ×44 · @hw-verified ×13 · @sim-verified ×11 · @todo ×7 · @untested ×11
 
 
 <a id="screen-audio-record"></a>

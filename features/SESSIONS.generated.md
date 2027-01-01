@@ -100,7 +100,7 @@
 - Resume: `claude --resume 8c16d475-52f0-4541-90bf-17b647960906`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/8c16d475-52f0-4541-90bf-17b647960906.jsonl
 - Tooling touched: INDEX.md, STATUS.md
-- Cards touched (21): aimeat-roundtable.feature, apple-harness.feature, ccfm-rename.feature, filechat.feature, find-my.feature, finder-settings.feature, findterm-tui.feature, fleet-identity-and-view.feature, fleet-tailnet.feature, fm-converse.feature, lens.feature, notes-process.feature, obsidian-process.feature, recburn-voice-balance.feature … (+7)
+- Cards touched (22): aimeat-roundtable.feature, apple-harness.feature, ccfm-rename.feature, filechat.feature, find-my.feature, finder-settings.feature, findterm-tui.feature, fleet-identity-and-view.feature, fleet-tailnet.feature, fm-converse.feature, lens.feature, mp3.feature, notes-process.feature, obsidian-process.feature … (+8)
 
 ### `f84a1ffa-6141-498d-b120-3cc8db097e42`  (2026-12-11)
 - Resume: `claude --resume f84a1ffa-6141-498d-b120-3cc8db097e42`

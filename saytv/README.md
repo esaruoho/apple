@@ -81,6 +81,18 @@ A name on its own works too when typed: type "zirbes" or "lloyd zirbes" and its 
 "boards" before it (said aloud it needs "boards", or any talk in the room would open boards). This holds when a word of the line is a whole word of a set's name and the line asks for no
 drawing; "draw zirbes" still draws.
 
+## The trail: where you went
+
+SayTV records every branch: from this board, to this marked part, to these quotes, to this page, on to
+those boards. Each step is a line in the day's file (`~/Library/Application Support/SayTV/trails/`) and
+says which step it came from. `saytv trail` prints today as a tree.
+
+A page you open is also handed to the Xanadu archive (`saytv/trail_xanadu.py`, this Mac only): the
+passage joins a Xanadu trail named "SayTV · <the board set you started from>", and gets a remark, signed
+SayTV, saying which board, which picture and which marked words led to it. So the archive's own
+`passage` shows how its passages were reached from the boards. Quotes you only step past are in SayTV's
+file but are not put in Xanadu.
+
 ## Zoom
 
 With a board or an 8-bit room on screen, drag across a part of it. A gold frame marks it. Say "zoom"
