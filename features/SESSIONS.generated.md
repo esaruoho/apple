@@ -291,8 +291,8 @@
 ### `3aefc6f8-f87b-4035-9c8b-1dcef35cf795`  (2027-01-01)
 - Resume: `claude --resume 3aefc6f8-f87b-4035-9c8b-1dcef35cf795`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/3aefc6f8-f87b-4035-9c8b-1dcef35cf795.jsonl
-- Tooling touched: .githooks/pre-commit, INDEX.md, STATUS.md, gen-sessions.py, gen-status.py, print-card.py
-- Cards touched (9): aimeat-roundtable.feature, apple-harness.feature, disk-valve.feature, filechat.feature, iphone-covers.feature, lens.feature, obsidian-process.feature, shelf.feature, transcript-vault-email-analysis.feature
+- Tooling touched: .githooks/post-merge, .githooks/pre-commit, INDEX.md, STATUS.md, cards.conf, gen-sessions.py, gen-status.py, print-card.py, report-card-stamp.sh
+- Cards touched (12): aimeat-roundtable.feature, apple-harness.feature, canvas.feature, disk-valve.feature, filechat.feature, iphone-covers.feature, lens.feature, obsidian-process.feature, safari-hogs.feature, shelf.feature, tab-hunt.feature, transcript-vault-email-analysis.feature
 
 ### `9c51a418-152c-4b9d-91a6-b38a7e822966`  (2027-01-01)
 - Resume: `claude --resume 9c51a418-152c-4b9d-91a6-b38a7e822966`

@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""Headless tests for bin/canvas: no window or tab is read or moved."""
+import importlib.machinery, importlib.util, io, json, os, sys
+l = importlib.machinery.SourceFileLoader("canvas", os.path.join(os.path.dirname(os.path.realpath(__file__)), "canvas"))
+c = importlib.util.module_from_spec(importlib.util.spec_from_loader("canvas", l)); l.exec_module(c)
+F, R = c.F, c.R
+def rec(w, i, u, t, b=""): return F.join((str(w), str(i), u, t, b)) + R
+S = rec(1, 1, "https://www.example.org/a", "Kron paper", "Tensor networks\nand rotating machines") + rec(1, 2, "https://news.site/x", "Weather")
+tabs = c.safari(S); assert len(tabs) == 2 and tabs[0]["cwd"] == "example.org"
+keys = lambda q, t=None: [h["key"] for h in c.find(t or tabs, q)]
+assert keys("rotating") == ["S|1|1"] and keys("weather") == ["S|1|2"] and keys("example.org") == ["S|1|1"]
+assert keys("kron rotating") == ["S|1|1"]                        # one word in the title, one on the page
+assert keys("zzz") == [] and keys("") == [] and keys("(") == []
+# the page is remembered after another tab comes to the front
+tabs = c.safari(rec(1, 1, "https://www.example.org/a", "Kron paper") + rec(1, 2, "https://news.site/x", "Weather", "Rain tomorrow"))
+assert keys("rotating") == ["S|1|1"] and keys("rain") == ["S|1|2"]
+w = c.other([{"id": 7, "app": "Finder", "title": "Downloads"}]); assert keys("finder downloads", w) == ["W|7|1"]
+t = c.entry("T", "9", "1", "kron", "/x", "kron said\nkron again", "kron", "Terminal"); assert keys("kron", tabs + [t])[0] == "T|9|1"
+assert c.snippet("x" * 100 + " Tesla coil", ["tesla"]).startswith("…") and "Tesla coil" in c.snippet("x" * 100 + " Tesla coil", ["tesla"])
+# the line protocol, with the reading and moving replaced
+moved = []; c.read_all = lambda wins, part: tabs + c.other(wins); c.front = lambda t: moved.append(t["title"])
+import time
+class In:
+    def __iter__(s):
+        yield '{"reload": [{"id": 7, "app": "Finder", "title": "Downloads"}]}'; time.sleep(.3)
+        yield '{"q": "downloads", "n": 1}'; yield '{"show": "W|7|1"}'; yield '{"show": "gone"}'; yield 'not json'
+sys.stdin, old, sys.stdout = In(), sys.stdout, io.StringIO()
+c.serve(); got = [json.loads(x) for x in sys.stdout.getvalue().splitlines()]; sys.stdout = old
+assert got[0]["ready"] == 3 and got[1]["hits"][0]["key"] == "W|7|1" and got[2] == {"shown": "W"} and moved == ["Downloads"]
+assert "no longer" in got[3]["error"] and "error" in got[4]
+# transcripts: same words as a full parse, only new lines read again, a half-written line waits
+import tempfile
+p = tempfile.mktemp(); u = lambda c, **k: json.dumps({"type": "user", "message": {"content": c}, **k}) + "\n"
+open(p, "w").write(u("first") + u([{"type": "text", "text": "second"}, {"type": "tool_result", "content": "no"}]) + u("meta", isMeta=True)
+                   + json.dumps({"type": "progress", "text": "no", "content": "user"}) + "\n" + u("half")[:-5])
+assert c.ft.transcript_texts(p) == ["first", "second"]
+open(p, "a").write(u("half")[-5:]); assert c.ft.transcript_texts(p) == ["first", "second", "half"]
+open(p, "w").write(u("new")); assert c.ft.transcript_texts(p) == ["new"]
+# lifting one window must not activate the whole app
+seen = []; c.ft.osa = lambda s: seen.append(s) or ""
+c.ft.jump("5", "1", "T", activate=False); c.ft.jump("5", "1.1", "I", activate=False); assert not any("activate" in s for s in seen)
+c.ft.jump("5", "1", "T"); c.ft.jump("5", "1.1", "I"); assert all("activate" in s and "{14000, 3000, 3000}" in s for s in seen[2:])
+print("canvas: all tests pass")

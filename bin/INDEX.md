@@ -73,6 +73,7 @@ Regenerate: `python3 bin/gen-skill-indexes.py`
 `build-take-my-picture-shortcut.py` — (no description) — `bin/build-take-my-picture-shortcut.py`
 `build-turn-into-voice-shortcut.py` — (no description) — `bin/build-turn-into-voice-shortcut.py`
 `build-wordcloud-quickaction` — (no description) — `bin/build-wordcloud-quickaction`
+`canvas` — (no description) — `bin/canvas`
 `capture-vocal-shortcut-schemas.py` — (no description) — `bin/capture-vocal-shortcut-schemas.py`
 `card` — report-card helper. Resolve a card by name, converse with it on the — `bin/card`
 `cc-here` — (no description) — `bin/cc-here`
@@ -393,6 +394,7 @@ Regenerate: `python3 bin/gen-skill-indexes.py`
 `tag-watcher` — (no description) — `bin/tag-watcher`
 `tagpages` — list every isolate job waiting on ONE human ear. — `bin/tagpages`
 `terminal-session-titles` — (no description) — `bin/terminal-session-titles`
+`test-canvas` — (no description) — `bin/test-canvas`
 `test-iphone-covers` — (no description) — `bin/test-iphone-covers`
 `test-latex2unicode` — (no description) — `bin/test-latex2unicode`
 `test-shelf` — (no description) — `bin/test-shelf`

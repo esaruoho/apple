@@ -18,6 +18,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - [Arm the Apple skill into the Mini's on-device chat brain](#arm-apple-skill) — `arm-apple-skill.feature`
 - [The index files rebuild the same way on this Mac and on GitHub](#auto-regen-indexes) — `auto-regen-indexes.feature`
 - [Tint one terminal tab without touching the shared profile](#background) — `background.feature`
+- [An empty screen, one window at a time, found by what is in it](#canvas) — `canvas.feature`
 - [ccfm is ours, fm is Apple's](#ccfm-rename) — `ccfm-rename.feature`
 - [Cloud images carry readable reproducible source documents](#cloud-source-markdown) — `cloud-source-markdown.feature`
 - [converse-to-obsidian — linked Markdown views of Converse sessions](#converse-to-obsidian) — `converse-to-obsidian.feature`
@@ -376,6 +377,25 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - Tinting one Terminal.app tab leaves other Clear Dark tabs alone — `@untested`
 
 **Grade:** @built ×3 · @untested ×1
+
+
+<a id="canvas"></a>
+## An empty screen, one window at a time, found by what is in it
+
+`features/canvas.feature` · [session](canvas.session.md)
+
+**Behaviour (8 scenarios):**
+
+- only the window you are in is visible, without a command and without taking the keyboard — `@built @hw-verified`
+- going to another window shows that one instead; a dialog keeps its window; a background app cannot take over — `@built @sim-verified`
+- `canvas find` searches the open terminals, Claude sessions and Safari tabs — `@built @hw-verified`
+- Safari page text is found for tabs that are or were in front, and kept in memory only — `@built @sim-verified`
+- findterm reads only the new lines of a transcript, with the same result as a full read — `@built @sim-verified`
+- the search box in daily use: shortcut, type, Enter, the chosen window appears alone — `@built @untested`
+- windows of other apps, after Accessibility is allowed — `@built @untested`
+- iTerm2, and more than one display — `@built @untested`
+
+**Grade:** @built ×8 · @hw-verified ×2 · @sim-verified ×3 · @untested ×3
 
 
 <a id="ccfm-rename"></a>

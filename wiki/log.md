@@ -102,3 +102,6 @@ Added `concepts/iphone-music-album-covers.md` and `bin/iphone-covers`: "Music" u
 
 ## [2027-01-01] diagnose | Sublime Text reopened 302 windows at every launch
 Added `concepts/sublime-shelf.md`, `bin/shelf` and `sublime/shelf_plugin.py`: files now open as tabs in one window, and every file that was open is on a newest-first list. Routed from `skill.md` and `windowserver-watchdog-logout.md`.
+
+## [2027-01-01] build | Canvas: an empty screen, one window at a time
+Added `concepts/canvas.md`, `canvas/Canvas.app` and `bin/canvas`: one search over terminals, Claude sessions, Safari tabs and window titles, and only the chosen window is shown. Routed from `skill.md`.

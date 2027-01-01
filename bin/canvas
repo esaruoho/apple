@@ -1,0 +1,199 @@
+#!/usr/bin/env python3
+"""canvas — the search behind Canvas.app: every Terminal/iTerm2 tab, Safari tab and window, by content.
+
+  canvas find <words>   list what matches (looks only, moves nothing)
+  canvas open           start Canvas.app (the empty canvas + the search box)
+  canvas serve          used by the app: JSON lines in, JSON lines out
+
+What it can read:
+  Terminal, iTerm2   the whole scrollback, and the full conversation of a Claude session
+  Safari             title and address of every tab; page text only for the tab in front of each
+                     window, and for tabs that were in front at an earlier look. A background tab is
+                     never asked for its text, because that can reload a sleeping tab.
+  other apps         window titles (the app supplies these)
+Page text stays in memory and is never written to disk. Matching is findterm's own.
+Page: wiki/concepts/canvas.md   Card: features/canvas.feature
+"""
+import importlib.machinery, importlib.util, json, os, subprocess, sys, threading
+from urllib.parse import urlparse
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+_l = importlib.machinery.SourceFileLoader("findterm", os.path.join(HERE, "findterm"))
+ft = importlib.util.module_from_spec(importlib.util.spec_from_loader("findterm", _l))
+_l.exec_module(ft)
+HOME = os.path.expanduser("~")
+F, R = ft.SEP_TAB, ft.SEP_REC
+PAGE_MAX, PAGES_MAX = 200_000, 400
+
+SAFARI = f'''
+set out to ""
+if application "Safari" is running then
+tell application "Safari"
+  repeat with w in windows
+    try
+      set wid to id of w
+      set ns to name of every tab of w
+      set us to URL of every tab of w
+      set cur to index of current tab of w
+      set body to ""
+      try
+        with timeout of 3 seconds
+          set body to text of current tab of w
+        end timeout
+      end try
+      repeat with i from 1 to count of ns
+        set b to ""
+        if i is cur then set b to body
+        set u to item i of us
+        if u is missing value then set u to ""
+        set out to out & wid & "{F}" & i & "{F}" & u & "{F}" & (item i of ns) & "{F}" & b & "{R}"
+      end repeat
+    end try
+  end repeat
+end tell
+end if
+return out
+'''
+pages = {}      # address -> page text, for tabs that have been in front
+
+
+def entry(app, wid, idx, name, cwd, text, title, where):
+    raw = text.splitlines()
+    low = [ft.clean(l).lower() for l in raw]
+    return dict(app=app, wid=wid, idx=idx, tty="", procs="", busy="", raw=raw, low=low,
+                blob="\n".join([name, *low]), cwd=cwd, name=name, title=title, where=where)
+
+
+def safari(out):
+    tabs = []
+    for rec in out.split(R):
+        p = rec.strip("\n").split(F, 4)
+        if len(p) < 5: continue
+        wid, idx, url, title, body = p
+        if body.strip():
+            pages.pop(url, None); pages[url] = body[:PAGE_MAX]
+            while len(pages) > PAGES_MAX: pages.pop(next(iter(pages)))
+        host = (urlparse(url).hostname or "").removeprefix("www.")
+        t = entry("S", wid, idx, title.lower(), host, pages.get(url, ""), title or host or "Untitled", host)
+        tabs.append({**t, "url": url})
+    return tabs
+
+
+def other(windows):
+    """Windows the app lists: {id, app, title}."""
+    return [entry("W", str(w["id"]), "1", f"{w['title']} {w['app']}".lower(), "", "", w["title"] or w["app"], w["app"])
+            for w in windows]
+
+
+def terminals():
+    tabs = ft.collect()
+    for t in tabs:
+        cwd = t["cwd"].replace(HOME + "/work/", "").replace(HOME, "~")
+        t.update(title=t["name"] or os.path.basename(cwd) or cwd, where=f"{'iTerm2' if t['app'] == 'I' else 'Terminal'} · {cwd}")
+    return tabs
+
+
+def read_all(windows=(), part=lambda tabs: None):
+    """Safari and windows take about a second, terminals longer: part() gets the quick ones early."""
+    ft.WARNINGS.clear()
+    term = []
+    job = threading.Thread(target=lambda: term.extend(terminals()))
+    job.start()
+    quick = other(windows) + safari(ft.osa_soft(SAFARI, "Safari"))
+    part(quick)
+    job.join()
+    return term + quick
+
+
+def snippet(line, words):
+    at = min((i for i in (line.lower().find(w) for w in words) if i >= 0), default=0)
+    a = max(0, at - 40)
+    return ("…" if a else "") + line[a:a + 140].strip()
+
+
+def find(tabs, query, limit=30):
+    words = query.lower().split()
+    by = {(t["app"], t["wid"], t["idx"]): t for t in tabs}
+    hits = []
+    for h in ft.match(tabs, words)[:limit]:
+        t = by[h[:3]]
+        line = "" if h[7] == "(name/directory match)" else snippet(h[7], words)
+        hits.append(dict(key="|".join(h[:3]), kind=h[0], title=t["title"], where=t["where"], line=line))
+    return hits
+
+
+def front(tab):
+    """Put one tab's window first within its own app. Never activates the app: that would lift all its windows."""
+    if tab["app"] in "TI":
+        return ft.jump(tab["wid"], tab["idx"], tab["app"], activate=False)
+    if tab["app"] == "S":
+        r = subprocess.run(["osascript", "-", tab["wid"], tab["idx"], tab["url"]], capture_output=True, text=True, timeout=20, input='''
+on run {wid, i, u}
+  tell application "Safari"
+    set w to window id (wid as integer)
+    set t to missing value
+    try
+      if URL of tab (i as integer) of w is u then set t to tab (i as integer) of w
+    end try
+    if t is missing value then set t to first tab of w whose URL is u
+    set miniaturized of w to false
+    set current tab of w to t
+    set index of w to 1
+  end tell
+end run''')
+        if r.returncode: raise RuntimeError("That Safari tab is no longer open.")
+
+
+def new_terminal():
+    ft.osa('tell application "Terminal" to do script ""')
+
+
+def serve():
+    """in:  {"reload": [windows]} · {"q": text, "n": 7} · {"show": key} · {"new": true}
+    out: {"part": count} · {"ready": count, "warn": [...]} · {"n": 7, "hits": [...]} · {"shown": "T"} · {"error": text}"""
+    st, lock, out = {"tabs": [], "want": None, "busy": False}, threading.Lock(), threading.Lock()
+
+    def say(**k):
+        with out: print(json.dumps(k, ensure_ascii=False), flush=True)
+
+    def reader():
+        while True:
+            with lock:
+                w, st["want"] = st["want"], None
+                if w is None: st["busy"] = False; return
+            def early(quick):
+                # until the terminals are read again, keep showing the ones already known
+                st["tabs"] = [t for t in st["tabs"] if t["app"] in "TI"] + quick; say(part=len(st["tabs"]))
+            try:
+                st["tabs"] = read_all(w, early); say(ready=len(st["tabs"]), warn=list(ft.WARNINGS))
+            except (Exception, SystemExit) as e: say(ready=len(st["tabs"]), warn=[str(e)])
+
+    for line in sys.stdin:
+        try:
+            m = json.loads(line)
+            if "reload" in m:
+                with lock:
+                    st["want"] = m["reload"]; go = not st["busy"]; st["busy"] = True
+                if go: threading.Thread(target=reader, daemon=True).start()
+            elif "q" in m: say(n=m["n"], hits=find(st["tabs"], m["q"]))
+            elif "new" in m: new_terminal(); say(shown="T")
+            elif "show" in m:
+                t = next((t for t in st["tabs"] if "|".join((t["app"], t["wid"], t["idx"])) == m["show"]), None)
+                if not t: raise RuntimeError("That window is no longer there.")
+                front(t); say(shown=t["app"])
+        except (Exception, SystemExit) as e:
+            say(error=str(e))
+
+
+def main(a):
+    if a[:1] == ["serve"]: serve()
+    elif a[:1] == ["open"]: subprocess.run(["open", os.path.join(HERE, "..", "canvas", "Canvas.app")])
+    elif a[:1] == ["find"] and a[1:]:
+        for h in find(read_all(), " ".join(a[1:])):
+            print(f"{h['title']}  ({h['where']})" + (f"\n    {h['line']}" if h["line"] else ""))
+        for w in ft.WARNINGS: print("⚠", w, file=sys.stderr)
+    else: print(__doc__)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

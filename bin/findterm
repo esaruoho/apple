@@ -61,6 +61,43 @@ def claude_name(tty):
 SYSREM = re.compile(r"<system-reminder>.*?</system-reminder>", re.S)
 
 
+_READ = {}   # transcript path -> (bytes read so far, [texts]); transcripts only grow, so a re-read is cheap
+
+
+def transcript_texts(path):
+    """The conversation in one transcript, in order. Reads only what was added since the last call."""
+    done, texts = _READ.get(path, (0, []))
+    if os.path.getsize(path) < done:
+        done, texts = 0, []
+    with open(path, "rb") as f:
+        f.seek(done)
+        for raw in f:
+            if not raw.endswith(b"\n"):
+                break                       # still being written: take it next time
+            done += len(raw)
+            # cheap check first: most lines are tool output and progress, and parsing them is what was slow
+            if b'"text"' not in raw and b'"content":"' not in raw and b'"content": "' not in raw:
+                continue
+            if b'"user"' not in raw and b'"assistant"' not in raw:
+                continue
+            try:
+                rec = json.loads(raw.decode("utf-8", "replace"))
+            except ValueError:
+                continue
+            # only real conversation: skip api-request-blob (system prompt,
+            # skill list), meta records, and injected <system-reminder>s
+            if rec.get("type") not in ("user", "assistant") or rec.get("isMeta"):
+                continue
+            c = (rec.get("message") or {}).get("content")
+            if isinstance(c, str):
+                texts.append(c)
+            elif isinstance(c, list):
+                texts += [b.get("text", "") for b in c
+                          if isinstance(b, dict) and b.get("type") == "text"]
+    _READ[path] = (done, texts)
+    return texts
+
+
 def claude_transcript(tty):
     """Full conversation text of a Claude Code session running on this tty.
 
@@ -77,22 +114,7 @@ def claude_transcript(tty):
         except Exception:
             continue
         for f in glob.glob(os.path.expanduser(f"~/.claude/projects/*/{sid}.jsonl")):
-            for raw in open(f, errors="replace"):
-                try:
-                    rec = json.loads(raw)
-                except ValueError:
-                    continue
-                # only real conversation: skip api-request-blob (system prompt,
-                # skill list), meta records, and injected <system-reminder>s
-                if rec.get("type") not in ("user", "assistant") or rec.get("isMeta"):
-                    continue
-                msg = rec.get("message") or {}
-                c = msg.get("content")
-                if isinstance(c, str):
-                    out.append(c)
-                elif isinstance(c, list):
-                    out += [b.get("text", "") for b in c
-                            if isinstance(b, dict) and b.get("type") == "text"]
+            out += transcript_texts(f)
     return SYSREM.sub(" ", "\n".join(out))
 
 
@@ -175,7 +197,15 @@ def tty_procs(tty):
     return ",".join(os.path.basename(l.strip()) for l in out if l.strip())
 
 
-def jump_iterm(wid, idx):
+# one soft blink: dim dark red, once (was 3x full-bright)
+BLINK = """activate
+  set oldbg to background color of {t}
+  set background color of {t} to {{14000, 3000, 3000}}
+  delay 0.3
+  set background color of {t} to oldbg"""
+
+
+def jump_iterm(wid, idx, activate=True):
     ti, si = idx.split(".")
     osa(f'''
 tell application id "com.googlecode.iterm2"
@@ -185,31 +215,22 @@ tell application id "com.googlecode.iterm2"
   select w
   select t
   select s
-  activate
-  set oldbg to background color of s
-  -- one soft blink: dim dark red, once
-  set background color of s to {{14000, 3000, 3000}}
-  delay 0.3
-  set background color of s to oldbg
+  {BLINK.format(t="s") if activate else ""}
 end tell''')
 
 
-def jump(wid, idx, app="T"):
+def jump(wid, idx, app="T", activate=True):
+    """activate=False only puts the window first within its app (bin/canvas lifts it by itself)."""
     if app == "I":
-        return jump_iterm(wid, idx)
+        return jump_iterm(wid, idx, activate)
     osa(f'''
 tell application "Terminal"
   set w to window id {wid}
   set miniaturized of w to false
   set selected tab of w to tab {idx} of w
   set index of w to 1
-  activate
   set t to tab {idx} of w
-  set oldbg to background color of t
-  -- one soft blink: dim dark red, once (was 3x full-bright)
-  set background color of t to {{14000, 3000, 3000}}
-  delay 0.3
-  set background color of t to oldbg
+  {BLINK.format(t="t") if activate else ""}
 end tell''')
 
 
