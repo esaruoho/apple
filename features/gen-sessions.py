@@ -19,7 +19,7 @@
 # reaches a new day / touches a new artifact. No commit churn.
 #
 # FAST: remembers each transcript in ~/.cache/report-card/ and reads only what was
-# added since the last commit. Card: features/session-cards-fast.feature
+# added since the last commit. Card: esaruoho/apple features/session-cards-fast.feature
 #
 # Portable. Usage: python3 gen-sessions.py [--cards-dir <dir>]
 # Card home: --cards-dir  >  $REPORT_CARDS_DIR  >  this script's dir.
