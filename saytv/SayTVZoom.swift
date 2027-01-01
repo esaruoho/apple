@@ -264,6 +264,7 @@ struct ZoomLayer: View {
             HStack(alignment: .top, spacing: unit * 0.04) {
                 marked.frame(width: unit * 0.62)
                 VStack(alignment: .leading, spacing: unit * 0.016) {
+                    head("From the archive (Xanadu)", "quote.opening")
                     ScrollView(showsIndicators: false) { finds }
                     Text(footer).font(.system(size: unit * 0.019, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.5))
                 }
@@ -305,7 +306,6 @@ struct ZoomLayer: View {
     /// Right: the quotations, which are the point of it.
     private var finds: some View {
         VStack(alignment: .leading, spacing: unit * 0.022) {
-            head("From the archive (Xanadu)", "quote.opening")
             if let problem = found.problem { note(problem) }
             else if found.quotes.isEmpty { note(found.busy ? "looking through the archive…" : "Nothing near in the archive.") }
             ForEach(Array(found.quotes.enumerated()), id: \.element.id) { i, quote in quoteRow(i, quote) }
