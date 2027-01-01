@@ -16,6 +16,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - [AppleBar — what the session accomplished](#applebar-session) — `applebar-session.feature`
 - [The architecture of any repository, whitelabeled](#archof) — `archof.feature`
 - [Arm the Apple skill into the Mini's on-device chat brain](#arm-apple-skill) — `arm-apple-skill.feature`
+- [Ask a question on the HomePod and hear Gemini's answer](#ask-the-brain) — `ask-the-brain.feature`
 - [The index files rebuild the same way on this Mac and on GitHub](#auto-regen-indexes) — `auto-regen-indexes.feature`
 - [Tint one terminal tab without touching the shared profile](#background) — `background.feature`
 - [An empty screen, one window at a time, found by what is in it](#canvas) — `canvas.feature`
@@ -348,6 +349,22 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - Qwen3-4B thinking mode is verbose
 
 **Grade:** @built ×15 · @hw-verified ×11
+
+
+<a id="ask-the-brain"></a>
+## Ask a question on the HomePod and hear Gemini's answer
+
+`features/ask-the-brain.feature` · [session](ask-the-brain.session.md)
+
+**Behaviour (5 scenarios):**
+
+- Gemini accepts the request the Shortcut is built to send — `@runtime-verified`
+- The Shortcut builds and signs — `@runtime-verified`
+- The API key is asked for when the Shortcut is added — `@built @untested`
+- The Shortcut answers on the iPhone — `@untested`
+- The HomePod speaks the answer — `@untested`
+
+**Grade:** @built ×1 · @runtime-verified ×2 · @untested ×3
 
 
 <a id="auto-regen-indexes"></a>

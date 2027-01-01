@@ -20,6 +20,7 @@
 | applebar-session | 8 | ✗ | — | — | @built @leak-fixed @shipped @verified |
 | archof | 6 | ✗ | — | — | @built @stock @verified |
 | arm-apple-skill | 17 | ✗ | — | ✓ | @built @hw-verified @observed |
+| ask-the-brain | 5 | ✗ | ✓ | — | @built @runtime-verified @untested |
 | auto-regen-indexes | 3 | ✗ | — | — | @sim-verified |
 | background | 4 | ✗ | — | — | @built @untested |
 | canvas | 8 | ✗ | — | ✓ | @built @hw-verified @sim-verified @untested |
@@ -110,8 +111,8 @@
 | xcode-skills | 10 | ✗ | — | ✓ | @built @designed @hw-verified @sim-verified @todo @untested |
 
 ## Tally (computed)
-- Cards: 98
+- Cards: 99
 - Build-verified: 9
-- Runtime-verified: 11 full + 5 partial
+- Runtime-verified: 12 full + 5 partial
 - **Hardware-verified: 52**  ·  hardware-untested: 0
 

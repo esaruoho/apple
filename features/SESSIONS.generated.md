@@ -298,4 +298,4 @@
 - Resume: `claude --resume 9c51a418-152c-4b9d-91a6-b38a7e822966`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/9c51a418-152c-4b9d-91a6-b38a7e822966.jsonl
 - Tooling touched: .githooks/pre-commit, INDEX.md, STATUS.md
-- Cards touched (13): aimeat-roundtable.feature, apple-harness.feature, arm-apple-skill.feature, disk-valve.feature, filechat.feature, homepod-live-climate.feature, iphone-covers.feature, lens.feature, me-address.feature, notes-process.feature, obsidian-process.feature, saytv.feature, transcript-vault-email-analysis.feature
+- Cards touched (14): aimeat-roundtable.feature, apple-harness.feature, arm-apple-skill.feature, ask-the-brain.feature, disk-valve.feature, filechat.feature, homepod-live-climate.feature, iphone-covers.feature, lens.feature, me-address.feature, notes-process.feature, obsidian-process.feature, saytv.feature, transcript-vault-email-analysis.feature

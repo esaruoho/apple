@@ -49,6 +49,15 @@ audioOS exposes almost no direct scripting — everything goes through Siri / Ho
 - **Climate sensor accuracy** — drifts vs. dedicated sensors; the `homepod` skill documents calibration considerations
 - **Multi-room audio routing** can't be scripted from Mac in a clean way; AppleScript control of Music.app speakers is limited
 
+## Ask an LLM from the HomePod
+
+"Hey Siri, Ask the Brain" → Siri asks for the question → the iPhone sends it to Gemini → the HomePod reads the answer.
+Build it with `bin/build-ask-the-brain-shortcut.py` (`--check` tests the request from the Mac). The API key is asked for
+when the Shortcut is added and is never in the file. Needs Personal Requests on, and the iPhone on the same Wi-Fi.
+Not yet confirmed on a real HomePod: see `features/ask-the-brain.feature`.
+
+Room temperature: say "what's the temperature **in here**"; without "in here" Siri may give the weather.
+
 ## Cross-refs
 
 - Climate sensor read pipeline (operational): `wiki/entities/homepod.md`

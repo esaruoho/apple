@@ -55,6 +55,7 @@ Regenerate: `python3 bin/gen-skill-indexes.py`
 `bookshoot` — (no description) — `bin/bookshoot`
 `bootstrap-hey-sal.sh` — ONE-COMMAND install of the Hey Sal × Paketti stack. — `bin/bootstrap-hey-sal.sh`
 `bridge-doctor` — (no description) — `bin/bridge-doctor`
+`build-ask-the-brain-shortcut.py` — (no description) — `bin/build-ask-the-brain-shortcut.py`
 `build-delete-now-shortcut.py` — (no description) — `bin/build-delete-now-shortcut.py`
 `build-hey-sal-shortcut.py` — (no description) — `bin/build-hey-sal-shortcut.py`
 `build-hey-sal-type-shortcut.py` — (no description) — `bin/build-hey-sal-type-shortcut.py`
