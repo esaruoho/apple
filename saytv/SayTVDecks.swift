@@ -86,6 +86,9 @@ final class SayTVDecks {
         return files.isEmpty ? nil : Deck(name: name, files: files)
     }
 
+    /// The names of every set, for telling whether a bare word names one.
+    func names() -> [String] { all().map(\.lastPathComponent) }
+
     /// The best decks for what was said, best first, skipping folders with no pictures.
     func find(_ query: String, limit: Int = 1) -> [Deck] {
         let all = all()

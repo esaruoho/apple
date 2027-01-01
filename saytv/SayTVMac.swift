@@ -92,6 +92,8 @@ final class SayTVMac {
             let room = SayEightBit.ask(text)
             if let room, self.eightBit(room) { understood = true }
             if room == nil, let q = SayDeck.query(text), self.openDeck(q) { understood = true }
+            // A name said on its own ("zirbes", "lloyd zirbes"): its boards. Two words at most, so talk does not open boards.
+            if room == nil, !understood, let q = SayDeck.bare(text, in: self.decks.names(), atMost: 2), self.openDeck(q) { understood = true }
             if room == nil, let prompt = SayState.imagePrompt(text) {
                 self.log("drawing “\(prompt)”")
                 self.draw(prompt)
@@ -118,6 +120,7 @@ final class SayTVMac {
     private func perform(_ text: String) {
         if let ask = SayEightBit.ask(text) { eightBit(ask); return }
         if let q = SayDeck.query(text) { openDeck(q); return }
+        if let q = SayDeck.bare(text, in: decks.names()), openDeck(q) { return }     // "zirbes" alone names its boards
         if let prompt = SayState.typedPicture(text) {
             log("typed “\(text)” → drawing “\(prompt)”")
             draw(prompt)
@@ -602,7 +605,7 @@ final class SayTVMac {
             if let ask = SayEightBit.ask(req.query["text"] ?? "") {
                 return SayHTTP.response(eightBit(ask) ? model.state.json : "{\"error\":\"no 8-bit room fits that; say make an 8 bit of it\"}")
             }
-            guard let q = SayDeck.query(req.query["text"] ?? "") else { return nil }
+            guard let q = SayDeck.query(req.query["text"] ?? "") ?? SayDeck.bare(req.query["text"] ?? "", in: decks.names()) else { return nil }
             return SayHTTP.response(openDeck(q) ? model.state.json : "{\"error\":\"no boards fit that\"}")
         case "/select":                            // mark a part of the board: fractions of the picture, origin top left
             let q = req.query

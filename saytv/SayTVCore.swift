@@ -143,6 +143,19 @@ enum SayDeck {
         return rest.isEmpty ? nil : rest.joined(separator: " ")
     }
 
+    /// A name on its own, with no "boards" before it: "zirbes", "lloyd zirbes", "zirbes gravity". It counts
+    /// when the line is short, asks for no drawing, holds no word SayTV already knows (red, star, earth…),
+    /// and one of its words of four letters or more is a whole word of a board set's name. Nil otherwise.
+    static func bare(_ text: String, in names: [String], atMost: Int = 4) -> String? {
+        guard query(text) == nil, SayState.imagePrompt(text) == nil, SayState.understood(text).isEmpty else { return nil }
+        let w = SayState.words(text).filter { !fillers.contains($0) }
+        guard (1...atMost).contains(w.count) else { return nil }
+        var known: Set<String> = []
+        for name in names { known.formUnion(SayState.words(name)) }
+        guard w.contains(where: { $0.count >= 4 && known.contains($0) }) else { return nil }
+        return w.joined(separator: " ")
+    }
+
     /// Indexes of the names that fit the query, best first. A name fits when a word of the query
     /// is in it, or starts one of its words (speech rarely gets a rare name exactly right, so three
     /// shared first letters count for a little). Names that share nothing are left out.

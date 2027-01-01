@@ -77,6 +77,10 @@ The rooms are looked up all over `~/work` in the background (the first look take
 that the list in `SayTV/8bit-index.txt` is used and refreshed). `curl 'localhost:8765/rooms?q=tesla'` lists
 what a name would find. The app starts `convey` through a login shell, so it needs `convey` to work in Terminal.
 
+A name on its own works too: type or say "zirbes" or "lloyd zirbes" and its boards open, with no "boards"
+before it. This holds when a word of the line is a whole word of a set's name and the line asks for no
+drawing; "draw zirbes" still draws.
+
 ## Zoom
 
 With a board or an 8-bit room on screen, drag across a part of it. A gold frame marks it. Say "zoom"

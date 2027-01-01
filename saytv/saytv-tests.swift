@@ -229,6 +229,11 @@ func check(_ cond: Bool, _ name: String) {
         check(SayZoom.quote("quote two") == 1 && SayZoom.quote("sitaatti kolme") == 2 && SayZoom.pick("quote two") == nil && SayZoom.quote("two") == nil, "zoom: \"quote two\" opens a passage, \"two\" a board")
         check(SayZoom.whole("the whole page") && SayZoom.whole("koko sivu") && !SayZoom.whole("next"), "zoom: \"the whole page\" opens the quote in its page")
         check(SayZoom.gemini("ask gemini") && !SayZoom.gemini("next"), "zoom: \"ask gemini\"")
+        let sets = ["zirbes-gravity", "zirbes-theory-of-falling-bodies", "wilhelm-reich-american-odyssey", "red-star-rising"]
+        check(SayDeck.bare("zirbes", in: sets) == "zirbes" && SayDeck.bare("lloyd zirbes", in: sets) == "lloyd zirbes", "a name alone opens its boards: zirbes, lloyd zirbes")
+        check(SayDeck.bare("red star", in: sets) == nil && SayDeck.bare("draw zirbes falling", in: sets) == nil && SayDeck.bare("a fox in the snow", in: sets) == nil,
+              "a name alone: known words, a drawing, and strangers are left alone")
+        check(SayDeck.ranked("lloyd zirbes", in: sets).first == 0, "lloyd zirbes → zirbes-gravity")
         var zm = SayState(); zm.scene = 3
         check(!zm.apply("zoom into rain") && zm.scene == 3 && SayProgramme.turn("zoom back") == nil, "zoom: its words are not story or page words")
 
