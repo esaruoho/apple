@@ -194,9 +194,20 @@ enum SayZoom {
         return w[(i + 1)...].contains { outWords.contains($0) }
     }
 
-    /// "two" / "kaksi" / "2" → 1: which of the numbered finds to open.
+    static let quoteWords: Set<String> = ["quote", "quotation", "passage", "sitaatti", "lainaus", "kohta"]
+
+    /// "two" / "kaksi" / "2" → 1: which of the numbered boards to open. Nil when a quote is meant.
     static func pick(_ text: String) -> Int? {
-        SayEightBit.tokens(text).last(where: { numbers[$0] != nil }).flatMap { numbers[$0] }
+        let t = SayEightBit.tokens(text)
+        if t.contains(where: { quoteWords.contains($0) }) { return nil }
+        return t.last(where: { numbers[$0] != nil }).flatMap { numbers[$0] }
+    }
+
+    /// "quote two" / "sitaatti kaksi" → 1: which passage to open whole.
+    static func quote(_ text: String) -> Int? {
+        let t = SayEightBit.tokens(text)
+        guard t.contains(where: { quoteWords.contains($0) }) else { return nil }
+        return t.last(where: { numbers[$0] != nil }).flatMap { numbers[$0] }
     }
 
     /// The words of a piece of text that can find related things: four letters or more, each once.

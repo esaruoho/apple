@@ -1810,7 +1810,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 
 `features/saytv.feature` · [session](saytv.session.md)
 
-**Behaviour (46 scenarios):**
+**Behaviour (48 scenarios):**
 
 - one command puts SayTV on the Apple TV — `@built @hw-verified`
 - `saytv off` takes it off the TV — `@built @hw-verified`
@@ -1841,6 +1841,8 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - "make an 8 bit of rain falling on earth" has convey 8bit draw a new room and shows it — `@built`
 - 8-bit rooms are asked for by a real voice ("8-bit" as the recogniser writes it was only typed and sent) — `@built @untested`
 - zoom: mark a part of a board and get more about it (other boards, and passages from the Xanadu archive) — `@built`
+- a found quote opens whole: its page, its sources, its neighbours (Xanadu passage + look) — `@built`
+- → and ← turn the page wherever "next" and "back" would; esc closes what is on top — `@built`
 - the part is marked by a real drag of the mouse (the frame was only set over /select), and "zoom" by a real voice — `@built @untested`
 - a programme is a saved running order of boards, 8-bit rooms, story scenes, pictures and shapes — `@built`
 - a programme is started, walked and added to by a real voice (only sent as words so far) — `@built @untested`
@@ -1859,7 +1861,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - SayTV on the iPhone, as a Shortcut that asks PCC by itself (no Mac, no Mini) — `@built @untested`
 - a real SayTV iPhone app over TestFlight — `@todo`
 
-**Grade:** @built ×39 · @hw-verified ×13 · @sim-verified ×11 · @todo ×7 · @untested ×11
+**Grade:** @built ×41 · @hw-verified ×13 · @sim-verified ×11 · @todo ×7 · @untested ×11
 
 
 <a id="screen-audio-record"></a>

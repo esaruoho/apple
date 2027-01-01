@@ -219,6 +219,13 @@ enum MarkdownAttributed {
                     i = j + end
                     continue
                 }
+                // \text{max} is just its words; \tag{19-3.15} is the equation's number.
+                if ["text", "mathrm", "textrm", "mathbf", "mathit", "operatorname", "tag"].contains(name), j < a.count, a[j] == "{" {
+                    let (body, end) = braced(Array(a[j...]))
+                    out += name == "tag" ? " (" + body + ")" : body
+                    i = j + end
+                    continue
+                }
                 if let g = greek[name] ?? ops[name] {
                     out += g
                     i = j

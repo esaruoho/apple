@@ -150,3 +150,16 @@ sometimes did nothing, sometimes fast, sometimes slow: make it fast and proper.
 - Checked over HTTP and in window snapshots. The mouse drag itself and the spoken word were not tried.
 - Files: saytv/SayTVZoom.swift, SayTVCore.swift, SayTVDecks.swift, SayTVMac.swift, SayTVModel.swift, SayTVView.swift,
   saytv-tests.swift, build.sh, README.md, bin/saytv, wiki/entities/saytv.md, features/saytv.feature. Direct push, no PR.
+
+## 2027-01-01, later in the evening: quotes whole, and arrow keys
+- Same transcript and resume line as "the story" above.
+- Esa, with a cut-off quote on the zoom list: "this should've been shown properly. why can't i click on a quote to
+  see more of it? that's not very xanadu mcp is it. .. also pressing cursor right cursor left should change to the
+  next page, ya know?"
+- Built: quotes in full and clickable; `PassageLayer` + `SayTVZoom.passage` (Xanadu `passage` and `look` in one
+  python run); ledger walking; `watchKeys` (→ ← esc); `/key`, `/passage`. The shared LaTeX converter learned
+  `\text{}` and `\tag{}`.
+- Checked through the local port and in captures of the real window. Keys, clicks and voice were not pressed or spoken.
+- Files: saytv/SayTVZoom.swift, SayTVCore.swift, SayTVMac.swift, SayTVModel.swift, SayTVView.swift, saytv-tests.swift,
+  build.sh, README.md, bin/saytv, features/saytv.feature, shared/MarkdownAttributed.swift,
+  shared/markdown-attributed-tests.swift. Direct push, no PR.

@@ -38,6 +38,9 @@ enum MarkdownTests {
             check(f.fontDescriptor.symbolicTraits.contains(.monoSpace), "code span is monospaced")
         }
 
+        let tagged = MarkdownAttributed.render(#"$$ \rho_{\text{max}} \approx \frac{5c^6}{G^3m^2}. \tag{19-3.15} $$"#).string
+        check(tagged.contains("max") && !tagged.contains("text") && tagged.contains("(19-3.15)") && !tagged.contains("tag"),
+              "\\text{max} is its words and \\tag{n} is (n): " + tagged)
         let math = MarkdownAttributed.render(#"($ \mathcal{E} = -N \frac{d\Phi}{dt} $)"#)
         let ms = math.string
         check(ms.contains("ℰ = -N dΦ/dt"), "inline LaTeX renders to math text")

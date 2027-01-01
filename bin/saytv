@@ -14,6 +14,8 @@
   saytv zoom               more about the board on screen: drag across a part of it first to mark it. Other board
                            sets and passages from the Xanadu archive; then saytv two opens find 2, saytv back returns.
                            saytv zoom into lloyd zirbes asks with words instead of a marked part.
+                           saytv quote one reads a found quote whole, on its page; saytv next walks the ledger.
+                           In the window: → ← turn pages, esc closes.
   saytv earth | rain | salama | next   the story "This is planet Earth": a scene word goes there
   saytv draw a red fox     generate a picture (or say "draw a red fox" / "piirrä kettu")
   saytv type kettu lumessa as if typed in the window: a shape, a flag, else a picture

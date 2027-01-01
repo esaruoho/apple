@@ -32,6 +32,8 @@ final class SayTVMac {
         model.route = { [weak self] raw in self?.route(raw) }
         model.onZoom = { [weak self] in self?.zoom(words: "") }
         model.onZoomPick = { [weak self] i in self?.zoomPick(i) }
+        model.onPassage = { [weak self] id in self?.openPassage(id) }
+        watchKeys()
         model.onShow = { [weak self] s in self?.relay.send(s.setPath) }
         relay.onChange = { [weak self] names in
             guard let self else { return }
@@ -131,7 +133,19 @@ final class SayTVMac {
             if SayZoom.out(text) { let was = model.zoom != nil; model.zoom = nil; return was }
             return zoom(words: words)
         }
-        guard model.zoom != nil else { return nil }
+        if let open = model.passage {               // a passage whole: walk its ledger, or go back to the list
+            let w = SayState.words(text)
+            if w.contains(where: { ["previous", "edellinen"].contains($0) }) { if let id = open.previous { openPassage(id) }; return true }
+            if w.contains(where: { SayStory.nextWords.contains($0) }) { if let id = open.next { openPassage(id) }; return true }
+            if w.contains(where: { SayStory.backWords.contains($0) }) { openPassage(nil); return true }
+            return nil
+        }
+        guard let zoom = model.zoom else { return nil }
+        if let i = SayZoom.quote(text) {
+            guard zoom.quotes.indices.contains(i) else { return false }
+            openPassage(zoom.quotes[i].id)
+            return true
+        }
         if let turn = SayProgramme.turn(text), turn == .back { model.zoom = nil; return true }
         if SayState.understood(text).isEmpty, SayProgramme.turn(text) == nil, let i = SayZoom.pick(text) { return zoomPick(i) }
         return nil
@@ -170,6 +184,63 @@ final class SayTVMac {
             }
         }
         return true
+    }
+
+    private var passageRun = 0
+
+    /// Show one passage of the archive whole (nil closes it): what is known at once, the page around it when Xanadu answers.
+    private func openPassage(_ id: String?) {
+        passageRun += 1
+        guard let id else { model.passage = nil; return }
+        let run = passageRun
+        var start = SayPassage(id: id)
+        if let known = (model.zoom?.quotes ?? []).first(where: { $0.id == id }) ?? model.passage?.near.first(where: { $0.id == id }) {
+            start.who = known.who; start.title = known.title; start.words = known.words
+        } else { start.who = String(id.prefix { $0 != "-" }) }
+        model.passage = start
+        log("passage \(id)")
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let result = Result { try SayTVZoom.passage(id) }
+            DispatchQueue.main.async {
+                guard let self, run == self.passageRun, self.model.passage != nil else { return }
+                switch result {
+                case .success(let whole): self.model.passage = whole
+                case .failure(let error):
+                    self.model.passage?.busy = false
+                    self.model.passage?.problem = (error as? SayTVPainter.Unavailable)?.why ?? "The Xanadu archive could not be asked."
+                }
+            }
+        }
+    }
+
+    // MARK: keys
+
+    private var keyMonitor: Any?
+
+    /// → and ← turn the page (as "next" and "back" do), esc closes what is on top. Not while text is being typed.
+    private func watchKeys() {
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self, event.modifierFlags.intersection([.command, .option, .control]).isEmpty else { return event }
+            if let typing = NSApp.keyWindow?.firstResponder as? NSTextView, !typing.string.isEmpty { return event }
+            switch event.keyCode {
+            case 124: self.key("next"); return nil
+            case 123: self.key("previous"); return nil
+            case 53:
+                if self.model.passage != nil { self.openPassage(nil) }
+                else if self.model.zoom != nil { self.model.zoom = nil }
+                else if self.model.selection != nil { self.model.selection = nil }
+                else { return event }
+                return nil
+            default: return event
+            }
+        }
+    }
+
+    private func key(_ word: String) {
+        if model.zoom != nil, model.passage == nil { return }      // the list of finds has no pages
+        if zoomHears(word) != nil { return }
+        if programmeHears(word) != nil { return }
+        model.once(word)
     }
 
     /// Open the board set with this number on the zoom screen.
@@ -472,6 +543,15 @@ final class SayTVMac {
                 model.selection = CGRect(x: x, y: y, width: w, height: h)
             } else { model.selection = nil }
             return SayHTTP.response("{\"selected\":\(model.selection != nil)}")
+        case "/key":                               // as if → (right), ← (left) was pressed
+            key(req.query["k"] == "left" ? "previous" : "next")
+            return SayHTTP.response(model.state.json)
+        case "/passage":                           // the passage that is open whole, as text; ?id= opens one
+            if let id = req.query["id"] { openPassage(id.isEmpty ? nil : id) }
+            guard let p = model.passage else { return SayHTTP.response("{\"passage\":null}") }
+            return SayHTTP.response(Self.json(["id": p.id, "words": p.words, "before": String(p.before.suffix(200)), "after": String(p.after.prefix(200)),
+                                               "places": p.places.joined(separator: "\n"), "previous": p.previous ?? "", "next": p.next ?? "",
+                                               "near": p.near.map(\.id).joined(separator: " "), "busy": "\(p.busy)", "problem": p.problem ?? ""]))
         case "/zoom":                              // what zoom found, as text
             guard let z = model.zoom else { return SayHTTP.response("{\"zoom\":null}") }
             return SayHTTP.response(Self.json(["text": z.text, "busy": "\(z.busy)", "problem": z.problem ?? "",

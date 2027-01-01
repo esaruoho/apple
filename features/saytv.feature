@@ -125,6 +125,19 @@ Feature: Press a button, say "circle", a circle appears on the living-room Apple
     When "zoom" / "lähennä" is said, or the gold button is pressed
     Then the marked part is shown large, with board sets that share its rarer words and the nearest Xanadu passages
     And a number opens a found set, "back" or "zoom out" returns, and "zoom into lloyd zirbes" asks with words instead
+  @built
+  Scenario: a found quote opens whole: its page, its sources, its neighbours (Xanadu passage + look)
+    # saytv/SayTVZoom.swift (passage, PassageLayer), saytv/SayTVMac.swift (openPassage)
+    # 2027-01-01: "quote one" opened Jefimenko-232 with the text around it, two files it stands in, and ledger place
+    # 233 of 722; → went on to Jefimenko-233; "back" returned to the list. Seen in real window captures.
+    Given the zoom list shows quotes, each in full
+    When one is clicked, or "quote one" is said
+    Then its words stand white in the page around them, with source, the files they stand in, and similar wording elsewhere
+    And → ← or "next" / "previous" walk that person's ledger, and esc or "back" returns to the list
+    And LaTeX in the page is shown as readable signs (shared/MarkdownAttributed.swift)
+  @built
+  Scenario: → and ← turn the page wherever "next" and "back" would; esc closes what is on top
+    # saytv/SayTVMac.swift (watchKeys). 2027-01-01: checked through /key (same code path); the keys themselves were not pressed.
   @built @untested
   Scenario: the part is marked by a real drag of the mouse (the frame was only set over /select), and "zoom" by a real voice
   @built

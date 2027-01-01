@@ -30,6 +30,30 @@ struct SayZoomFound {
     var problem: String? = nil
 }
 
+/// One passage of the Xanadu archive, whole: the words in their page, where they stand, and the
+/// ways on from it (the ZigZag rows it stands in).
+struct SayPassage {
+    var id: String
+    var who = ""
+    var title = ""
+    var words = ""
+    var source = ""
+    var before = ""
+    var after = ""
+    /// Every file the words stand in: "original text · name.txt · lines 4192–4195".
+    var places: [String] = []
+    /// The passages before and after it in that person's ledger, and where it is in it.
+    var previous: String? = nil
+    var next: String? = nil
+    var at = 0
+    var of = 0
+    /// Passages of others with the same uncommon words (a hint from the computer, not a claim).
+    var near: [SayZoomFound.Quote] = []
+    var remarks: [String] = []
+    var busy = true
+    var problem: String? = nil
+}
+
 @Observable final class SayTVModel {
     var state = SayState()
     /// The generated picture for `state.picture`, once it is ready.
@@ -49,6 +73,9 @@ struct SayZoomFound {
     /// Mac driver hooks for the zoom button and its list.
     @ObservationIgnored var onZoom: (() -> Void)?
     @ObservationIgnored var onZoomPick: ((Int) -> Void)?
+    /// A passage opened whole from the zoom screen, or nil; and the hook that opens one by its number.
+    var passage: SayPassage? = nil
+    @ObservationIgnored var onPassage: ((String?) -> Void)?
     /// Why a picture could not be made, shown under the prompt.
     var pictureProblem: String? = nil
     /// Names of the SayTV apps on Apple TVs this Mac is drawing on.
@@ -109,6 +136,7 @@ struct SayZoomFound {
         if s.picture != state.picture { image = nil; pictureProblem = nil }
         if s.deck != state.deck || s.slide != state.slide { selection = nil }
         zoom = nil
+        passage = nil
         withAnimation(.spring(response: 0.42, dampingFraction: 0.72)) { state = s }
         onShow?(s)
     }
