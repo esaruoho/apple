@@ -80,7 +80,7 @@ what a name would find. The app starts `convey` through a login shell, so it nee
 ## Zoom
 
 With a board or an 8-bit room on screen, drag across a part of it. A gold frame marks it. Say "zoom"
-("lähennä"), or press the gold button under the frame. SayTV reads the words in the marked part (Apple's
+("lähennä"), press space, or press the gold button under the frame. SayTV reads the words in the marked part (Apple's
 Vision, on this Mac) and asks the Xanadu archive of verified quotations about them
 (`~/work/xanadu/mentors/xanadu_mcp.py --call ask`, the same question its MCP server answers; on this Mac).
 

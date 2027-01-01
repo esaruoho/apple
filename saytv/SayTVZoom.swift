@@ -338,11 +338,9 @@ struct ZoomLayer: View {
         ZStack {
             Color.black.opacity(0.992).ignoresSafeArea()
             VStack(alignment: .leading, spacing: unit * 0.02) {
-                top
-                Spacer(minLength: 0)
-                quote
-                Spacer(minLength: 0)
-                bottom
+                top.layoutPriority(2)          // the marked part keeps its size whatever the quote's length
+                quote.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                bottom.layoutPriority(2)
             }
             .padding(.horizontal, unit * 0.07)
             .padding(.top, unit * 0.11)
@@ -359,7 +357,7 @@ struct ZoomLayer: View {
                     Image(decorative: crop, scale: 1).resizable().scaledToFit()
                         .clipShape(RoundedRectangle(cornerRadius: unit * 0.008))
                         .overlay(RoundedRectangle(cornerRadius: unit * 0.008).stroke(Self.gold, lineWidth: max(1.5, unit * 0.003)))
-                        .frame(maxHeight: unit * 0.3, alignment: .topLeading)
+                        .frame(height: unit * 0.3, alignment: .topLeading)
                         .layoutPriority(1)
                 }
                 Spacer(minLength: 0)

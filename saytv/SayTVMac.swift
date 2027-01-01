@@ -278,7 +278,7 @@ final class SayTVMac {
             // While zoom is open the arrows and esc are always its own. Otherwise they are left alone while text is being typed.
             let typed = (NSApp.keyWindow?.firstResponder as? NSTextView)?.string ?? ""
             let zoomed = self.model.zoom != nil || self.model.passage != nil
-            if [123, 124, 125, 126, 53, 36].contains(event.keyCode) { self.log("key \(event.keyCode)" + (typed.isEmpty ? "" : " while “\(typed)” is typed") + (zoomed ? " (zoom open)" : "")) }
+            if [123, 124, 125, 126, 53, 36, 49].contains(event.keyCode) { self.log("key \(event.keyCode)" + (typed.isEmpty ? "" : " while “\(typed)” is typed") + (zoomed ? " (zoom open)" : "")) }
             if !typed.isEmpty, !(zoomed && event.keyCode != 36) { return event }
             switch event.keyCode {
             case 124: self.key("next"); return nil
@@ -289,6 +289,9 @@ final class SayTVMac {
                 if let typing = NSApp.keyWindow?.firstResponder as? NSTextView, !typing.string.isEmpty { return event }
                 if let z = self.model.zoom, z.quotes.indices.contains(z.at) { self.openPassage(z.quotes[z.at].id); return nil }
                 return event
+            case 49 where self.model.selection != nil && self.model.zoom == nil && typed.isEmpty:   // space on a marked part: zoom into it
+                self.zoom(words: "")
+                return nil
             case 53:
                 if self.model.passage != nil { self.openPassage(nil) }
                 else if self.model.zoom != nil { self.model.zoom = nil }
@@ -608,7 +611,7 @@ final class SayTVMac {
             } else { model.selection = nil }
             return SayHTTP.response("{\"selected\":\(model.selection != nil)}")
         case "/press":                             // a real key event through the app's own queue: right, left, up, down, esc, return
-            let codes: [String: UInt16] = ["right": 124, "left": 123, "up": 126, "down": 125, "esc": 53, "return": 36]
+            let codes: [String: UInt16] = ["space": 49, "right": 124, "left": 123, "up": 126, "down": 125, "esc": 53, "return": 36]
             guard let code = codes[req.query["k"] ?? ""], let window = NSApp.windows.first(where: { $0.canBecomeMain }),
                   let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                                                windowNumber: window.windowNumber, context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: code)
