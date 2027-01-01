@@ -18,13 +18,22 @@ import Observation
 
 /// What zooming into a part of a board found (SayTVZoom.swift on the Mac).
 struct SayZoomFound {
-    struct Quote: Identifiable { let id: String; let who: String; let title: String; let words: String }
+    struct Quote: Identifiable {
+        let id: String; let who: String; let title: String; let words: String
+        /// Gemini's line on how it bears on the marked part, when Gemini was asked.
+        var why = ""
+    }
     struct Board: Identifiable { let name: String; let pictures: Int; var id: String { name } }
     var crop: CGImage?
     /// The words looked for: read from the marked part, or said.
     var text = ""
     var boards: [Board] = []
     var quotes: [Quote] = []
+    /// Which quote is on the screen, large.
+    var at = 0
+    /// What Gemini makes of the marked part, when it was asked; and whether it is being asked now.
+    var about = ""
+    var asking = false
     /// Still looking: boards come first, the archive a few seconds later.
     var busy = true
     var problem: String? = nil
@@ -76,6 +85,8 @@ struct SayPassage {
     /// A passage opened whole from the zoom screen, or nil; and the hook that opens one by its number.
     var passage: SayPassage? = nil
     @ObservationIgnored var onPassage: ((String?) -> Void)?
+    @ObservationIgnored var onZoomStep: ((Int) -> Void)?
+    @ObservationIgnored var onGemini: (() -> Void)?
     /// Why a picture could not be made, shown under the prompt.
     var pictureProblem: String? = nil
     /// Names of the SayTV apps on Apple TVs this Mac is drawing on.

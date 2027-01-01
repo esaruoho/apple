@@ -45,6 +45,7 @@ mkdir -p "$APP/Contents/Resources"
 iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/SayTV.icns"
 # The stories SayTV can tell (web pages steered by voice, SayTVStory.swift), if any are here.
 [ -d stories ] && /bin/cp -R stories "$APP/Contents/Resources/stories"
+/bin/cp zoom_gemini.py "$APP/Contents/Resources/zoom_gemini.py"
 
 # A stable signature keeps the microphone / speech permissions across rebuilds (ad-hoc re-asks every time).
 ID="$(security find-identity -v -p codesigning | awk -F'"' '/Apple Development/ {print $2; exit}')"

@@ -142,6 +142,16 @@ Feature: Press a button, say "circle", a circle appears on the living-room Apple
     # 2027-01-01: a drag sent to the page as pointer events turned the globe (before / after captures looked at).
     # A real mouse drag in the window, and typing while the story is on, were not tried.
   @built
+  Scenario: zoom shows the quotes one at a time, large, and Gemini can choose them in context
+    # saytv/SayTVZoom.swift (ZoomLayer, gemini), saytv/zoom_gemini.py, saytv/SayTVMac.swift (zoomStep, askGemini)
+    # 2027-01-01: Esa: "i should be shown the quotes directly, in large screen, so i can read them myself, and then continue
+    # onwards. what would it take to shoot gemini api at this to get the results based on the context". Seen in a real window
+    # capture: one quote large, stepper 1 / 2, Gemini's sentence on the marked part and its line under the quote.
+    Then → ← / "next" / "previous" / "quote three" step through the quotes, ↩ or a click opens the page around one
+    And "ask gemini" sends the marked picture, its words and the candidate passages to Gemini, only when asked
+    And the quotations always come from Xanadu word for word; Gemini only chooses, orders and says why, without labelling the claim
+    And maths in a quote is readable (f₀, c²): shared/MarkdownAttributed.swift learned subscripts and superscripts
+  @built
   Scenario: → and ← turn the page wherever "next" and "back" would; esc closes what is on top
     # saytv/SayTVMac.swift (watchKeys). 2027-01-01: checked through /key (same code path); the keys themselves were not pressed.
   @built @untested

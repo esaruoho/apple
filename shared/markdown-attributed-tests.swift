@@ -41,6 +41,9 @@ enum MarkdownTests {
         let tagged = MarkdownAttributed.render(#"$$ \rho_{\text{max}} \approx \frac{5c^6}{G^3m^2}. \tag{19-3.15} $$"#).string
         check(tagged.contains("max") && !tagged.contains("text") && tagged.contains("(19-3.15)") && !tagged.contains("tag"),
               "\\text{max} is its words and \\tag{n} is (n): " + tagged)
+        let scripts = MarkdownAttributed.render(#"$$ \text{Logarithmic decrement} = \frac{R}{2f_0L} $$ and $E = mc^2$ and $x_{12}$ and $V_a$"#).string
+        check(scripts.contains("2f₀L") && scripts.contains("mc²") && scripts.contains("x₁₂") && scripts.contains("V_a"),
+              "f_0 → f₀, c^2 → c², x_{12} → x₁₂, and V_a stays: " + scripts)
         let math = MarkdownAttributed.render(#"($ \mathcal{E} = -N \frac{d\Phi}{dt} $)"#)
         let ms = math.string
         check(ms.contains("ℰ = -N dΦ/dt"), "inline LaTeX renders to math text")

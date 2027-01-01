@@ -171,3 +171,17 @@ sometimes did nothing, sometimes fast, sometimes slow: make it fast and proper.
 - Cause: the page had no steering at all (only stirring in the last scene), and the web view took the keyboard.
 - Built: drag-to-turn in the page (earth.js, main.js), `StoryWebView` that refuses the keyboard, `/storyjs`.
 - Files: saytv/SayTVStory.swift, SayTVMac.swift, README.md, features/saytv.feature; the page itself is not in git.
+
+## 2027-01-01, night: quotes large, Gemini in context
+- Same transcript and resume line as "the story" above.
+- Esa, with raw LaTeX in a quote on the list: "the latex is not formatted. more to the point, i should be shown the
+  quotes directly, in large screen, so i can read them myself, and then continue onwards. what would it take to shoot
+  gemini api at this to get the results based on the context"
+- Built: the zoom screen is now one large quote at a time; `saytv/zoom_gemini.py` (Gemini reads the marked part,
+  Xanadu answers its questions, Gemini chooses); LaTeX converted on the list too; the shared converter learned
+  subscripts and superscripts.
+- Claude's choices: Gemini runs only when asked (it sends the picture and passages to Google), and its prompt
+  forbids labelling the claim (its first answer called the board "fringe").
+- Files: saytv/SayTVZoom.swift, zoom_gemini.py, SayTVCore.swift, SayTVMac.swift, SayTVModel.swift, saytv-tests.swift,
+  build.sh, README.md, bin/saytv, features/saytv.feature, shared/MarkdownAttributed.swift,
+  shared/markdown-attributed-tests.swift. Direct push, no PR.

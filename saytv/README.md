@@ -81,25 +81,32 @@ what a name would find. The app starts `convey` through a login shell, so it nee
 
 With a board or an 8-bit room on screen, drag across a part of it. A gold frame marks it. Say "zoom"
 ("lähennä"), or press the gold button under the frame. SayTV reads the words in the marked part (Apple's
-Vision, on this Mac) and shows, beside the enlarged part:
+Vision, on this Mac) and asks the Xanadu archive of verified quotations about them
+(`~/work/xanadu/mentors/xanadu_mcp.py --call ask`, the same question its MCP server answers; on this Mac).
 
-- **More boards:** other board sets whose names share those words; rare words count most.
-- **From the archive (Xanadu):** the nearest verified quotations, each with who said it and its number.
-  This is the same question the Xanadu MCP server answers (`~/work/xanadu/mentors/xanadu_mcp.py --call ask`).
-  It runs on this Mac and takes a few seconds; nothing goes out.
+**The quotes, one at a time, large.** The screen shows one quotation big enough to read across the room,
+with who said it and its number. → and ← (or "next" / "previous", or "quote three") go through them.
+The marked part is small at the top left; other board sets that share its rarer words are at the bottom
+left (say a number or click one to open it).
 
-**Read a quote whole:** click it, or say "quote one" ("sitaatti yksi"). The passage is shown on its page:
-the text before and after it, the source, every file the words stand in, and passages of others with
-similar wording (Xanadu's `passage` and `look`). → and ← (or "next" / "previous") go through the found
-quotes one after the other; ↑ and ↓ (or the gold buttons) walk that person's ledger; click a similar
-passage to go there. Esc or "back" returns to the list, esc again to the board.
+**The page around a quote:** ↩, a click, or "the whole page" ("koko sivu"). The words stand white in the
+text before and after them, with the source, every file they stand in, their place in that person's
+ledger, and similar wording from others (Xanadu's `passage` and `look`). There → ← still go to the next
+and previous found quote, ↑ ↓ walk the ledger.
 
-**Keys:** → and ← turn the page wherever "next" and "back" would (boards, rooms, a programme, the story).
-Esc closes the passage, then the zoom list, then the gold frame.
+**Esc** goes back one level: page → quote → the board with its gold frame → the plain board.
 
-Say a number ("two", "kaksi") or click a row to open that board set. "back" or "zoom out" returns to the
-board. With nothing marked, "zoom" reads the whole board; "zoom into lloyd zirbes" asks with those words.
-`curl 'localhost:8765/zoom'` gives what was found as text.
+**Ask Gemini** (the button at the top right, or "ask gemini", or `saytv ask gemini`): Gemini looks at the
+marked picture and its words, says in a sentence or two what it claims, writes three search questions,
+the archive answers them, and Gemini puts the passages that really bear on the claim first, each with a
+line on why. The quotations still come from the archive, word for word. This is the one part of zoom
+that leaves the Mac: the marked picture, its words and the candidate passages go to Google. It only
+happens when you ask. Helper: `saytv/zoom_gemini.py`; it uses the key `convey 8bit` uses.
+
+**Keys everywhere:** → and ← turn the page wherever "next" and "back" would (boards, rooms, a programme,
+the story). With nothing marked, "zoom" reads the whole board; "zoom into lloyd zirbes" asks with those
+words. Maths in a quote is shown as readable signs (f₀, c², R/2f₀L). `curl 'localhost:8765/zoom'` gives
+what was found as text.
 
 ## Programmes
 

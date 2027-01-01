@@ -227,6 +227,8 @@ func check(_ cond: Bool, _ name: String) {
         check(SayZoom.pick("open number two") == 1 && SayZoom.pick("kolme") == 2 && SayZoom.pick("3") == 2 && SayZoom.pick("next") == nil, "zoom: a number picks a find")
         check(SayZoom.keywords("Lloyd Zirbes, American Scientist. Galileo was incorrect; Newton was incorrect, and this is it") == ["lloyd", "zirbes", "american", "scientist", "galileo", "incorrect", "newton"], "zoom: keywords are the longer words, once each")
         check(SayZoom.quote("quote two") == 1 && SayZoom.quote("sitaatti kolme") == 2 && SayZoom.pick("quote two") == nil && SayZoom.quote("two") == nil, "zoom: \"quote two\" opens a passage, \"two\" a board")
+        check(SayZoom.whole("the whole page") && SayZoom.whole("koko sivu") && !SayZoom.whole("next"), "zoom: \"the whole page\" opens the quote in its page")
+        check(SayZoom.gemini("ask gemini") && !SayZoom.gemini("next"), "zoom: \"ask gemini\"")
         var zm = SayState(); zm.scene = 3
         check(!zm.apply("zoom into rain") && zm.scene == 3 && SayProgramme.turn("zoom back") == nil, "zoom: its words are not story or page words")
 

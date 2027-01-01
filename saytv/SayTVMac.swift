@@ -33,6 +33,8 @@ final class SayTVMac {
         model.onZoom = { [weak self] in self?.zoom(words: "") }
         model.onZoomPick = { [weak self] i in self?.zoomPick(i) }
         model.onPassage = { [weak self] id in self?.openPassage(id) }
+        model.onZoomStep = { [weak self] by in self?.zoomStep(by) }
+        model.onGemini = { [weak self] in self?.askGemini() }
         watchKeys()
         model.onShow = { [weak self] s in self?.relay.send(s.setPath) }
         relay.onChange = { [weak self] names in
@@ -149,11 +151,16 @@ final class SayTVMac {
             return nil
         }
         guard let zoom = model.zoom else { return nil }
-        if let i = SayZoom.quote(text) {
+        if SayZoom.gemini(text) { askGemini(); return true }
+        if let i = SayZoom.quote(text) {            // "quote three": that one, large
             guard zoom.quotes.indices.contains(i) else { return false }
-            openPassage(zoom.quotes[i].id)
+            model.zoom?.at = i
             return true
         }
+        let w = SayState.words(text)
+        if SayZoom.whole(text), zoom.quotes.indices.contains(zoom.at) { openPassage(zoom.quotes[zoom.at].id); return true }
+        if w.contains(where: { ["previous", "edellinen"].contains($0) }) { zoomStep(-1); return true }
+        if w.contains(where: { SayStory.nextWords.contains($0) }) { zoomStep(1); return true }
         if let turn = SayProgramme.turn(text), turn == .back { model.zoom = nil; return true }
         if SayState.understood(text).isEmpty, SayProgramme.turn(text) == nil, let i = SayZoom.pick(text) { return zoomPick(i) }
         return nil
@@ -194,6 +201,41 @@ final class SayTVMac {
         return true
     }
 
+    /// The next or the previous found quote, large.
+    private func zoomStep(_ by: Int) {
+        guard let zoom = model.zoom, !zoom.quotes.isEmpty else { return }
+        model.zoom?.at = max(0, min(zoom.quotes.count - 1, zoom.at + by))
+    }
+
+    /// Let Gemini read the marked part and choose the passages. This is the one part of zoom that leaves the Mac.
+    private func askGemini() {
+        guard let zoom = model.zoom, !zoom.asking, !zoom.text.isEmpty else { return }
+        let run = zoomRun, text = zoom.text, crop = zoom.crop
+        model.zoom?.asking = true
+        log("zoom: asking Gemini about the marked part")
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let result = Result { try SayTVZoom.gemini(text, crop: crop) }
+            DispatchQueue.main.async {
+                guard let self, run == self.zoomRun, self.model.zoom != nil else { return }
+                self.model.zoom?.asking = false
+                switch result {
+                case .success(let got):
+                    self.model.zoom?.about = got.about
+                    if !got.quotes.isEmpty {        // Gemini's choices first, then the ones it passed over
+                        let chosen = Set(got.quotes.map(\.id))
+                        let rest = (self.model.zoom?.quotes ?? []).filter { !chosen.contains($0.id) }
+                        self.model.zoom?.quotes = got.quotes + rest
+                        self.model.zoom?.at = 0
+                    }
+                    self.log("zoom: Gemini chose \(got.quotes.count) passages")
+                case .failure(let error):
+                    self.log("zoom: " + ((error as? SayTVPainter.Unavailable)?.why ?? "\(error)"))
+                    self.model.zoom?.about = (error as? SayTVPainter.Unavailable)?.why ?? "Gemini could not be asked."
+                }
+            }
+        }
+    }
+
     private var passageRun = 0
 
     /// Show one passage of the archive whole (nil closes it): what is known at once, the page around it when Xanadu answers.
@@ -206,6 +248,7 @@ final class SayTVMac {
             start.who = known.who; start.title = known.title; start.words = known.words
         } else { start.who = String(id.prefix { $0 != "-" }) }
         model.passage = start
+        if let i = model.zoom?.quotes.firstIndex(where: { $0.id == id }) { model.zoom?.at = i }   // esc lands on the same quote
         log("passage \(id)")
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let result = Result { try SayTVZoom.passage(id) }
@@ -235,6 +278,10 @@ final class SayTVMac {
             case 123: self.key("previous"); return nil
             case 125 where self.model.passage != nil: if let id = self.model.passage?.next { self.openPassage(id) }; return nil      // ↓ on in the ledger
             case 126 where self.model.passage != nil: if let id = self.model.passage?.previous { self.openPassage(id) }; return nil  // ↑ back in the ledger
+            case 36 where self.model.zoom != nil && self.model.passage == nil:      // ↩ the page around the quote on screen
+                if let typing = NSApp.keyWindow?.firstResponder as? NSTextView, !typing.string.isEmpty { return event }
+                if let z = self.model.zoom, z.quotes.indices.contains(z.at) { self.openPassage(z.quotes[z.at].id); return nil }
+                return event
             case 53:
                 if self.model.passage != nil { self.openPassage(nil) }
                 else if self.model.zoom != nil { self.model.zoom = nil }
@@ -247,7 +294,7 @@ final class SayTVMac {
     }
 
     private func key(_ word: String) {
-        if model.zoom != nil, model.passage == nil { return }      // the list of finds has no pages
+        if model.zoom != nil, model.passage == nil { zoomStep(word == "next" ? 1 : -1); return }   // the found quotes, one at a time
         if zoomHears(word) != nil { return }
         if programmeHears(word) != nil { return }
         model.once(word)
@@ -564,7 +611,7 @@ final class SayTVMac {
                                                "near": p.near.map(\.id).joined(separator: " "), "busy": "\(p.busy)", "problem": p.problem ?? ""]))
         case "/zoom":                              // what zoom found, as text
             guard let z = model.zoom else { return SayHTTP.response("{\"zoom\":null}") }
-            return SayHTTP.response(Self.json(["text": z.text, "busy": "\(z.busy)", "problem": z.problem ?? "",
+            return SayHTTP.response(Self.json(["text": z.text, "busy": "\(z.busy)", "problem": z.problem ?? "", "at": "\(z.at)", "about": z.about, "asking": "\(z.asking)",
                                                "boards": z.boards.map { "\($0.name) (\($0.pictures))" }.joined(separator: "\n"),
                                                "quotes": z.quotes.map { "\($0.id) \($0.who): \($0.words)" }.joined(separator: "\n")]))
         case "/programmes":                        // the saved running orders, and the one that is on

@@ -198,10 +198,42 @@ enum MarkdownAttributed {
         var s = latex.trimmingCharacters(in: .whitespacesAndNewlines)
         s = replaceFractions(in: s)
         s = replaceCommands(in: s)
+        s = replaceScripts(in: s)
         s = s.replacingOccurrences(of: #"\\left|\\right"#, with: "", options: .regularExpression)
         s = s.replacingOccurrences(of: #"\\,"#, with: " ", options: .regularExpression)
         s = s.replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
         return s.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private static let subs: [Character: Character] = ["0":"₀","1":"₁","2":"₂","3":"₃","4":"₄","5":"₅","6":"₆","7":"₇","8":"₈","9":"₉","+":"₊","-":"₋"]
+    private static let sups: [Character: Character] = ["0":"⁰","1":"¹","2":"²","3":"³","4":"⁴","5":"⁵","6":"⁶","7":"⁷","8":"⁸","9":"⁹","+":"⁺","-":"⁻","n":"ⁿ"]
+
+    // f_0 → f₀, c^2 → c², x_{12} → x₁₂. Only when every character has a small form; otherwise it is left as written.
+    private static func replaceScripts(in input: String) -> String {
+        var out = ""
+        let a = Array(input)
+        var i = 0
+        while i < a.count {
+            if (a[i] == "_" || a[i] == "^"), i + 1 < a.count {
+                let map = a[i] == "_" ? subs : sups
+                var body: [Character] = [], end = i + 1
+                if a[i + 1] == "{" {
+                    var j = i + 2
+                    while j < a.count, a[j] != "}" { body.append(a[j]); j += 1 }
+                    end = j < a.count ? j + 1 : i + 1
+                    if j >= a.count { body = [] }
+                } else {
+                    body = [a[i + 1]]; end = i + 2
+                }
+                if !body.isEmpty, body.allSatisfy({ map[$0] != nil }) {
+                    out += String(body.map { map[$0]! })
+                    i = end
+                    continue
+                }
+            }
+            out.append(a[i]); i += 1
+        }
+        return out
     }
 
     private static func replaceCommands(in input: String) -> String {

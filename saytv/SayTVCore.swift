@@ -194,6 +194,13 @@ enum SayZoom {
         return w[(i + 1)...].contains { outWords.contains($0) }
     }
 
+    /// "the whole page" / "koko sivu": the quote on screen with the page around it.
+    static let wholeWords: Set<String> = ["whole", "page", "context", "around", "source", "koko", "sivu", "yhteys", "lähde"]
+    /// "gemini" / "ask gemini": let Gemini read the marked part and choose the passages (this leaves the Mac).
+    static let geminiWords: Set<String> = ["gemini", "geminiltä"]
+    static func whole(_ text: String) -> Bool { SayState.words(text).contains { wholeWords.contains($0) } }
+    static func gemini(_ text: String) -> Bool { SayState.words(text).contains { geminiWords.contains($0) } }
+
     static let quoteWords: Set<String> = ["quote", "quotation", "passage", "sitaatti", "lainaus", "kohta"]
 
     /// "two" / "kaksi" / "2" → 1: which of the numbered boards to open. Nil when a quote is meant.
