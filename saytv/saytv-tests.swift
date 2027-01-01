@@ -234,6 +234,8 @@ func check(_ cond: Bool, _ name: String) {
         check(SayDeck.bare("red star", in: sets) == nil && SayDeck.bare("draw zirbes falling", in: sets) == nil && SayDeck.bare("a fox in the snow", in: sets) == nil,
               "a name alone: known words, a drawing, and strangers are left alone")
         check(SayDeck.ranked("lloyd zirbes", in: sets).first == 0, "lloyd zirbes → zirbes-gravity")
+        check(SayZoom.columns("three columns") == 3 && SayZoom.columns("kaksi palstaa") == 2 && SayZoom.columns("one column") == 1 && SayZoom.columns("three") == nil && SayZoom.columns("five columns") == nil,
+              "zoom: \"three columns\" puts quotes side by side")
         var zm = SayState(); zm.scene = 3
         check(!zm.apply("zoom into rain") && zm.scene == 3 && SayProgramme.turn("zoom back") == nil, "zoom: its words are not story or page words")
 

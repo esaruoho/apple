@@ -106,6 +106,11 @@ The marked part is small at the top left; other board sets that share its rarer 
 left (say a number or click one to open it). The set you pick opens with the other related sets after it,
 so "next" keeps going through everything that was found, and Esc comes back to the zoom screen.
 
+**Side by side:** two or three quotes can stand next to each other as columns. Press 1, 2 or 3 at the
+bottom right of the zoom screen, or say "three columns" ("kaksi palstaa"). The choice is kept. The quote
+with the gold line over it is the current one: → ← move it, ↩ opens its page, and a click on any column
+opens that one.
+
 **The page around a quote:** ↩, a click, or "the whole page" ("koko sivu"). The words stand white in the
 text before and after them, with the source, every file they stand in, their place in that person's
 ledger, and similar wording from others (Xanadu's `passage` and `look`). There → ← still go to the next

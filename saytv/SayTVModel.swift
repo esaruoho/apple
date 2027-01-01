@@ -87,6 +87,10 @@ struct SayPassage {
     /// A passage opened whole from the zoom screen, or nil; and the hook that opens one by its number.
     var passage: SayPassage? = nil
     @ObservationIgnored var onPassage: ((String?) -> Void)?
+    /// How many found quotes stand side by side on the zoom screen (1 to 3). Kept between runs.
+    var zoomColumns: Int = max(1, min(3, UserDefaults.standard.object(forKey: "zoomColumns") as? Int ?? 3)) {
+        didSet { UserDefaults.standard.set(zoomColumns, forKey: "zoomColumns") }
+    }
     @ObservationIgnored var onZoomStep: ((Int) -> Void)?
     @ObservationIgnored var onPassageBoard: ((Int) -> Void)?
     @ObservationIgnored var onZoomClose: (() -> Void)?

@@ -214,6 +214,14 @@ enum SayZoom {
     static func whole(_ text: String) -> Bool { SayState.words(text).contains { wholeWords.contains($0) } }
     static func gemini(_ text: String) -> Bool { SayState.words(text).contains { geminiWords.contains($0) } }
 
+    /// "three columns" / "kaksi palstaa": how many quotes stand side by side (1 to 3). Nil when not asked.
+    static let columnWords: Set<String> = ["column", "columns", "palsta", "palstaa", "sarake", "saraketta", "rinnakkain"]
+    static func columns(_ text: String) -> Int? {
+        let w = SayState.words(text)
+        guard w.contains(where: { columnWords.contains($0) }), let n = w.compactMap({ numbers[$0] }).first, n < 3 else { return nil }
+        return n + 1
+    }
+
     static let quoteWords: Set<String> = ["quote", "quotation", "passage", "sitaatti", "lainaus", "kohta"]
 
     /// "two" / "kaksi" / "2" → 1: which of the numbered boards to open. Nil when a quote is meant.

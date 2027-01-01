@@ -159,6 +159,7 @@ final class SayTVMac {
         }
         guard let zoom = model.zoom else { return nil }
         if SayZoom.gemini(text) { askGemini(); return true }
+        if let n = SayZoom.columns(text) { model.zoomColumns = n; return true }      // "three columns"
         if let i = SayZoom.quote(text) {            // "quote three": that one, large
             guard zoom.quotes.indices.contains(i) else { return false }
             model.zoom?.at = i

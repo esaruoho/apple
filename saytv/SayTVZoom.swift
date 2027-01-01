@@ -426,7 +426,10 @@ struct ZoomLayer: View {
             }
             ForEach(Array(found.boards.enumerated()), id: \.element.id) { i, board in boardRow(i, board) }
             Spacer(minLength: 0)
-            if found.quotes.count > 1 { stepper.frame(maxWidth: .infinity, alignment: .trailing) }
+            if found.quotes.count > 1 {
+                columnPicker.frame(maxWidth: .infinity, alignment: .trailing)
+                stepper.frame(maxWidth: .infinity, alignment: .trailing)
+            }
             note("← → next quote · ↩ or click: the page around it · esc: back to the board")
                 .frame(maxWidth: .infinity, alignment: .trailing).multilineTextAlignment(.trailing)
         }
@@ -434,12 +437,69 @@ struct ZoomLayer: View {
 
     @ViewBuilder private var quote: some View {
         if found.quotes.indices.contains(found.at) {
-            quoteButton(found.quotes[found.at])
+            let cols = max(1, min(model.zoomColumns, found.quotes.count))
+            if cols == 1 {
+                quoteButton(found.quotes[found.at])
+            } else {
+                let first = (found.at / cols) * cols          // the page of columns the current quote is on
+                HStack(alignment: .top, spacing: unit * 0.03) {
+                    ForEach(0..<cols, id: \.self) { c in
+                        if found.quotes.indices.contains(first + c) {
+                            column(found.quotes[first + c], number: first + c + 1, current: first + c == found.at, cols: cols)
+                        } else {
+                            Color.clear.frame(maxWidth: .infinity)
+                        }
+                    }
+                }
+            }
         } else if let problem = found.problem {
             big(problem)
         } else {
             big(found.busy ? (found.text.isEmpty ? "reading the marked part…" : "looking through the archive…") : "Nothing near in the archive.")
         }
+    }
+
+    /// One quote of several side by side. The current one (↩ opens its page) has the gold line over it.
+    private func column(_ q: SayZoomFound.Quote, number: Int, current: Bool, cols: Int) -> some View {
+        Button { model.onPassage?(q.id) } label: {
+            VStack(alignment: .leading, spacing: unit * 0.012) {
+                Rectangle().fill(current ? Self.gold : Color.white.opacity(0.18)).frame(height: max(2, unit * (current ? 0.005 : 0.002)))
+                Text("\(number) · " + q.who + " · " + q.id)
+                    .font(.system(size: unit * 0.019, weight: .bold, design: .rounded)).foregroundStyle(Self.gold).lineLimit(1)
+                Text("“" + q.words + "”")
+                    .font(.system(size: unit * (cols == 2 ? 0.031 : 0.025), design: .serif)).foregroundStyle(.white.opacity(current ? 1 : 0.86))
+                    .lineSpacing(unit * 0.005).minimumScaleFactor(0.45)
+                    .multilineTextAlignment(.leading)
+                if !q.title.isEmpty {
+                    Text(q.title).font(.system(size: unit * 0.017, weight: .medium, design: .rounded)).foregroundStyle(Self.gold.opacity(0.8))
+                        .multilineTextAlignment(.leading).lineLimit(3)
+                }
+                if !q.why.isEmpty {
+                    Text("Gemini: " + q.why).font(.system(size: unit * 0.016, design: .rounded)).foregroundStyle(.white.opacity(0.55))
+                        .multilineTextAlignment(.leading).lineLimit(4)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// 1 · 2 · 3: how many quotes side by side.
+    private var columnPicker: some View {
+        HStack(spacing: unit * 0.008) {
+            Image(systemName: "rectangle.split.3x1").font(.system(size: unit * 0.02)).foregroundStyle(.white.opacity(0.5))
+            ForEach(1...3, id: \.self) { n in
+                Button { model.zoomColumns = n } label: {
+                    Text("\(n)").font(.system(size: unit * 0.018, weight: .bold, design: .rounded))
+                        .foregroundStyle(model.zoomColumns == n ? .black : .white.opacity(0.8))
+                        .frame(width: unit * 0.032, height: unit * 0.032)
+                        .background(Circle().fill(model.zoomColumns == n ? Self.gold : Color.white.opacity(0.12)))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .help("How many quotes side by side. Say “three columns”.")
     }
 
     private func quoteButton(_ q: SayZoomFound.Quote) -> some View {
