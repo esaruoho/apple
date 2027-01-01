@@ -40,6 +40,7 @@ check-in hangs has no answer. One public report (an openai/codex GitHub issue) t
 
 ## Mitigation (ours)
 - Keep memory below the line: Sublime Text (5.5 GB), Safari tabs, idle Claude sessions.
+  Sublime's share came from hundreds of windows: fixed 2027-01-01, see [sublime-shelf](sublime-shelf.md).
 - When the 10 s freezes begin, log out and back in yourself. It does the same thing as the
   watchdog kill, but at a moment you choose.
 - **`bin/session-checkpoint`** saves every live session (pid → sessionId → cwd) to

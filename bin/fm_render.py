@@ -155,7 +155,7 @@ def wrap_markdown(text: str, width: int, *, first_width: int | None = None,
             continue
 
         available = max(20, current_first_width - len(prefix))
-        subsequent = continuation_indent if current_first_width != width else prefix
+        subsequent = continuation_indent if current_first_width != width else ""
         subsequent += " " * len(prefix)
         wrapped = textwrap.wrap(
             content,

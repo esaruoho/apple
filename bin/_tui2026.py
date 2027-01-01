@@ -172,7 +172,7 @@ def hm(sec):
     return f"{d}d{h:02d}h" if d else f"{h}h{m:02d}m" if h else f"{m}m"
 
 # ── full-screen loop ─────────────────────────────────────────────────
-def live(fetch, draw, interval=2.0, on_key=None, auto=True, on_mouse=None):
+def live(fetch, draw, interval=2.0, on_key=None, auto=True, on_mouse=None, capture=None):
     """Alt-screen loop. fetch() -> state (slow: network/subprocess); draw(state, interval) -> str.
     on_key(k, state) -> 'quit' | 'refresh' | None (None = just redraw).
     Built in: q/Esc/Ctrl-C quit, r refresh, +/- interval. Refetches every `interval` s.
@@ -180,7 +180,8 @@ def live(fetch, draw, interval=2.0, on_key=None, auto=True, on_mouse=None):
     never poll, e.g. guidance).
     on_mouse(button, x, y, pressed, state) -> same returns as on_key. Opt-in: only
     when given is SGR mouse reporting turned on (rulebook rule 3). x/y are 1-based
-    screen cells; button 0 = left, 64/65 = wheel up/down."""
+    screen cells; button 0 = left, 64/65 = wheel up/down.
+    capture(k) -> True takes the key before the built-ins (for a text field: q, r, Esc)."""
     fd = sys.stdin.fileno(); old = termios.tcgetattr(fd)
     sys.stdout.write("\033[?1049h\033[?25l" + ("\033[?1000h\033[?1006h" if on_mouse else ""))
     try:
@@ -205,6 +206,7 @@ def live(fetch, draw, interval=2.0, on_key=None, auto=True, on_mouse=None):
                 if act == "quit": break
                 if act == "refresh": st = fetch(); last = time.time()
                 continue
+            if capture and capture(k): continue
             if k in ("q", "Q") or k == "\x1b": break
             if auto and k == "+": interval = min(60, interval + 1); continue
             if auto and k == "-": interval = max(1, interval - 1); continue

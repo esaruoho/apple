@@ -360,6 +360,7 @@ Regenerate: `python3 bin/gen-skill-indexes.py`
 `sestit` — same tool as `terminal-session-titles` — `bin/sestit`
 `setup-finances-private.sh` — ONE-TIME setup of a private, password-protected — `bin/setup-finances-private.sh`
 `sgrep` — same tool as `sessions` — `bin/sgrep`
+`shelf` — (no description) — `bin/shelf`
 `shortcut-gen.py` — (no description) — `bin/shortcut-gen.py`
 `show` — (no description) — `bin/show`
 `sim-purge` — safe discovery, dry-run, and unmount/purging of iOS Simulator runtimes, — `bin/sim-purge`
@@ -394,6 +395,7 @@ Regenerate: `python3 bin/gen-skill-indexes.py`
 `terminal-session-titles` — (no description) — `bin/terminal-session-titles`
 `test-iphone-covers` — (no description) — `bin/test-iphone-covers`
 `test-latex2unicode` — (no description) — `bin/test-latex2unicode`
+`test-shelf` — (no description) — `bin/test-shelf`
 `test-tabgroups` — (no description) — `bin/test-tabgroups`
 `test-tag-result-handler` — (no description) — `bin/test-tag-result-handler`
 `test-vault-tools.sh` — end-to-end smoke for the vault + apple ML toolchain. — `bin/test-vault-tools.sh`

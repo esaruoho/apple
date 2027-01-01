@@ -92,6 +92,7 @@
 | sesh | 11 | ✗ | — | ✓ | @built @hw-verified @todo @untested |
 | session-checkpoint | 10 | ✗ | — | ✓ | @built @hw-verified @sim-verified @todo |
 | sessions-mouse | 5 | ✗ | — | ✓ | @built @hw-verified @sim-verified @untested |
+| shelf | 6 | ✗ | — | ✓ | @built @hw-verified @sim-verified @untested |
 | shell-toggles | 3 | ✗ | — | — | @built @verified |
 | spotlight-suggestions | 5 | ✗ | — | — | @built @note @verified |
 | tab-hunt | 2 | ✗ | — | ✓ | @built @hw-verified @untested |
@@ -107,8 +108,8 @@
 | xcode-skills | 10 | ✗ | — | ✓ | @built @designed @hw-verified @sim-verified @todo @untested |
 
 ## Tally (computed)
-- Cards: 95
+- Cards: 96
 - Build-verified: 9
 - Runtime-verified: 11 full + 5 partial
-- **Hardware-verified: 50**  ·  hardware-untested: 0
+- **Hardware-verified: 51**  ·  hardware-untested: 0
 

@@ -87,6 +87,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - [Refuse to commit an account id, bank last-4, key or token](#secret-scan) — `secret-scan.feature`
 - [The master session list is bootable with one word](#sesh) — `sesh.feature`
 - [sessions picker — click and scroll with the mouse](#sessions-mouse) — `sessions-mouse.feature`
+- [Sublime Text starts light, and every file that was open stays one key away](#shelf) — `shelf.feature`
 - [Desktop & Dock visibility from the command bar](#shell-toggles) — `shell-toggles.feature`
 - [Live Spotlight-style suggestions in AppleBar](#spotlight-suggestions) — `spotlight-suggestions.feature`
 - [tab-hunt — walk every Safari tab on one site, one at a time, in front](#tab-hunt) — `tab-hunt.feature`
@@ -1906,6 +1907,23 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - renders cleanly in both Terminal.app and iTerm2 — `@hw-verified`
 
 **Grade:** @built ×1 · @hw-verified ×1 · @sim-verified ×2 · @untested ×2
+
+
+<a id="shelf"></a>
+## Sublime Text starts light, and every file that was open stays one key away
+
+`features/shelf.feature` · [session](shelf.session.md)
+
+**Behaviour (6 scenarios):**
+
+- `shelf trim` turns 302 windows into one without losing a file or unsaved text — `@built @hw-verified`
+- a file opened with `open` becomes a tab in the same window and is logged to the shelf — `@built @hw-verified`
+- above the limit, the clean tab unused longest is closed; unsaved, untitled, missing and loading tabs are not — `@built @sim-verified`
+- saving twice adds nothing, and a file marked done stays off until it is opened again — `@built @sim-verified`
+- `shelf` shows the list and the file side by side in Terminal.app — `@built @hw-verified`
+- `shelf` in iTerm2 — `@built @untested`
+
+**Grade:** @built ×6 · @hw-verified ×3 · @sim-verified ×2 · @untested ×1
 
 
 <a id="shell-toggles"></a>

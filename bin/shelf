@@ -1,0 +1,347 @@
+#!/usr/bin/env python3
+"""shelf — every file you had open in Sublime Text, newest first, without opening Sublime.
+
+  shelf                 browse: list on the left, the file on the right
+  shelf -l [words]      plain list (newest first); words narrow it down
+  shelf open <words|N>  open the best match, or number N from `shelf -l`, in Sublime
+  shelf done <words|N>  take one off the list (the file itself is not touched)
+  shelf unsaved         files whose unsaved Sublime text differs from the file on disk
+  shelf save            copy Sublime's remembered tabs and unsaved text to the shelf
+  shelf trim [--keep N] make Sublime start light: one window, every unsaved tab, the N newest
+                        others (default 20). Runs `save` and a backup first. Quit Sublime first.
+  shelf install         Sublime opens files as tabs, logs them here, keeps at most 40 clean ones
+
+Lives in ~/.local/share/shelf (private). Why: Sublime gave every file its own window and reopened
+hundreds of them at launch. Page: wiki/concepts/sublime-shelf.md  Card: features/shelf.feature
+"""
+import difflib, hashlib, json, os, re, shutil, subprocess, sys, time
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+HOME = os.path.expanduser("~")
+DATA = os.environ.get("SHELF_DATA") or f"{HOME}/.local/share/shelf"
+SUBL = os.environ.get("SHELF_SUBL") or f"{HOME}/Library/Application Support/Sublime Text"
+LOG, UNSAVED, BACKUPS = f"{DATA}/log.jsonl", f"{DATA}/unsaved", f"{DATA}/session-backups"
+AUTO = f"{SUBL}/Local/Auto Save Session.sublime_session"
+NORMAL = f"{SUBL}/Local/Session.sublime_session"
+
+
+# ── the log: append-only; the last time a path appears decides its place ─────
+def append(rows):
+    os.makedirs(DATA, mode=0o700, exist_ok=True)
+    with open(LOG, "a", encoding="utf-8") as f:
+        f.writelines(json.dumps(r, ensure_ascii=False) + "\n" for r in rows)
+
+
+def load():
+    """-> [{path, unsaved?}] newest first, without the ones marked done."""
+    items = {}
+    try:
+        lines = open(LOG, encoding="utf-8").read().splitlines()
+    except FileNotFoundError:
+        lines = []
+    for line in lines:
+        try:
+            r = json.loads(line)
+        except ValueError:
+            continue
+        if "done" in r:
+            items.pop(r["done"], None)
+        elif "path" in r:
+            old = items.pop(r["path"], {})
+            items[r["path"]] = {**old, **r}
+    return list(reversed(items.values()))
+
+
+def search(items, words):
+    words = [w.lower() for w in words]
+    return [i for i in items if all(w in i["path"].lower() for w in words)]
+
+
+def has_unsaved(i):
+    """True while the copied unsaved text is newer than the file."""
+    u = i.get("unsaved")
+    if not u or not os.path.exists(u) or u == i["path"]:
+        return bool(u and u == i["path"])
+    return not os.path.exists(i["path"]) or os.path.getmtime(u) > os.path.getmtime(i["path"])
+
+
+def place(path):
+    d = os.path.dirname(path)
+    if d.startswith(UNSAVED): return "never saved to a file"
+    d = d.replace(f"{HOME}/work/", "").replace(HOME, "~")
+    return d.replace("Library/Mobile Documents/com~apple~CloudDocs", "iCloud")
+
+
+# ── Sublime's session file ───────────────────────────────────────────────────
+def session_path():
+    """Sublime prefers the auto-saved one; use whichever was written last."""
+    have = [p for p in (AUTO, NORMAL) if os.path.exists(p)]
+    return max(have, key=os.path.getmtime) if have else None
+
+
+def tabs(session):
+    """-> [(buffer, sheet)] oldest window first. window_id counts up as windows are made."""
+    out = []
+    for w in sorted(session["windows"], key=lambda w: w.get("window_id", 0)):
+        for g in w.get("groups", []):
+            for s in g.get("sheets", []):
+                b = s.get("buffer")
+                if isinstance(b, int) and b < len(w["buffers"]):
+                    out.append((w["buffers"][b], s))
+    return out
+
+
+def keep_unsaved(buf):
+    text = buf["contents"]
+    if buf.get("file"):
+        stem, ext = os.path.splitext(os.path.basename(buf["file"]))
+    else:
+        first = next((l for l in text.splitlines() if l.strip()), "untitled")
+        stem, ext = re.sub(r"[^\w]+", "-", first).strip("-")[:60] or "untitled", ".md"
+    h = hashlib.sha256(text.encode()).hexdigest()[:8]
+    dst = f"{UNSAVED}/{stem[:150]}--{h}{ext}"
+    if not os.path.exists(dst):
+        os.makedirs(UNSAVED, mode=0o700, exist_ok=True)
+        with open(dst, "w", encoding="utf-8") as f:
+            f.write(text)
+    return dst
+
+
+def save(session=None):
+    if session is None:
+        p = session_path()
+        if not p: sys.exit("shelf: no Sublime session found")
+        session = json.load(open(p, encoding="utf-8"))
+    known = {}
+    if os.path.exists(LOG):
+        for line in open(LOG, encoding="utf-8"):
+            try: r = json.loads(line)
+            except ValueError: continue
+            k = r.get("path") or r.get("done")
+            known[k] = r.get("unsaved") or known.get(k)
+    rows, now = [], time.time()
+    for b, _ in tabs(session):
+        u = keep_unsaved(b) if b.get("contents") else None
+        path = b.get("file") or u
+        if path and (path not in known or (u and known[path] != u)):
+            rows.append({"t": now, "path": path, "src": "session", **({"unsaved": u} if u else {})})
+            known[path] = u
+    append(rows)
+    return len(rows)
+
+
+def light(session, keep):
+    """One window: every tab with unsaved text + the `keep` newest others."""
+    allt = tabs(session)
+    dirty = [t for t in allt if "contents" in t[0] or not t[0].get("file")]
+    seen, clean = {b.get("file") for b, _ in dirty}, []
+    for b, s in reversed(allt):
+        if len(clean) >= keep: break
+        f = b.get("file")
+        if f and f not in seen and "contents" not in b and os.path.exists(f):
+            seen.add(f); clean.append((b, s))
+    chosen = dirty + clean[::-1]
+    w = dict(max(session["windows"], key=lambda w: w.get("window_id", 0)))
+    sheets = []
+    for n, (_, s) in enumerate(chosen):
+        s = {k: v for k, v in s.items() if k != "selected"}
+        s.update(buffer=n, stack_index=len(chosen) - 1 - n)
+        sheets.append(s)
+    if sheets: sheets[-1]["selected"] = True
+    w.update(buffers=[b for b, _ in chosen], groups=[{"sheets": sheets}], selected_group=0,
+             layout={"cells": [[0, 0, 1, 1]], "cols": [0.0, 1.0], "rows": [0.0, 1.0]})
+    return {**session, "windows": [w]}, len(dirty), len(clean)
+
+
+def sublime_running():
+    return subprocess.run(["pgrep", "-x", "sublime_text"], capture_output=True).returncode == 0
+
+
+def trim(keep):
+    if sublime_running(): sys.exit("shelf: quit Sublime first (Cmd+Q keeps unsaved text), then run this again")
+    p = session_path()
+    if not p: sys.exit("shelf: no Sublime session found")
+    session = json.load(open(p, encoding="utf-8"))
+    added = save(session)
+    dst = f"{BACKUPS}/{time.strftime('%Y-%m-%d-%H%M%S')}"
+    os.makedirs(dst, mode=0o700)
+    for f in (AUTO, NORMAL):
+        if os.path.exists(f): shutil.copy2(f, dst)
+    new, d, c = light(session, keep)
+    for f in (AUTO, NORMAL):
+        tmp = f + ".shelf-tmp"
+        with open(tmp, "w", encoding="utf-8") as fh: json.dump(new, fh, ensure_ascii=False)
+        os.replace(tmp, f)
+    print(f"{added} new on the shelf. Sublime: {len(session['windows'])} windows → 1, "
+          f"{len(tabs(session))} tabs → {d + c} ({d} unsaved, {c} newest).\nBackup: {dst}")
+
+
+def install():
+    user = f"{SUBL}/Packages/User"
+    link, src = f"{user}/shelf_plugin.py", os.path.join(HERE, "..", "sublime", "shelf_plugin.py")
+    if os.path.islink(link): os.remove(link)
+    os.symlink(os.path.realpath(src), link)
+    prefs = f"{user}/Preferences.sublime-settings"
+    text = open(prefs, encoding="utf-8").read() if os.path.exists(prefs) else "{\n}\n"
+    for key, val in (("open_files_in_new_window", '"never"'), ("shelf_max_tabs", "40")):
+        if f'"{key}"' not in text:
+            text = text.replace("{", f'{{\n\t"{key}": {val},', 1)
+    with open(prefs, "w", encoding="utf-8") as f: f.write(text)
+    print("Sublime now opens files as tabs in one window, and logs them to the shelf.")
+
+
+# ── looking and opening ──────────────────────────────────────────────────────
+def open_in_sublime(path):
+    subprocess.run(["open", "-a", "Sublime Text", path], stderr=subprocess.DEVNULL)
+
+
+def day(path):
+    try: return time.strftime("%Y-%m-%d", time.localtime(os.path.getmtime(path)))
+    except OSError: return "file gone "
+
+
+def pick(args):
+    items = load()
+    if not args: sys.exit("shelf: say which one: words from its name, or its number in `shelf -l`")
+    if len(args) == 1 and args[0].isdigit() and 1 <= int(args[0]) <= len(items):
+        return items[int(args[0]) - 1]
+    found = search(items, args)
+    if not found: sys.exit("shelf: nothing matches")
+    return found[0]
+
+
+def show_unsaved():
+    for i in load():
+        if not has_unsaved(i): continue
+        u = i["unsaved"]
+        print(i["path"].replace(HOME, "~"))
+        if u == i["path"]: print("    never saved to a file"); continue
+        try: old = open(i["path"], encoding="utf-8", errors="replace").read().splitlines()
+        except OSError: print("    the file is gone; the text is in", u.replace(HOME, "~")); continue
+        new = open(u, encoding="utf-8").read().splitlines()
+        diff = [l for l in difflib.unified_diff(old, new, lineterm="", n=0)][2:]
+        diff = [l for l in diff if not l.startswith("@@")]
+        for l in diff[:4]: print("    " + l[:110])
+        if len(diff) > 4: print(f"    … {len(diff) - 4} more changed lines")
+        if not diff: print("    same text as the file")
+
+
+def preview(item, width):
+    import fm_render
+    path = item["path"]
+    if not os.path.exists(path): path = item.get("unsaved") or path
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f: text = f.read(200_000)
+    except OSError as e:
+        return [f"Cannot read it: {e.strerror}"]
+    text = re.sub(r"[\x00-\x08\x0b-\x1f\x7f]", "", text.replace("\t", "    "))
+    text = re.sub(r"\A---\n.*?\n---\n", "", text, count=1, flags=re.S)
+    if path.endswith((".md", ".txt")):
+        text = fm_render.md_to_ansi(fm_render.wrap_markdown(text, width))
+    return text.strip("\n").split("\n")
+
+
+def browse():
+    sys.path.insert(0, HERE)
+    import _tui2026 as T
+    st = dict(all=[], q="", typing=False, sel=0, top=0, scroll=0, cache={}, note="")
+
+    def fetch():
+        st["all"] = load(); st["cache"].clear()
+        return st
+
+    def rows(): return search(st["all"], st["q"].split())
+
+    def size():
+        w, h = T.width(), T.height() - 3
+        return w, h, min(70, max(30, w * 2 // 5))
+
+    def move(n):
+        st["sel"] = max(0, min(len(rows()) - 1, st["sel"] + n)); st["scroll"] = 0; st["note"] = ""
+
+    def draw(_, __):
+        items = rows(); w, h, lw = size(); per = max(1, (h - 2) // 2)
+        st["sel"] = max(0, min(st["sel"], len(items) - 1))
+        st["top"] = max(0, min(max(st["top"], st["sel"] - per + 1), st["sel"]))
+        left = []
+        for n, i in enumerate(items[st["top"]:st["top"] + per], st["top"]):
+            b = T.SEL_BG if n == st["sel"] else ""
+            mark = T.col("peach", "✎ ") if has_unsaved(i) else ""
+            left += [(mark + T.col("text", os.path.basename(i["path"]), n == st["sel"]), b),
+                     (T.dim(f"  {day(i['path'])}  {place(i['path'])}"), b)]
+        rw, body, title = w - lw - 1, [], "nothing here"
+        if items:
+            i = items[st["sel"]]; key = (i["path"], rw); title = T.strip(T.fit(os.path.basename(i["path"]), rw - 8)).rstrip()
+            if key not in st["cache"]: st["cache"][key] = preview(i, rw - 4)
+            lines = st["cache"][key]
+            st["scroll"] = max(0, min(st["scroll"], len(lines) - (h - 2)))
+            body = lines[st["scroll"]:st["scroll"] + h - 2]
+        L = T.panel("files", left, lw, h, "mauve", True); R = T.panel(title, body, rw, h, "blue")
+        find = f"find: {st['q']}{'▌' if st['typing'] else ''}" if st["typing"] or st["q"] else "newest first"
+        foot = T.keys([("type", "to narrow"), ("⏎", "keep"), ("esc", "clear")]) if st["typing"] else \
+            T.keys([("↑↓", "choose"), ("space/b", "read on/back"), ("⏎", "open in Sublime"),
+                    ("/", "find"), ("d", "done"), ("q", "quit")], T.col("green", st["note"]))
+        return "\r\n".join([T.header("shelf", find, f"{len(items)} files", w)] + T.side_by_side(L, R, lw) + [T.fit(foot, w)])
+
+    def page(d): st["scroll"] = max(0, st["scroll"] + d * max(1, size()[1] - 4))
+
+    def typing(k):
+        """While finding, every key is text, so q and r don't quit or refresh."""
+        if not st["typing"]: return False
+        if k == "\x1b": st.update(typing=False, q="")
+        elif k in ("\r", "\n"): st["typing"] = False
+        elif k in ("\x7f", "\x08"): st["q"] = st["q"][:-1]
+        elif k in ("\x1b[A", "\x1b[B"): move(1 if k[-1] == "B" else -1); return True
+        elif k.isprintable(): st["q"] += k
+        st.update(sel=0, top=0, scroll=0)
+        return True
+
+    def on_key(k, _):
+        items = rows()
+        if k in ("\x1b[A", "k"): move(-1)
+        elif k in ("\x1b[B", "j"): move(1)
+        elif k in (" ", "\x1b[6~", "\x1b[C"): page(1)
+        elif k in ("b", "\x1b[5~", "\x1b[D"): page(-1)
+        elif k == "/": st.update(typing=True, note="")
+        elif items and k in ("\r", "\n"):
+            open_in_sublime(items[st["sel"]]["path"]); st["note"] = "opened"
+        elif items and k == "d":
+            append([{"t": time.time(), "done": items[st["sel"]]["path"]}])
+            st["note"] = "off the list"; st["scroll"] = 0
+            return "refresh"
+
+    def on_mouse(b, x, y, pressed, _):
+        if not pressed: return
+        in_list = x <= size()[2]
+        if b in (64, 65):
+            d = 1 if b == 65 else -1
+            if in_list: move(d)
+            else: st["scroll"] = max(0, st["scroll"] + 3 * d)
+        elif b == 0 and in_list and y >= 3:
+            n = st["top"] + (y - 3) // 2
+            if n < len(rows()): st["sel"] = n; move(0)
+
+    T.live(fetch, draw, on_key=on_key, auto=False, on_mouse=on_mouse, capture=typing)
+
+
+def main(a):
+    cmd = a[0] if a else ""
+    if cmd in ("-h", "--help", "help"): print(__doc__)
+    elif cmd == "-l" or (not cmd and not sys.stdout.isatty()):
+        items = load(); want = {i["path"] for i in search(items, a[1:])}
+        for n, i in enumerate(items, 1):
+            if i["path"] in want:
+                print(f"{n:4} {day(i['path'])} {'✎' if has_unsaved(i) else ' '} {os.path.basename(i['path'])}  ({place(i['path'])})")
+    elif not cmd: browse()
+    elif cmd == "open": p = pick(a[1:])["path"]; open_in_sublime(p); print(p)
+    elif cmd == "done": p = pick(a[1:])["path"]; append([{"t": time.time(), "done": p}]); print("off the list:", p)
+    elif cmd == "unsaved": show_unsaved()
+    elif cmd == "save": print(save(), "new on the shelf")
+    elif cmd == "trim": trim(int(a[a.index("--keep") + 1]) if "--keep" in a else 20)
+    elif cmd == "install": install()
+    else: sys.exit(f"shelf: unknown '{cmd}'\n{__doc__}")
+
+
+if __name__ == "__main__":
+    try: main(sys.argv[1:])
+    except BrokenPipeError: os._exit(0)

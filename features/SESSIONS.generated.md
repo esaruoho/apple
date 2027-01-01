@@ -8,7 +8,7 @@
 > Metadata only -- no conversation content is copied into the repo. The list
 > reflects the machine it was generated on (transcripts are local).
 
-**47 card conversations** plugged in:
+**49 card conversations** plugged in:
 
 ### `43ae1728-acaa-4326-8b10-e9825474a294`  (2026-12-01 → 2026-12-03)
 - Resume: `claude --resume 43ae1728-acaa-4326-8b10-e9825474a294`
@@ -96,7 +96,7 @@
 - Tooling touched: INDEX.md
 - Cards touched (3): filechat.feature, obsidian-process.feature, transcript-vault-email-analysis.feature
 
-### `8c16d475-52f0-4541-90bf-17b647960906`  (2026-12-11 → 2026-12-23)
+### `8c16d475-52f0-4541-90bf-17b647960906`  (2026-12-11 → 2027-01-01)
 - Resume: `claude --resume 8c16d475-52f0-4541-90bf-17b647960906`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/8c16d475-52f0-4541-90bf-17b647960906.jsonl
 - Tooling touched: INDEX.md, STATUS.md
@@ -287,3 +287,15 @@
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/b9521394-91e4-4f8b-bb6a-886e109f5ef4.jsonl
 - Tooling touched: .githooks/pre-commit, INDEX.md, STATUS.md
 - Cards touched (9): aimeat-roundtable.feature, apple-harness.feature, disk-valve.feature, filechat.feature, lens.feature, metal-purge.feature, obsidian-process.feature, transcript-vault-email-analysis.feature, xcode-skills.feature
+
+### `3aefc6f8-f87b-4035-9c8b-1dcef35cf795`  (2027-01-01)
+- Resume: `claude --resume 3aefc6f8-f87b-4035-9c8b-1dcef35cf795`
+- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/3aefc6f8-f87b-4035-9c8b-1dcef35cf795.jsonl
+- Tooling touched: .githooks/pre-commit, INDEX.md, STATUS.md, gen-sessions.py, gen-status.py, print-card.py
+- Cards touched (9): aimeat-roundtable.feature, apple-harness.feature, disk-valve.feature, filechat.feature, iphone-covers.feature, lens.feature, obsidian-process.feature, shelf.feature, transcript-vault-email-analysis.feature
+
+### `9c51a418-152c-4b9d-91a6-b38a7e822966`  (2027-01-01)
+- Resume: `claude --resume 9c51a418-152c-4b9d-91a6-b38a7e822966`
+- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/9c51a418-152c-4b9d-91a6-b38a7e822966.jsonl
+- Tooling touched: .githooks/pre-commit, INDEX.md, STATUS.md
+- Cards touched (13): aimeat-roundtable.feature, apple-harness.feature, arm-apple-skill.feature, disk-valve.feature, filechat.feature, homepod-live-climate.feature, iphone-covers.feature, lens.feature, me-address.feature, notes-process.feature, obsidian-process.feature, saytv.feature, transcript-vault-email-analysis.feature

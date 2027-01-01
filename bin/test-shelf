@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+"""Headless tests for bin/shelf, on a made-up Sublime session in a temp folder."""
+import importlib.machinery, importlib.util, json, os, tempfile
+D = tempfile.mkdtemp(); os.environ.update(SHELF_DATA=D + "/data", SHELF_SUBL=D + "/subl")
+l = importlib.machinery.SourceFileLoader("shelf", os.path.join(os.path.dirname(os.path.realpath(__file__)), "shelf"))
+s = importlib.util.module_from_spec(importlib.util.spec_from_loader("shelf", l)); l.exec_module(s)
+s.sublime_running = lambda: False
+os.makedirs(D + "/subl/Local"); os.makedirs(D + "/subl/Packages/User")
+def mk(n):
+    p = f"{D}/{n}.md"; open(p, "w").write(f"# {n}\n"); return p
+def win(i, *bufs):
+    return dict(window_id=i, buffers=list(bufs), groups=[{"sheets": [dict(buffer=n, type="text", selected=True) for n in range(len(bufs))]}])
+F = [mk(f"f{i}") for i in range(10)]
+sess = dict(windows=[win(20, {"file": F[9]}), win(5, {"file": F[0], "contents": "pop# f0\n"}), win(6, {"contents": "a loose note\nmore"}),
+    *[win(7 + i, {"file": F[i]}) for i in range(1, 9)], win(18, {"file": F[0]}), win(19, {"file": D + "/gone.md"})], settings={"x": 1})
+for f in (s.AUTO, s.NORMAL): json.dump(sess, open(f, "w"))
+before = open(s.AUTO).read()
+s.trim(3)
+new = json.load(open(s.AUTO)); w = new["windows"]
+assert len(w) == 1 and new["settings"] == {"x": 1}
+files = [b.get("file") for b in w[0]["buffers"]]
+assert files == [F[0], None, F[7], F[8], F[9]], files                       # unsaved all kept, then the 3 newest
+assert w[0]["buffers"][0]["contents"] == "pop# f0\n" and w[0]["buffers"][1]["contents"] == "a loose note\nmore"
+sh = w[0]["groups"][0]["sheets"]
+assert [x["buffer"] for x in sh] == [0, 1, 2, 3, 4] and [bool(x.get("selected")) for x in sh] == [False] * 4 + [True]
+assert open(s.NORMAL).read() == open(s.AUTO).read()
+b = s.BACKUPS + "/" + os.listdir(s.BACKUPS)[0]
+assert open(b + "/Auto Save Session.sublime_session").read() == before
+it = s.load(); assert it[0]["path"] == F[9] and len(it) == 12, [i["path"] for i in it]
+assert sum(map(s.has_unsaved, it)) == 2
+assert s.save(sess) == 0                                                     # saving twice adds nothing
+s.append([{"done": F[9]}]); assert s.load()[0]["path"] != F[9] and s.save(sess) == 0   # done stays done
+s.append([{"path": F[9]}]); assert s.load()[0]["path"] == F[9]               # until it is opened again
+s.append([{"path": F[0]}]); assert s.load()[0].get("unsaved")                # reopening keeps the unsaved copy
+assert [i["path"] for i in s.search(s.load(), ["F3"])] == [F[3]]
+open(D + "/subl/Packages/User/Preferences.sublime-settings", "w").write('{\n\t"font_size": 12,\n}\n')
+s.install(); s.install(); t = open(D + "/subl/Packages/User/Preferences.sublime-settings").read()
+assert t.count("open_files_in_new_window") == 1 and '"font_size": 12' in t
+assert s.preview({"path": F[1]}, 60)[0].count("f1") == 1 if not __import__("sys").path.insert(0, os.path.dirname(s.__file__)) else 1
+
+# ── the Sublime plugin's tab limit, with a stand-in for Sublime ──
+import sys, types
+class V:
+    def __init__(s, i, name, dirty=False, loading=False): s.i, s.n, s.d, s.l, s.closed = i, name, dirty, loading, False
+    def id(s): return s.i
+    def file_name(s): return s.n
+    def is_dirty(s): return s.d
+    def is_loading(s): return s.l
+    def close(s): s.closed = True
+VS = [V(0, F[0]), V(1, F[1], dirty=True), V(2, None), V(3, D + "/gone.md"), V(4, F[4], loading=True), V(5, F[5]), V(6, F[6]), V(7, F[7])]
+class W:
+    def num_groups(s): return 1
+    def active_view_in_group(s, g): return VS[0]
+    def views(s): return VS
+CAP = [2]
+sub = types.ModuleType("sublime"); sub.windows = lambda: [W()]
+sub.load_settings = lambda n: types.SimpleNamespace(get=lambda k, d: CAP[0])
+plg = types.ModuleType("sublime_plugin"); plg.EventListener = object
+sys.modules.update(sublime=sub, sublime_plugin=plg)
+l = importlib.machinery.SourceFileLoader("shelf_plugin", os.path.join(os.path.dirname(os.path.realpath(s.__file__)), "..", "sublime", "shelf_plugin.py"))
+P = importlib.util.module_from_spec(importlib.util.spec_from_loader("shelf_plugin", l)); l.exec_module(P)
+P._used.update({5: 30, 6: 10, 7: 20})
+CAP[0] = 0; P.enforce_cap(); assert not any(v.closed for v in VS)            # 0 = no limit
+CAP[0] = 2; P.enforce_cap()
+assert [v.i for v in VS if v.closed] == [6, 7]   # longest unused go; current, unsaved, untitled, gone and loading stay
+print("shelf: all tests pass")

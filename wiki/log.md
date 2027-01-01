@@ -99,3 +99,6 @@ Added `concepts/spotlight-index-runaway.md`: a broken Spotlight index took the l
 
 ## [2027-01-01] diagnose | The iPhone's hoard of album covers
 Added `concepts/iphone-music-album-covers.md` and `bin/iphone-covers`: "Music" used 15 GB on a phone with about 10 MB of songs. It was 57,904 cover files, a third of them already unused. Deleting them over the cable freed 14.6 GB. Routed from `skill.md`.
+
+## [2027-01-01] diagnose | Sublime Text reopened 302 windows at every launch
+Added `concepts/sublime-shelf.md`, `bin/shelf` and `sublime/shelf_plugin.py`: files now open as tabs in one window, and every file that was open is on a newest-first list. Routed from `skill.md` and `windowserver-watchdog-logout.md`.
