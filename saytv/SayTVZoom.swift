@@ -296,7 +296,7 @@ struct ZoomLayer: View {
 
     var body: some View {
         ZStack {
-            Color.black.opacity(0.975).ignoresSafeArea()
+            Color.black.opacity(0.992).ignoresSafeArea()
             VStack(alignment: .leading, spacing: unit * 0.02) {
                 top
                 Spacer(minLength: 0)
