@@ -14,6 +14,80 @@ import SwiftUI
 import AppKit
 import Vision
 
+/// The Xanadu MCP server, kept running beside SayTV so that an answer takes a moment, not ten seconds
+/// (it loads the archive once). It speaks JSON-RPC, one message a line, over its stdin and stdout, on
+/// this Mac only. It ends when SayTV ends.
+final class XanaduServer {
+    static let shared = XanaduServer()
+    private let queue = DispatchQueue(label: "saytv.xanadu")
+    private var job: Process?
+    private var input: FileHandle?
+    private var output: FileHandle?
+    private var buffer = Data()
+    private var next = 0
+
+    private var script: String {
+        ProcessInfo.processInfo.environment["SAYTV_XANADU"] ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("work/xanadu/mentors/xanadu_mcp.py").path
+    }
+    var exists: Bool { FileManager.default.fileExists(atPath: script) }
+
+    /// Start it and make it load the archive now, so the first zoom is quick too.
+    func warm() { queue.async { _ = try? self.ask("who", [:]) } }
+
+    func stop() { job?.terminate() }
+
+    private func start() throws {
+        if let job, job.isRunning { return }
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/bin/bash")
+        p.arguments = ["-lc", "exec python3 \"$0\"", script]       // a login shell: the python Terminal uses
+        let stdin = Pipe(), stdout = Pipe()
+        p.standardInput = stdin
+        p.standardOutput = stdout
+        p.standardError = FileHandle.nullDevice
+        try p.run()
+        job = p; input = stdin.fileHandleForWriting; output = stdout.fileHandleForReading; buffer = Data()
+    }
+
+    private func line() -> Data? {
+        while true {
+            if let nl = buffer.firstIndex(of: 10) {
+                let one = buffer.subdata(in: buffer.startIndex..<nl)
+                buffer.removeSubrange(buffer.startIndex...nl)
+                return one
+            }
+            guard let more = output?.availableData, !more.isEmpty else { return nil }
+            buffer.append(more)
+        }
+    }
+
+    /// One tool of the server (ask, passage, look…), its answer as parsed JSON. Call from any thread but the main one.
+    func call(_ tool: String, _ args: [String: Any]) throws -> Any {
+        try queue.sync { try ask(tool, args) }
+    }
+
+    private func ask(_ tool: String, _ args: [String: Any]) throws -> Any {
+        guard exists else { throw SayTVPainter.Unavailable(why: "The Xanadu archive is not on this Mac.") }
+        try start()
+        next += 1
+        let message: [String: Any] = ["jsonrpc": "2.0", "id": next, "method": "tools/call", "params": ["name": tool, "arguments": args]]
+        var data = try JSONSerialization.data(withJSONObject: message)
+        data.append(10)
+        input?.write(data)
+        while let reply = line() {
+            guard let object = try? JSONSerialization.jsonObject(with: reply) as? [String: Any], object["id"] as? Int == next else { continue }
+            guard let result = object["result"] as? [String: Any], result["isError"] as? Bool != true,
+                  let text = ((result["content"] as? [[String: Any]])?.first?["text"] as? String)?.data(using: .utf8),
+                  let parsed = try? JSONSerialization.jsonObject(with: text) else {
+                throw SayTVPainter.Unavailable(why: "The Xanadu archive could not answer that.")
+            }
+            return parsed
+        }
+        job = nil
+        throw SayTVPainter.Unavailable(why: "The Xanadu archive stopped answering.")
+    }
+}
+
 enum SayTVZoom {
     /// The marked part of a picture file (fractions, origin top left), or all of it.
     static func crop(_ file: String, to mark: CGRect?) -> CGImage? {
@@ -34,21 +108,7 @@ enum SayTVZoom {
 
     /// Passages from the Xanadu archive that answer a question. Throws with a plain reason.
     static func archive(_ question: String, k: Int = 6) throws -> [SayZoomFound.Quote] {
-        let env = ProcessInfo.processInfo.environment
-        let script = env["SAYTV_XANADU"] ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("work/xanadu/mentors/xanadu_mcp.py").path
-        guard FileManager.default.fileExists(atPath: script) else { throw SayTVPainter.Unavailable(why: "The Xanadu archive is not on this Mac.") }
-        let args = try JSONSerialization.data(withJSONObject: ["question": question, "k": k])
-        let job = Process()
-        job.executableURL = URL(fileURLWithPath: "/bin/bash")
-        job.arguments = ["-lc", "python3 \"$0\" --call ask \"$1\" 2>/dev/null", script, String(decoding: args, as: UTF8.self)]   // a login shell: the python Terminal uses
-        let pipe = Pipe()
-        job.standardOutput = pipe
-        job.standardError = FileHandle.nullDevice
-        job.standardInput = FileHandle.nullDevice
-        try job.run()
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        job.waitUntilExit()
-        guard let rows = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else {
+        guard let rows = try XanaduServer.shared.call("ask", ["question": question, "k": k]) as? [[String: Any]] else {
             throw SayTVPainter.Unavailable(why: "The Xanadu archive did not answer.")
         }
         return rows.compactMap { r in
@@ -118,32 +178,12 @@ extension SayTVZoom {
 
     /// One passage whole, with the ways on from it: Xanadu's passage() and look() in one run of python.
     static func passage(_ id: String) throws -> SayPassage {
-        let env = ProcessInfo.processInfo.environment
-        let script = env["SAYTV_XANADU"] ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("work/xanadu/mentors/xanadu_mcp.py").path
-        guard FileManager.default.fileExists(atPath: script) else { throw SayTVPainter.Unavailable(why: "The Xanadu archive is not on this Mac.") }
-        let code = """
-        import sys, json
-        sys.path.insert(0, sys.argv[1])
-        import xanadu_mcp as x
-        a, out = sys.argv[2], {}
-        for key, name, args in (('passage', 'passage', {'anchor': a}), ('rows', 'look', {'cell': 'q:' + a}), ('near', 'look', {'cell': 'q:' + a, 'way': 'near', 'k': 5})):
-            try: out[key] = x.call(name, args)
-            except Exception as e: out[key] = None
-        sys.stdout.write(json.dumps(out))
-        """
-        let job = Process()
-        job.executableURL = URL(fileURLWithPath: "/bin/bash")
-        job.arguments = ["-lc", "python3 -c \"$0\" \"$1\" \"$2\" 2>/dev/null", code, (script as NSString).deletingLastPathComponent, id]
-        let pipe = Pipe()
-        job.standardOutput = pipe
-        job.standardError = FileHandle.nullDevice
-        job.standardInput = FileHandle.nullDevice
-        try job.run()
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        job.waitUntilExit()
-        guard let all = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let p = all["passage"] as? [String: Any] else {
+        guard let p = try XanaduServer.shared.call("passage", ["anchor": id]) as? [String: Any] else {
             throw SayTVPainter.Unavailable(why: "The Xanadu archive did not give that passage.")
         }
+        var all: [String: Any] = [:]
+        all["rows"] = try? XanaduServer.shared.call("look", ["cell": "q:" + id])
+        all["near"] = try? XanaduServer.shared.call("look", ["cell": "q:" + id, "way": "near", "k": 5])
         var out = SayPassage(id: id)
         out.who = p["who"] as? String ?? ""
         out.title = p["title"] as? String ?? ""
@@ -305,37 +345,43 @@ struct ZoomLayer: View {
                 bottom
             }
             .padding(.horizontal, unit * 0.07)
-            .padding(.top, unit * 0.12)
+            .padding(.top, unit * 0.11)
             .padding(.bottom, unit * 0.085)
         }
         .transition(.opacity)
     }
 
+    /// The marked part, large enough to read, with what was looked for under it.
     private var top: some View {
-        HStack(alignment: .top, spacing: unit * 0.025) {
-            if let crop = found.crop {
-                Image(decorative: crop, scale: 1).resizable().scaledToFit()
-                    .clipShape(RoundedRectangle(cornerRadius: unit * 0.008))
-                    .overlay(RoundedRectangle(cornerRadius: unit * 0.008).stroke(Self.gold, lineWidth: max(1.5, unit * 0.003)))
-                    .frame(maxWidth: unit * 0.5, maxHeight: unit * 0.13, alignment: .topLeading)
-            }
-            VStack(alignment: .leading, spacing: unit * 0.008) {
-                if !found.about.isEmpty {
-                    Text(found.about).font(.system(size: unit * 0.02, design: .rounded)).foregroundStyle(.white.opacity(0.8))
-                        .lineLimit(4).fixedSize(horizontal: false, vertical: true)
-                } else if !found.text.isEmpty {
-                    note("looked for: " + SayZoom.keywords(found.text).prefix(12).joined(separator: " · "))
+        VStack(alignment: .leading, spacing: unit * 0.01) {
+            HStack(alignment: .top, spacing: unit * 0.02) {
+                if let crop = found.crop {
+                    Image(decorative: crop, scale: 1).resizable().scaledToFit()
+                        .clipShape(RoundedRectangle(cornerRadius: unit * 0.008))
+                        .overlay(RoundedRectangle(cornerRadius: unit * 0.008).stroke(Self.gold, lineWidth: max(1.5, unit * 0.003)))
+                        .frame(maxHeight: unit * 0.3, alignment: .topLeading)
+                        .layoutPriority(1)
+                }
+                Spacer(minLength: 0)
+                VStack(alignment: .trailing, spacing: unit * 0.012) {
+                    Button { model.onZoomClose?() } label: { Image(systemName: "xmark.circle.fill").font(.system(size: unit * 0.034)).foregroundStyle(.white.opacity(0.55)) }
+                        .buttonStyle(.plain).help("Back to the board (esc)")
+                    Button { model.onGemini?() } label: {
+                        Label(found.asking ? "Gemini is reading…" : (found.about.isEmpty ? "ask Gemini" : "Gemini chose these"), systemImage: "sparkles")
+                            .font(.system(size: unit * 0.019, weight: .semibold, design: .rounded)).foregroundStyle(Self.gold)
+                            .padding(.vertical, unit * 0.007).padding(.horizontal, unit * 0.014)
+                            .overlay(Capsule().stroke(Self.gold.opacity(0.6), lineWidth: 1))
+                    }
+                    .buttonStyle(.plain).disabled(found.asking).fixedSize()
+                    .help("Sends the marked part, its words and the candidate passages to Google's Gemini. The quotations still come from the archive.")
                 }
             }
-            Spacer(minLength: 0)
-            Button { model.onGemini?() } label: {
-                Label(found.asking ? "Gemini is reading…" : (found.about.isEmpty ? "ask Gemini" : "Gemini chose these"), systemImage: "sparkles")
-                    .font(.system(size: unit * 0.019, weight: .semibold, design: .rounded)).foregroundStyle(Self.gold)
-                    .padding(.vertical, unit * 0.007).padding(.horizontal, unit * 0.014)
-                    .overlay(Capsule().stroke(Self.gold.opacity(0.6), lineWidth: 1))
+            if !found.about.isEmpty {
+                Text(found.about).font(.system(size: unit * 0.02, design: .rounded)).foregroundStyle(.white.opacity(0.8))
+                    .lineLimit(3).fixedSize(horizontal: false, vertical: true)
+            } else if !found.text.isEmpty {
+                note("looked for: " + SayZoom.keywords(found.text).prefix(12).joined(separator: " · "))
             }
-            .buttonStyle(.plain).disabled(found.asking)
-            .help("Sends the marked part, its words and the candidate passages to Google's Gemini. The quotations still come from the archive.")
         }
     }
 
@@ -353,7 +399,7 @@ struct ZoomLayer: View {
         Button { model.onPassage?(q.id) } label: {
             VStack(alignment: .leading, spacing: unit * 0.018) {
                 Text("“" + q.words + "”")
-                    .font(.system(size: unit * 0.05, design: .serif)).foregroundStyle(.white)
+                    .font(.system(size: unit * 0.042, design: .serif)).foregroundStyle(.white)
                     .lineSpacing(unit * 0.008).minimumScaleFactor(0.4)
                     .multilineTextAlignment(.leading)
                 Text(q.who + " · " + q.id + (q.title.isEmpty ? "" : " · " + q.title))

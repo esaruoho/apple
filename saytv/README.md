@@ -94,7 +94,13 @@ text before and after them, with the source, every file they stand in, their pla
 ledger, and similar wording from others (Xanadu's `passage` and `look`). There → ← still go to the next
 and previous found quote, ↑ ↓ walk the ledger.
 
-**Esc** goes back one level: page → quote → the board with its gold frame → the plain board.
+**Esc** goes back one level: page → quote → the board with its gold frame → the plain board. The ✕ at the
+top right closes zoom too. While zoom is open the arrows and Esc always belong to it, even when the
+typing line has the cursor or has words in it.
+
+The marked part is shown large and at once, and the archive answers in well under a second: SayTV keeps
+the Xanadu server running beside it (`XanaduServer` in `SayTVZoom.swift`, started when SayTV opens,
+stopped when it quits; on this Mac only).
 
 **Ask Gemini** (the button at the top right, or "ask gemini", or `saytv ask gemini`): Gemini looks at the
 marked picture and its words, says in a sentence or two what it claims, writes three search questions,

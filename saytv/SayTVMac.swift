@@ -35,7 +35,10 @@ final class SayTVMac {
         model.onPassage = { [weak self] id in self?.openPassage(id) }
         model.onZoomStep = { [weak self] by in self?.zoomStep(by) }
         model.onGemini = { [weak self] in self?.askGemini() }
+        model.onZoomClose = { [weak self] in self?.model.passage = nil; self?.model.zoom = nil }
         watchKeys()
+        XanaduServer.shared.warm()
+        NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { _ in XanaduServer.shared.stop() }
         model.onShow = { [weak self] s in self?.relay.send(s.setPath) }
         relay.onChange = { [weak self] names in
             guard let self else { return }
@@ -174,7 +177,7 @@ final class SayTVMac {
         let file = model.deckFiles[s.slide], mark = model.selection, skip = model.deckTitles.isEmpty ? s.deck : nil
         zoomRun += 1
         let run = zoomRun
-        model.zoom = SayZoomFound(text: words)
+        model.zoom = SayZoomFound(crop: SayTVZoom.crop(file, to: mark), text: words)      // the marked part is there at once
         log("zoom: " + (words.isEmpty ? (mark == nil ? "the whole board" : "the marked part") : "“\(words)”"))
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let crop = SayTVZoom.crop(file, to: mark)
@@ -272,7 +275,11 @@ final class SayTVMac {
     private func watchKeys() {
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self, event.modifierFlags.intersection([.command, .option, .control]).isEmpty else { return event }
-            if let typing = NSApp.keyWindow?.firstResponder as? NSTextView, !typing.string.isEmpty { return event }
+            // While zoom is open the arrows and esc are always its own. Otherwise they are left alone while text is being typed.
+            let typed = (NSApp.keyWindow?.firstResponder as? NSTextView)?.string ?? ""
+            let zoomed = self.model.zoom != nil || self.model.passage != nil
+            if [123, 124, 125, 126, 53, 36].contains(event.keyCode) { self.log("key \(event.keyCode)" + (typed.isEmpty ? "" : " while “\(typed)” is typed") + (zoomed ? " (zoom open)" : "")) }
+            if !typed.isEmpty, !(zoomed && event.keyCode != 36) { return event }
             switch event.keyCode {
             case 124: self.key("next"); return nil
             case 123: self.key("previous"); return nil
@@ -600,6 +607,14 @@ final class SayTVMac {
                 model.selection = CGRect(x: x, y: y, width: w, height: h)
             } else { model.selection = nil }
             return SayHTTP.response("{\"selected\":\(model.selection != nil)}")
+        case "/press":                             // a real key event through the app's own queue: right, left, up, down, esc, return
+            let codes: [String: UInt16] = ["right": 124, "left": 123, "up": 126, "down": 125, "esc": 53, "return": 36]
+            guard let code = codes[req.query["k"] ?? ""], let window = NSApp.windows.first(where: { $0.canBecomeMain }),
+                  let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                               windowNumber: window.windowNumber, context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: code)
+            else { return SayHTTP.response("{\"error\":\"no such key\"}") }
+            NSApp.postEvent(event, atStart: false)
+            return SayHTTP.response("{\"pressed\":true}")
         case "/key":                               // as if → (right), ← (left) was pressed
             key(req.query["k"] == "left" ? "previous" : "next")
             return SayHTTP.response(model.state.json)

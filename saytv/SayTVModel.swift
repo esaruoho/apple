@@ -86,6 +86,7 @@ struct SayPassage {
     var passage: SayPassage? = nil
     @ObservationIgnored var onPassage: ((String?) -> Void)?
     @ObservationIgnored var onZoomStep: ((Int) -> Void)?
+    @ObservationIgnored var onZoomClose: (() -> Void)?
     @ObservationIgnored var onGemini: (() -> Void)?
     /// Why a picture could not be made, shown under the prompt.
     var pictureProblem: String? = nil

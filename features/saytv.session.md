@@ -185,3 +185,14 @@ sometimes did nothing, sometimes fast, sometimes slow: make it fast and proper.
 - Files: saytv/SayTVZoom.swift, zoom_gemini.py, SayTVCore.swift, SayTVMac.swift, SayTVModel.swift, saytv-tests.swift,
   build.sh, README.md, bin/saytv, features/saytv.feature, shared/MarkdownAttributed.swift,
   shared/markdown-attributed-tests.swift. Direct push, no PR.
+
+## 2027-01-01, later: zoom fixed after Esa tried it
+- Esa: "when i select an area, and say zoom, the whole screen goesdark. then a miniscule image is shown. it's not even
+  readable. and then one quote appears and a bunch of others. and since the textfield is highlighte,d i can't press
+  right-left to go through the quotes, either. and when i hit a quote, i can't press esc, to get out of it."
+- Found: each zoom started the Xanadu script afresh (about ten seconds of dark screen); the marked picture was capped
+  at a thumbnail; arrows and esc were given up whenever the typing line held words.
+- Fixed: SayTV keeps the Xanadu server running, the marked part is large and there at once, arrows and esc always
+  belong to zoom while it is open, a close button is added. Tested with real keyboard events sent to the app
+  (CGEvent to its pid): right, right, left, return, right, esc, esc walked quote 3, 2, page, next page, quote, board.
+- Files: saytv/SayTVZoom.swift, SayTVMac.swift, SayTVModel.swift, README.md. Direct push, no PR.
