@@ -72,6 +72,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - [notes-variants — N near-duplicate notes → MASTER consensus + branches](#notes-variants) — `notes-variants.feature`
 - [notes-process mechanism for an Obsidian folder](#obsidian-process) — `obsidian-process.feature`
 - [Post-process a screen recording's audio (split / flatten)](#rec-audio) — `rec-audio.feature`
+- [Any camera and any microphone, wherever it is](#rec-from) — `rec-from.feature`
 - [Subtitle a screen recording (.srt sidecar + burn-in)](#rec-subtitle) — `rec-subtitle.feature`
 - [Two presses of the same key always get the shell back](#recburn-abort) — `recburn-abort.feature`
 - [Trigger recburn from anywhere through one seam, and hand off a typed result](#recburn-automation-surfaces) — `recburn-automation-surfaces.feature`
@@ -1522,6 +1523,23 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 **How it does it:** **Source files:** `rec-audio.swift`, `screen-audio-record.swift`
 
 **Grade:** @hw-verified ×4
+
+
+<a id="rec-from"></a>
+## Any camera and any microphone, wherever it is
+
+`features/rec-from.feature` · [session](rec-from.session.md)
+
+**Behaviour (6 scenarios):**
+
+- see what there is — `@built`
+- film on the Mac Mini from here — `@sim-verified`
+- the Mini's watchdog does not cut a talk in half — `@sim-verified`
+- what goes wrong is said — `@sim-verified`
+- film with a camera on this Mac — `@built @untested`
+- camera and microphone must be on the same computer
+
+**Grade:** @built ×2 · @sim-verified ×3 · @untested ×1
 
 
 <a id="rec-subtitle"></a>

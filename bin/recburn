@@ -12,4 +12,8 @@
 #
 # Extra args pass straight through, e.g. `recburn --out ~/demo.mov` or `recburn --burn-model medium.en`.
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+case "${1:-}" in
+  --inputs) exec "$DIR/rec-from" --inputs ;;              # every camera and microphone, here and on the Mac Mini
+  --from) shift; exec "$DIR/rec-from" "$@" ;;             # film with that camera: recburn --from insta360
+esac
 exec "$DIR/rec" --mic --pip --burn "$@"

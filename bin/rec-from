@@ -1,0 +1,176 @@
+#!/usr/bin/env python3
+# FEATURE-CARD >> features/rec-from.feature
+"""rec-from — film with any camera and microphone, on this Mac or on the Mac Mini. No window, no web page.
+
+  rec-from --inputs                     every camera and microphone that can be used now
+  rec-from insta360                     film with that camera and the microphone beside it; Ctrl-C ends it
+  rec-from facetime --mic caldigit      this Mac: any camera with any microphone
+  rec-from mini                         the first camera on the Mac Mini
+      --out film.mp4   --seconds 60   --no-mic
+
+The last line printed is the finished file. `recburn --inputs` and `recburn --from <camera>` come here too.
+This Mac: ffmpeg. The Mini: a request in the shared folder, answered by convey/actions/webcam-capture-worker.sh.
+"""
+import argparse, json, os, re, shutil, signal, socket, subprocess, sys, time, urllib.request
+from pathlib import Path
+
+Q = Path(os.environ.get("REC_FROM_QUEUE", Path.home() / "work/comms/queue"))
+MINI = "Mac Mini"
+VIRTUAL = ("virtual", "capture screen", "teams", "loopback", "aggregate")
+say = lambda *a: print(*a, file=sys.stderr, flush=True)
+
+
+def here():
+    err = subprocess.run(["ffmpeg", "-hide_banner", "-f", "avfoundation", "-list_devices", "true", "-i", ""], capture_output=True, text=True).stderr
+    out, kind = [], None
+    for l in err.splitlines():
+        kind = "camera" if "AVFoundation video devices" in l else "microphone" if "AVFoundation audio devices" in l else kind
+        m = re.search(r"\] \[(\d+)\] (.+?)\s*$", l)
+        if m and kind:
+            out.append({"where": "this Mac", "kind": kind, "name": re.sub(r"\s*\[uid:.*\]$", "", m[2]), "index": m[1]})
+    return out
+
+
+def mini():
+    try:
+        d = json.loads((Q / "machine-card-CloudcityMacMini.json").read_text())
+    except (OSError, ValueError):
+        return [], None
+    s, age = d.get("shape", {}), time.time() - d.get("ts", 0)
+    return ([{"where": MINI, "kind": "camera", "name": c["name"]} for c in s.get("cameras", [])] +
+            [{"where": MINI, "kind": "microphone", "name": c["name"], "default": c.get("default")} for c in s.get("audio_inputs", [])]), age
+
+
+def inputs():
+    m, age = mini()
+    real = [i for i in here() + m if not any(v in i["name"].lower() for v in VIRTUAL)]
+    return real, age
+
+
+def choose(all_, kind, words, where=None):
+    pool = [i for i in all_ if i["kind"] == kind and (not where or i["where"] == where)]
+    if not words:
+        return next((i for i in pool if i.get("default")), pool[0] if pool else None)
+    w = words.lower()
+    hit = [i for i in pool if w in i["name"].lower()] or [i for i in pool if w in i["where"].lower()]
+    return hit[0] if hit else None
+
+
+def film_here(cam, mic, out, longest):
+    dev = cam["index"] + (":" + mic["index"] if mic else "")
+    sound = ["-c:a", "aac", "-b:a", "160k", "-ar", "48000"] if mic else []
+    raw = out.with_name("." + out.stem + ".mkv")
+    for rate in (["-framerate", "30"], []):
+        p = subprocess.Popen(["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-f", "avfoundation", *rate, "-thread_queue_size", "1024", "-i", dev,
+                              "-t", str(longest), "-c:v", "h264_videotoolbox", "-b:v", "8M", "-pix_fmt", "yuv420p", *sound, "-flush_packets", "1", "-y", str(raw)],
+                             start_new_session=True, stderr=subprocess.PIPE, text=True)
+        t = time.time()
+        while time.time() - t < 10 and p.poll() is None and not (raw.exists() and raw.stat().st_size > 20000):
+            time.sleep(0.2)
+        if raw.exists() and raw.stat().st_size > 20000:
+            break
+        p.kill(); why = p.communicate()[1].strip()
+    else:
+        raw.unlink(missing_ok=True)
+        sys.exit(f"rec-from: no picture from {cam['name']}. {why[-300:]}")
+    say("● Filming. Ctrl-C when you are done.")
+    try:
+        p.wait()
+    except KeyboardInterrupt:
+        p.terminate(); p.wait()
+    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", raw, "-c", "copy", "-movflags", "+faststart", "-y", out], check=True)
+    raw.unlink()
+
+
+def nudge(sub):
+    """Tell Syncthing now instead of waiting for it to notice."""
+    try:
+        key = re.search(r"<apikey>([^<]+)", (Path.home() / "Library/Application Support/Syncthing/config.xml").read_text())[1]
+        urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:8384/rest/db/scan?folder=comms&sub={sub}", method="POST", headers={"X-API-Key": key}), timeout=4).read()
+    except Exception:
+        pass
+
+
+def film_mini(cam, mic, out, longest, patience=60):
+    name = f"{time.strftime('%Y%m%d-%H%M%S')}-{socket.gethostname().split('.')[0].lower()}"
+    req, d = Q / "webcam-rec-requests", Q / "webcam-recordings" / name
+    req.mkdir(parents=True, exist_ok=True)
+    ask, stop = req / f"{name}.rec", req / f"{name}.stop"
+    part = req / f".{name}.tmp"
+    part.write_text(f"{cam['name']}|{mic['name'] if mic else ''}|{longest}\n"); part.rename(ask)
+    nudge("queue/webcam-rec-requests")
+    say("· asking the Mac Mini ...")
+
+    def until(f, limit):
+        t = time.time()
+        while time.time() - t < limit:
+            if (d / f).exists() or (d / "_done.txt").exists():
+                return True
+            time.sleep(0.3)
+        return False
+
+    def end():
+        stop.touch(); nudge("queue/webcam-rec-requests")
+    try:
+        if not until("_filming.txt", patience):
+            end()
+            sys.exit("rec-from: the Mac Mini did not answer. Nothing is being filmed.")
+        if (d / "_filming.txt").exists():
+            note = (d / "_filming.txt").read_text().strip()
+            say("● Filming on the Mac Mini" + (f" ({note})" if note != "filming" else "") + ". Ctrl-C when you are done.")
+            until("_done.txt", longest + 30)
+    except KeyboardInterrupt:
+        end()
+    signal.signal(signal.SIGINT, signal.SIG_IGN)        # a second Ctrl-C must not lose the film
+    say("· fetching the film ...")
+    t, seen = time.time(), -1
+    while not (d / "_done.txt").exists():
+        if time.time() - t > 120:
+            sys.exit(f"rec-from: the film has not come back. It will be in {d}, and on the Mini in /Volumes/CLOUDCITY4TB/webcam/recordings/{name}.mp4")
+        time.sleep(0.5)
+    done = (d / "_done.txt").read_text().split(None, 2)
+    if done[0] != "ok":
+        sys.exit("rec-from: " + " ".join(done))
+    film, want, t = d / "film.mp4", int(done[1]), time.time()
+    while not film.exists() or film.stat().st_size != want:         # big films arrive later than the note
+        size = sum(f.stat().st_size for f in d.glob("*film.mp4*") if f.exists())
+        t, seen = (time.time(), size) if size != seen else (t, seen)
+        if time.time() - t > 300:
+            sys.exit(f"rec-from: the film stopped arriving. It is on the Mini: /Volumes/CLOUDCITY4TB/webcam/recordings/{name}.mp4")
+        time.sleep(0.5)
+    if len(done) > 2:
+        say("! " + done[2].strip())
+    shutil.copyfile(film, out)
+    if out.stat().st_size == want:
+        shutil.rmtree(d)                                            # ours, and copied; the Mini keeps its own on the archive drive
+
+
+def main():
+    p = argparse.ArgumentParser(prog="rec-from", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("camera", nargs="?"); p.add_argument("--inputs", "--list", action="store_true"); p.add_argument("--json", action="store_true")
+    p.add_argument("--mic"); p.add_argument("--no-mic", action="store_true"); p.add_argument("--out"); p.add_argument("--seconds", type=int, default=1800)
+    a = p.parse_args()
+    all_, age = inputs()
+    if a.inputs or not a.camera:
+        if a.json:
+            return print(json.dumps(all_, indent=1))
+        for where in ("this Mac", MINI):
+            print(where + (f"  (last heard from {age / 60:.0f} min ago)" if where == MINI and age and age > 900 else ""))
+            for i in all_:
+                if i["where"] == where:
+                    print(f"  {i['kind']:<11} {i['name']}")
+        return
+    cam = choose(all_, "camera", a.camera)
+    if not cam:
+        sys.exit(f"rec-from: no camera called \"{a.camera}\". See: rec-from --inputs")
+    mic = None if a.no_mic else choose(all_, "microphone", a.mic, cam["where"])
+    if a.mic and not mic:
+        sys.exit(f"rec-from: no microphone called \"{a.mic}\" on {cam['where']}. Camera and microphone must be on the same computer, or sound and picture drift apart.")
+    out = Path(a.out or f"{time.strftime('%Y-%m-%d-%H-%M-%S')}.mp4").expanduser().resolve()
+    say(f"  camera      {cam['name']} ({cam['where']})\n  microphone  {mic['name'] if mic else 'none'}")
+    (film_mini if cam["where"] == MINI else film_here)(cam, mic, out, a.seconds)
+    print(out)
+
+
+if __name__ == "__main__":
+    main()

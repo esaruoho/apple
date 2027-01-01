@@ -311,6 +311,7 @@ Regenerate: `python3 bin/gen-skill-indexes.py`
 `read-aloud` — (no description) — `bin/read-aloud`
 `rec` — one-word screen + system-audio recorder. — `bin/rec`
 `rec-audio` — (no description) — `bin/rec-audio`
+`rec-from` — FEATURE-CARD >> features/rec-from.feature — `bin/rec-from`
 `rec-subtitle` — (no description) — `bin/rec-subtitle`
 `recburn` — the full screencast in one word: screen + system audio + microphone + — `bin/recburn`
 `recburn-click-reset` — put the burned-in CLICKS counter back to 0, mid-recording. — `bin/recburn-click-reset`
