@@ -91,6 +91,7 @@
 | screen-audio-record | 20 | ✗ | — | ✓ | @built @hw-verified @note @untested |
 | secret-scan | 5 | ✗ | — | ✓ | @hw-verified @note |
 | sesh | 11 | ✗ | — | ✓ | @built @hw-verified @todo @untested |
+| session-cards-fast | 4 | ✗ | — | — | @built @designed @sim-verified |
 | session-checkpoint | 10 | ✗ | — | ✓ | @built @hw-verified @sim-verified @todo |
 | sessions-mouse | 5 | ✗ | — | ✓ | @built @hw-verified @sim-verified @untested |
 | shelf | 6 | ✗ | — | ✓ | @built @hw-verified @sim-verified @untested |
@@ -109,7 +110,7 @@
 | xcode-skills | 10 | ✗ | — | ✓ | @built @designed @hw-verified @sim-verified @todo @untested |
 
 ## Tally (computed)
-- Cards: 97
+- Cards: 98
 - Build-verified: 9
 - Runtime-verified: 11 full + 5 partial
 - **Hardware-verified: 52**  ·  hardware-untested: 0

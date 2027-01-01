@@ -2198,5 +2198,6 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 
 These document the report-card *process* itself, not a product behaviour.
 
+- **Rebuilding the session list costs almost nothing per commit** — `features/session-cards-fast.feature` · [session](session-cards-fast.session.md)
 - **Every AI CLI session comes back after a restart, Antigravity (agy) included** — `features/session-checkpoint.feature` · [session](session-checkpoint.session.md)
 

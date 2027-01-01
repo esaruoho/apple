@@ -18,6 +18,9 @@
 # counts) so it only changes when a new session appears or an existing one
 # reaches a new day / touches a new artifact. No commit churn.
 #
+# FAST: remembers each transcript in ~/.cache/report-card/ and reads only what was
+# added since the last commit. Card: features/session-cards-fast.feature
+#
 # Portable. Usage: python3 gen-sessions.py [--cards-dir <dir>]
 # Card home: --cards-dir  >  $REPORT_CARDS_DIR  >  this script's dir.
 # -----------------------------------------------------------------------------
@@ -44,35 +47,100 @@ def resolve_cards_dir(args):
     return os.path.dirname(os.path.abspath(__file__))
 
 
-def scan(path):
-    """(first_date, last_date, touched_set) or None if not card-relevant."""
-    first = last = None
-    touched = set()
-    relevant = False
-    try:
-        for line in open(path, encoding='utf-8'):
+RUN_CHARS = frozenset('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_./-')
+
+
+def feature_names(line):
+    """Same matches as FEATURE_RE.findall(line), in linear time: the regex is quadratic on the
+    long unbroken runs (pasted images) that fill transcripts."""
+    out, pos, n = [], 0, len(line)
+    while True:
+        i = line.find('.feature', pos)
+        if i < 0:
+            return out
+        start = i
+        while start > pos and line[start - 1] in RUN_CHARS:
+            start -= 1
+        end = i + 8
+        while end < n and line[end] in RUN_CHARS:
+            end += 1
+        k = line.rfind('.feature', start, end)
+        if k > start:
+            out.append(line[start:k + 8])
+        pos = end
+
+
+def new_state():
+    return {'size': 0, 'mtime': 0, 'tail': '', 'first': None, 'last': None,
+            'relevant': False, 'touched': []}
+
+
+def scan(path, state=None):
+    """Bring `state` up to date, reading only what was added since last time.
+    Transcripts only grow; if the bytes before the old end differ, start over."""
+    st = os.stat(path)
+    if state and state['size'] == st.st_size and state['mtime'] == st.st_mtime_ns:
+        return state
+    with open(path, 'rb') as f:
+        off = state['size'] if state else 0
+        if off:
+            f.seek(max(0, off - 64))
+            if st.st_size < off or f.read(min(64, off)).hex() != state['tail']:
+                state, off = None, 0
+        state = dict(state or new_state())
+        touched = set(state['touched'])
+        f.seek(off)
+        tail = bytes.fromhex(state['tail'])
+        for raw in f:
+            if not raw.endswith(b'\n'):
+                break                      # half-written last line: next run reads it whole
+            off += len(raw)
+            tail = (tail + raw[-64:])[-64:]
+            line = raw.decode('utf-8', 'replace')
             try:
-                o = json.loads(line)
+                ts = json.loads(line).get('timestamp')
             except Exception:
                 continue
-            ts = o.get('timestamp')
             if ts:
                 d = ts[:10]
-                if first is None or d < first: first = d
-                if last is None or d > last: last = d
-            lo = line.lower()
-            if not relevant and any(k in lo for k in RELEVANCE):
-                relevant = True
-            for m in FEATURE_RE.findall(line):
+                if state['first'] is None or d < state['first']: state['first'] = d
+                if state['last'] is None or d > state['last']: state['last'] = d
+            if not state['relevant']:
+                lo = line.lower()
+                state['relevant'] = any(k in lo for k in RELEVANCE)
+            for m in feature_names(line):
                 touched.add(m.split('/')[-1])
             for t in TOOL_HINTS:
                 if t in line:
                     touched.add(t)
+    state.update(size=off, mtime=st.st_mtime_ns, tail=tail.hex(), touched=sorted(touched))
+    return state
+
+
+def memo_path(root):
+    # Outside the repo: machine-local, rebuilt from scratch if missing or damaged.
+    slug = re.sub(r'[^A-Za-z0-9]', '-', root)
+    return os.path.expanduser(f'~/.cache/report-card/sessions{slug}.json')
+
+
+def load_memo(path):
+    try:
+        with open(path, encoding='utf-8') as f:
+            m = json.load(f)
+        return m['files'] if m.get('version') == 1 else {}
     except Exception:
-        return None
-    if not relevant or first is None:
-        return None
-    return first, last, touched
+        return {}
+
+
+def save_memo(path, files):
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        tmp = f'{path}.{os.getpid()}.tmp'
+        with open(tmp, 'w', encoding='utf-8') as f:
+            json.dump({'version': 1, 'files': files}, f)
+        os.replace(tmp, path)
+    except OSError:
+        pass
 
 
 def main():
@@ -124,21 +192,27 @@ def main():
     real_cards = {os.path.basename(p) for p in glob.glob(os.path.join(cards_dir, '*.feature'))}
     rows = []
     done = set()
+    mpath = memo_path(root)
+    memo = load_memo(mpath)
     for tx_dir in cands:
         for path in sorted(glob.glob(os.path.join(tx_dir, '*.jsonl'))):
             sid = os.path.basename(path)[:-6]
             if sid in done:      # same session id under two slugs — count once
                 continue
-            r = scan(path)
-            if not r:
+            try:
+                r = memo[path] = scan(path, memo.get(path))
+            except Exception:
+                continue
+            if not r['relevant'] or r['first'] is None:
                 continue
             done.add(sid)
-            first, last, touched = r
+            first, last, touched = r['first'], r['last'], r['touched']
             span = first if first == last else f'{first} → {last}'
             feats = sorted(t for t in touched
                            if t.endswith('.feature') and t in real_cards)
             tools = sorted(t for t in touched if not t.endswith('.feature'))
             rows.append((first, sid, span, feats, tools, tx_dir))
+    save_memo(mpath, {p: m for p, m in memo.items() if os.path.exists(p)})
     rows.sort()
 
     out = []
