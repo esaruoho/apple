@@ -112,7 +112,7 @@ def film_here(cam, mic, out, longest):
     raw = out.with_name("." + out.stem + ".mkv")
     for rate in (["-framerate", "30"], []) if cam else ([],):
         began = time.time()
-        p = subprocess.Popen(["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-f", "avfoundation", *rate, "-thread_queue_size", "1024", "-i", dev,
+        p = subprocess.Popen(["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-f", "avfoundation", *rate, "-i", dev,
                               "-t", str(longest), *picture, *sound, "-flush_packets", "1", "-y", str(raw)],
                              start_new_session=True, stderr=subprocess.PIPE, text=True)
         while time.time() - began < 10 and p.poll() is None and not (raw.exists() and raw.stat().st_size > 20000):
