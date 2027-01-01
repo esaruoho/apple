@@ -33,7 +33,7 @@ enum SayTVZoom {
     }
 
     /// Passages from the Xanadu archive that answer a question. Throws with a plain reason.
-    static func archive(_ question: String, k: Int = 3) throws -> [SayZoomFound.Quote] {
+    static func archive(_ question: String, k: Int = 6) throws -> [SayZoomFound.Quote] {
         let env = ProcessInfo.processInfo.environment
         let script = env["SAYTV_XANADU"] ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("work/xanadu/mentors/xanadu_mcp.py").path
         guard FileManager.default.fileExists(atPath: script) else { throw SayTVPainter.Unavailable(why: "The Xanadu archive is not on this Mac.") }
@@ -201,7 +201,7 @@ struct PassageLayer: View {
                     }
                     if let next = passage.next { walk(next + " →", next) }
                     Spacer(minLength: 0)
-                    Text("← → walk the ledger · esc or “back” returns").foregroundStyle(.white.opacity(0.45))
+                    Text(place + "← → the found quotes · ↑ ↓ the ledger · esc returns").foregroundStyle(.white.opacity(0.45))
                 }
                 .font(.system(size: unit * 0.019, weight: .medium, design: .rounded))
             }
@@ -210,6 +210,12 @@ struct PassageLayer: View {
             .padding(.bottom, unit * 0.085)
         }
         .transition(.opacity)
+    }
+
+    /// "quote 2 of 6 · " when this passage is one of the found ones.
+    private var place: String {
+        guard let quotes = model.zoom?.quotes, let i = quotes.firstIndex(where: { $0.id == passage.id }) else { return "" }
+        return "quote \(i + 1) of \(quotes.count) · "
     }
 
     /// The words in white, the page before and after them dimmed.
@@ -256,7 +262,7 @@ struct ZoomLayer: View {
         ZStack {
             Color.black.opacity(0.975).ignoresSafeArea()
             HStack(alignment: .top, spacing: unit * 0.04) {
-                marked.frame(maxWidth: .infinity)
+                marked.frame(width: unit * 0.62)
                 VStack(alignment: .leading, spacing: unit * 0.016) {
                     ScrollView(showsIndicators: false) { finds }
                     Text(footer).font(.system(size: unit * 0.019, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.5))
@@ -273,30 +279,33 @@ struct ZoomLayer: View {
     private var footer: String {
         let boards = found.boards.isEmpty ? "" : "say a number to open a board · "
         let quotes = found.quotes.isEmpty ? "" : "click a quote, or say “quote one”, to read it whole · "
-        return boards + quotes + "“back” returns"
+        return boards + quotes + "esc or “back” returns to the board"
     }
 
+    /// Left: the marked part, and under it the other board sets.
     private var marked: some View {
-        VStack(alignment: .leading, spacing: unit * 0.02) {
+        VStack(alignment: .leading, spacing: unit * 0.014) {
             if let crop = found.crop {
                 Image(decorative: crop, scale: 1).resizable().scaledToFit()
                     .clipShape(RoundedRectangle(cornerRadius: unit * 0.012))
                     .overlay(RoundedRectangle(cornerRadius: unit * 0.012).stroke(Self.gold, lineWidth: max(2, unit * 0.004)))
+                    .frame(maxHeight: unit * 0.3, alignment: .topLeading)
             }
             if !found.text.isEmpty {
                 Text("looked for: " + SayZoom.keywords(found.text).prefix(12).joined(separator: " · "))
-                    .font(.system(size: unit * 0.02, design: .rounded)).foregroundStyle(.white.opacity(0.55)).lineLimit(2)
+                    .font(.system(size: unit * 0.018, design: .rounded)).foregroundStyle(.white.opacity(0.5)).lineLimit(2)
             }
             Spacer(minLength: 0)
-        }
-    }
-
-    private var finds: some View {
-        VStack(alignment: .leading, spacing: unit * 0.016) {
             head("More boards", "rectangle.stack")
             if found.boards.isEmpty { note(found.busy && found.text.isEmpty ? "reading the marked part…" : "No other boards share these words.") }
             ForEach(Array(found.boards.enumerated()), id: \.element.id) { i, board in boardRow(i, board) }
-            head("From the archive (Xanadu)", "quote.opening").padding(.top, unit * 0.012)
+        }
+    }
+
+    /// Right: the quotations, which are the point of it.
+    private var finds: some View {
+        VStack(alignment: .leading, spacing: unit * 0.022) {
+            head("From the archive (Xanadu)", "quote.opening")
             if let problem = found.problem { note(problem) }
             else if found.quotes.isEmpty { note(found.busy ? "looking through the archive…" : "Nothing near in the archive.") }
             ForEach(Array(found.quotes.enumerated()), id: \.element.id) { i, quote in quoteRow(i, quote) }
@@ -307,13 +316,13 @@ struct ZoomLayer: View {
     private func boardRow(_ i: Int, _ board: SayZoomFound.Board) -> some View {
         Button { model.onZoomPick?(i) } label: {
             HStack(spacing: unit * 0.014) {
-                Text("\(i + 1)").font(.system(size: unit * 0.024, weight: .bold, design: .rounded)).foregroundStyle(.black)
-                    .frame(width: unit * 0.042, height: unit * 0.042).background(Circle().fill(Self.gold))
+                Text("\(i + 1)").font(.system(size: unit * 0.02, weight: .bold, design: .rounded)).foregroundStyle(.black)
+                    .frame(width: unit * 0.034, height: unit * 0.034).background(Circle().fill(Self.gold))
                 Text(board.name.replacingOccurrences(of: "-", with: " ")).lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 0)
                 Text("\(board.pictures)").foregroundStyle(.white.opacity(0.5)).monospacedDigit()
             }
-            .font(.system(size: unit * 0.026, weight: .medium, design: .rounded)).foregroundStyle(.white)
+            .font(.system(size: unit * 0.022, weight: .medium, design: .rounded)).foregroundStyle(.white)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -323,7 +332,7 @@ struct ZoomLayer: View {
         let by = "quote \(i + 1) · " + quote.who + " · " + quote.id + (quote.title.isEmpty ? "" : " · " + quote.title) + "  ›"
         return Button { model.onPassage?(quote.id) } label: {
             VStack(alignment: .leading, spacing: unit * 0.004) {
-                Text("“" + quote.words + "”").font(.system(size: unit * 0.021, design: .serif)).foregroundStyle(.white.opacity(0.92))
+                Text("“" + quote.words + "”").font(.system(size: unit * 0.024, design: .serif)).foregroundStyle(.white.opacity(0.92))
                     .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                 Text(by).font(.system(size: unit * 0.017, weight: .medium, design: .rounded)).foregroundStyle(Self.gold.opacity(0.85))
                     .multilineTextAlignment(.leading)

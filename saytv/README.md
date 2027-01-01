@@ -90,8 +90,9 @@ Vision, on this Mac) and shows, beside the enlarged part:
 
 **Read a quote whole:** click it, or say "quote one" ("sitaatti yksi"). The passage is shown on its page:
 the text before and after it, the source, every file the words stand in, and passages of others with
-similar wording (Xanadu's `passage` and `look`). → and ← (or "next" / "previous") walk that person's
-ledger; click a similar passage to go there. Esc or "back" returns to the list.
+similar wording (Xanadu's `passage` and `look`). → and ← (or "next" / "previous") go through the found
+quotes one after the other; ↑ and ↓ (or the gold buttons) walk that person's ledger; click a similar
+passage to go there. Esc or "back" returns to the list, esc again to the board.
 
 **Keys:** → and ← turn the page wherever "next" and "back" would (boards, rooms, a programme, the story).
 Esc closes the passage, then the zoom list, then the gold frame.

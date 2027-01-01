@@ -135,8 +135,16 @@ final class SayTVMac {
         }
         if let open = model.passage {               // a passage whole: walk its ledger, or go back to the list
             let w = SayState.words(text)
-            if w.contains(where: { ["previous", "edellinen"].contains($0) }) { if let id = open.previous { openPassage(id) }; return true }
-            if w.contains(where: { SayStory.nextWords.contains($0) }) { if let id = open.next { openPassage(id) }; return true }
+            // next / previous: the found quotes one after the other; from a passage reached some other way, its ledger.
+            let found = model.zoom?.quotes ?? [], here = found.firstIndex(where: { $0.id == open.id })
+            if w.contains(where: { ["previous", "edellinen"].contains($0) }) {
+                if let here { if here > 0 { openPassage(found[here - 1].id) } } else if let id = open.previous { openPassage(id) }
+                return true
+            }
+            if w.contains(where: { SayStory.nextWords.contains($0) }) {
+                if let here { if here + 1 < found.count { openPassage(found[here + 1].id) } } else if let id = open.next { openPassage(id) }
+                return true
+            }
             if w.contains(where: { SayStory.backWords.contains($0) }) { openPassage(nil); return true }
             return nil
         }
@@ -225,6 +233,8 @@ final class SayTVMac {
             switch event.keyCode {
             case 124: self.key("next"); return nil
             case 123: self.key("previous"); return nil
+            case 125 where self.model.passage != nil: if let id = self.model.passage?.next { self.openPassage(id) }; return nil      // ↓ on in the ledger
+            case 126 where self.model.passage != nil: if let id = self.model.passage?.previous { self.openPassage(id) }; return nil  // ↑ back in the ledger
             case 53:
                 if self.model.passage != nil { self.openPassage(nil) }
                 else if self.model.zoom != nil { self.model.zoom = nil }

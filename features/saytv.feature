@@ -133,7 +133,8 @@ Feature: Press a button, say "circle", a circle appears on the living-room Apple
     Given the zoom list shows quotes, each in full
     When one is clicked, or "quote one" is said
     Then its words stand white in the page around them, with source, the files they stand in, and similar wording elsewhere
-    And → ← or "next" / "previous" walk that person's ledger, and esc or "back" returns to the list
+    And → ← or "next" / "previous" go through the found quotes, ↑ ↓ walk that person's ledger, esc returns to the list, esc again to the board
+    And on the list the marked part and the other boards are on the left, so the quotes have the whole right side (Esa, 2027-01-01)
     And LaTeX in the page is shown as readable signs (shared/MarkdownAttributed.swift)
   @built
   Scenario: → and ← turn the page wherever "next" and "back" would; esc closes what is on top
