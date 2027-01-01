@@ -109,3 +109,5 @@ Feature: You host, the videosynthesizer answers with clips from the vault
     # cite: host/stage.html wordTimes() aligns caption words to the film's per-word starts (lines[].w); falls back to the character estimate under 50 % match
     Then each caption word lights at the second it is said
     # verified 2026-12-21: 14/14 words aligned on PuVeZL63Hvs @ 296 s
+  @hw-verified
+  Scenario: `host-listen --list` names the microphones and `--device <uid>` listens to that one; an unknown one is refused (2027-01-01)

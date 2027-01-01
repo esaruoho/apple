@@ -38,6 +38,7 @@ struct Options {
     var pipCorner = "br"      // br|bl|tr|tl
     var pipScale = 0.16       // webcam size as a fraction of the screen width (circle diameter)
     var pipShape = "circle"   // circle (default) | square
+    var micDevice: String?    // microphone unique id (default: the system input)
     var pipCamera: String?    // camera name substring (default: front/built-in)
     var burn = false          // after stop, transcribe + burn subtitles (one-command pipeline)
     var burnMini = false      // OPT-IN: route transcription to the Mini (default is local + reliable)
@@ -135,6 +136,7 @@ func parseArgs() -> Options {
         // recburn adds --mic --pip --burn, and a trailing --no-pip must be able to undo
         // one of them without the user rebuilding the whole command from rec.
         case "--no-mic":       o.alsoMic = false
+        case "--mic-device":   o.micDevice = it.next(); o.alsoMic = true
         case "--no-pip":       o.pip = false
         case "--no-burn":      o.burn = false
         case "--no-clicks":    o.clicks = false
@@ -198,6 +200,8 @@ func printUsage() {
       --clicks-corner <c>    tl (default) | tr | bl | br
       --clicks-label <s>     label before the number (default "CLICKS")
       --also-mic, --mic      start with your microphone recording (2nd audio track)
+      --mic-device <id>      record this microphone instead of the system input
+                             (ids: host/host-listen --list); implies --mic
       --fps <n>              frame rate (default 60)
       --out, -o <path>       output .mov (default: ./yyyy-MM-dd-HH-mm-ss.mov in the current folder)
       --reveal               after finalizing, reveal the file in Finder (open -R)
@@ -436,6 +440,7 @@ final class Recorder: NSObject, SCStreamOutput, SCStreamDelegate, AVCaptureVideo
         micOn = opts.alsoMic
         micEverOn = opts.alsoMic
         cfg.captureMicrophone = micOn
+        if let m = opts.micDevice { cfg.microphoneCaptureDeviceID = m }
         self.cfg = cfg
 
         // The mic ALWAYS gets its own track + stream output, even if it starts muted,

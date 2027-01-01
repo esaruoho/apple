@@ -255,3 +255,9 @@ Feature: Record screen + system audio to one .mov with no loopback driver
     # @untested: compiles and the counters are wired at all five sites, but I have NOT yet forced a
     # drop and seen the warning fire.
     # → hBump(), startHealthMonitor(), checkHealth(), topCPU()
+
+  @hw-verified
+  Scenario: choose the microphone
+    Given --mic-device <id>, with an id from `host/host-listen --list`
+    Then SCStreamConfiguration.microphoneCaptureDeviceID is set and the mic track comes from it
+    # run 2027-01-01 with a silent virtual microphone: the second audio track is there

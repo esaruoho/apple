@@ -1790,7 +1790,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 
 `features/saytv.feature` · [session](saytv.session.md)
 
-**Behaviour (44 scenarios):**
+**Behaviour (46 scenarios):**
 
 - one command puts SayTV on the Apple TV — `@built @hw-verified`
 - `saytv off` takes it off the TV — `@built @hw-verified`
@@ -1820,6 +1820,8 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - SayTV shows the 8-bit rooms convey has made: "8 bit keelynet", or "8 bit" for all of them — `@built`
 - "make an 8 bit of rain falling on earth" has convey 8bit draw a new room and shows it — `@built`
 - 8-bit rooms are asked for by a real voice ("8-bit" as the recogniser writes it was only typed and sent) — `@built @untested`
+- zoom: mark a part of a board and get more about it (other boards, and passages from the Xanadu archive) — `@built`
+- the part is marked by a real drag of the mouse (the frame was only set over /select), and "zoom" by a real voice — `@built @untested`
 - a programme is a saved running order of boards, 8-bit rooms, story scenes, pictures and shapes — `@built`
 - a programme is started, walked and added to by a real voice (only sent as words so far) — `@built @untested`
 - the story is steered by a real voice, and plays smoothly on an Apple TV over AirPlay — `@built @untested`
@@ -1837,7 +1839,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - SayTV on the iPhone, as a Shortcut that asks PCC by itself (no Mac, no Mini) — `@built @untested`
 - a real SayTV iPhone app over TestFlight — `@todo`
 
-**Grade:** @built ×37 · @hw-verified ×13 · @sim-verified ×11 · @todo ×7 · @untested ×10
+**Grade:** @built ×39 · @hw-verified ×13 · @sim-verified ×11 · @todo ×7 · @untested ×11
 
 
 <a id="screen-audio-record"></a>
@@ -1845,7 +1847,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 
 `features/screen-audio-record.feature` · [session](screen-audio-record.session.md)
 
-**Behaviour (20 scenarios):**
+**Behaviour (21 scenarios):**
 
 - single-app audio isolation captures screen + only that app's sound  (ran live) — `@hw-verified`
 - Ctrl-C stops cleanly and finalizes a playable file  (ran live) — `@hw-verified`
@@ -1867,10 +1869,11 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - q + Enter stops the recording as an alternative to Ctrl-C — `@built`
 - Sequoia re-prompts screen-recording permission
 - The terminal says when frames are being dropped, and names the thief — `@built @untested`
+- choose the microphone — `@hw-verified`
 
 **How it does it:** **Source files:** `bin/screen-audio-record.swift`
 
-**Grade:** @built ×8 · @hw-verified ×11 · @untested ×1
+**Grade:** @built ×8 · @hw-verified ×12 · @untested ×1
 
 
 <a id="secret-scan"></a>
