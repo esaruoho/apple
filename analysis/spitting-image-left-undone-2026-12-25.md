@@ -26,3 +26,15 @@
 - Still no real face, nothing in the archive, the Mini's films or Wikipedia (en/de/ru/bg): Corum, Rauscher, Logan, Znidarsic, Grebennikov, Aspden, Hector Perez Torres, Meyl, Jefimenko, Tewari, Pharis Williams, McNeilly, Seike, Inomata, Marinov, Riess, Wanlass, Aho. Hilarion never.
 - The 54 GB: already done by another session (convey-packs .stignore "TEXT-ONLY KNOWLEDGE SYNC"): folder is 11 GB here, 204 GB free; Syncthing global 801.9 GB, Mini needs 0 bytes; film-serve serves 1,288 films (360 GB).
 - Mike Clarke: see merlib-dump/articles/2026-10-23-what-clarke-adds-beyond-existing-reactive-power-record.md.
+
+## Left undone as of 2027-01-01 evening
+- Pakettibot file-drop bridge not answering; Mini worker heartbeats stale.
+- 18 people without a real face (photos needed from Esa); Hilarion never.
+- Weak faces: Dollard (looking down), Puthoff (harsh scan), Wootan (blurry), Fleischmann (1989 hearing footage), Stanley Meyer unconfirmed.
+- Known wrong: john-bedini's face frame picks a co-interviewee.
+- Face images not in git.
+- Duet could play REAL filmed clips instead of drawn faces (offered).
+- Oracle graft for the other ACT 1_1215 interviewees (only Mallove done); Mini speaker split for ACT 1_1215.
+- Restart freezeflow so it picks up new clips.
+- EFTV 4 exists only as audio (.f251); its video could be re-fetched on the Mini.
+- Optional: GitHub Support purge of old PR refs carrying the work email.
