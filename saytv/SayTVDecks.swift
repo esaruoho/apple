@@ -287,6 +287,9 @@ struct DeckLayer: View {
                         }
                     }
                 }
+                // The board keeps clear of what SayTV writes: the listening light and the name above it, the typing line below.
+                .padding(.top, unit * 0.105)
+                .padding(.bottom, unit * 0.075)
             } else {
                 Text("This board could not be read.").foregroundStyle(.white.opacity(0.7))
             }
@@ -301,7 +304,8 @@ struct DeckLayer: View {
             .padding(.horizontal, unit * 0.02)
             .background(Capsule().fill(Color.black.opacity(0.6)))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-            .padding(unit * 0.035)
+            .padding(.horizontal, unit * 0.035)
+            .padding(.top, unit * 0.028)
             .allowsHitTesting(false)
         }
     }
