@@ -1,5 +1,5 @@
 // host-listen — live, on-device speech → one JSON line per event on stdout.
-//   host-listen [locale] [--device <uid>]   ·   host-listen --list  → one JSON line per microphone
+//   host-listen [locale] [--device <uid>] [--words "MERLib,Xanadu"]  (names to expect)   ·   host-listen --list  → one JSON line per microphone
 //   {"partial":"..."}  while you talk;  {"final":"..."}  after a ~1.2 s pause.
 // Part of bin/host (the talk-show loop). Report card: host/host.feature
 import Foundation
@@ -40,6 +40,7 @@ if argv.contains("--list") {
     exit(0)
 }
 let wantedMic = argv.firstIndex(of: "--device").flatMap { $0 + 1 < argv.count ? argv[$0 + 1] : nil }
+let names = argv.firstIndex(of: "--words").flatMap { $0 + 1 < argv.count ? argv[$0 + 1].split(separator: ",").map(String.init) : nil } ?? []
 let locale = Locale(identifier: argv.first.flatMap { $0.hasPrefix("--") ? nil : $0 } ?? "en-US")
 guard let rec = SFSpeechRecognizer(locale: locale), rec.supportsOnDeviceRecognition else {
     emit("error", "no on-device recognizer for \(locale.identifier)"); exit(1)
@@ -61,6 +62,7 @@ func startUtterance() {
     let r = SFSpeechAudioBufferRecognitionRequest()
     r.requiresOnDeviceRecognition = true
     r.shouldReportPartialResults = true
+    r.contextualStrings = names
     request = r; lastText = ""
     task = rec.recognitionTask(with: r) { res, _ in
         guard let res else { return }

@@ -21,9 +21,23 @@
     "Impulse Tracker",
     "recburn",
     "Cloudcity",
-    "Loupedeck"
+    "Loupedeck",
+    "Xanadu",
+    "MERLib"
   ],
   "corrections": {
+    "Xanadu": [
+      "ksanadu",
+      "sanadu",
+      "sandu",
+      "zanadu",
+      "xandu"
+    ],
+    "MERLib": [
+      "merli",
+      "merlib",
+      "murlib"
+    ],
     "Paketti": [
       "pucketty",
       "pucketti",
