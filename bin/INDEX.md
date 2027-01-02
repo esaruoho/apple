@@ -401,6 +401,7 @@ Regenerate: `python3 bin/gen-skill-indexes.py`
 `tagpages` — list every isolate job waiting on ONE human ear. — `bin/tagpages`
 `terminal-session-titles` — (no description) — `bin/terminal-session-titles`
 `test-canvas` — (no description) — `bin/test-canvas`
+`test-exporter-writes` — (no description) — `bin/test-exporter-writes`
 `test-homepod-switches` — (no description) — `bin/test-homepod-switches`
 `test-iphone-covers` — (no description) — `bin/test-iphone-covers`
 `test-latex2unicode` — (no description) — `bin/test-latex2unicode`

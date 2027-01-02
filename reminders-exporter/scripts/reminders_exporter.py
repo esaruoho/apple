@@ -4,6 +4,12 @@
 Hybrid AppleScript driver. One osascript call per command, batched output.
 Outputs one .md file per reminder, organized by list, with YAML frontmatter.
 Incremental: skips reminders whose modification date is unchanged.
+
+Write actions: `create` and `complete`. Looking things up reads Reminders' own
+database (read-only, instant). Changes go through EventKit, Apple's own API, in
+about a second; without that permission, through Reminders' AppleScript, which
+can take over a minute per change on a large library.
+FEATURE-CARD >> features/exporter-writes.feature
 """
 
 from __future__ import annotations
@@ -12,10 +18,11 @@ import argparse
 import json
 import os
 import re
+import sqlite3
 import subprocess
 import sys
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -296,8 +303,280 @@ def cmd_export(args) -> int:
     return 0
 
 
+# =====================================================================
+# Write actions
+# =====================================================================
+
+STORES = Path(os.path.expanduser(os.environ.get(
+    "REMINDERS_STORES",
+    "~/Library/Group Containers/group.com.apple.reminders/Container_v1/Stores")))
+PRIORITY = {"none": 0, "high": 1, "medium": 5, "low": 9}
+
+
+def query_store(sql: str, params: tuple = ()) -> list[tuple]:
+    """Run a read-only query over every Reminders account database."""
+    rows: list[tuple] = []
+    opened = 0
+    err = None
+    for f in sorted(STORES.glob("Data-*.sqlite")):
+        try:
+            con = sqlite3.connect(f"{f.as_uri()}?mode=ro", uri=True, timeout=5)
+            try:
+                rows += con.execute(sql, params).fetchall()
+                opened += 1
+            finally:
+                con.close()
+        except sqlite3.Error as e:
+            if "no such table" not in str(e):     # an unused account's store can lack the tables
+                err = e
+    if not opened or err:
+        raise SystemExit(f"Cannot read the Reminders database in {STORES} ({err or 'not found'}).\n"
+                         "The terminal needs Full Disk Access (System Settings > Privacy & Security).")
+    return rows
+
+
+def _uuid(ck: str | None, blob: bytes | None) -> str:
+    if ck:
+        return ck
+    h = (blob or b"").hex().upper()
+    return f"{h[:8]}-{h[8:12]}-{h[12:16]}-{h[16:20]}-{h[20:]}" if len(h) == 32 else ""
+
+
+def store_lists() -> list[dict]:
+    return [{"id": _uuid(ck, blob), "name": name} for ck, blob, name in query_store(
+        "select ZCKIDENTIFIER, ZIDENTIFIER, ZNAME from ZREMCDBASELIST "
+        "where ZMARKEDFORDELETION=0 and ZNAME is not null and coalesce(ZISGROUP,0)=0 "
+        "and ZSMARTLISTTYPE is null")]
+
+
+def store_reminders(completed: bool) -> list[dict]:
+    return [{"id": _uuid(ck, blob), "name": title or "", "list": lst} for ck, blob, title, lst in query_store(
+        "select r.ZCKIDENTIFIER, r.ZIDENTIFIER, r.ZTITLE, l.ZNAME from ZREMCDREMINDER r "
+        "join ZREMCDBASELIST l on l.Z_PK = r.ZLIST "
+        "where r.ZMARKEDFORDELETION=0 and l.ZMARKEDFORDELETION=0 and r.ZCOMPLETED=? "
+        "order by r.ZCREATIONDATE desc", (1 if completed else 0,))]
+
+
+def pick_list(lists: list[dict], name: str) -> dict:
+    hits = [L for L in lists if L["name"] == name] or \
+           [L for L in lists if L["name"].casefold() == name.casefold()]
+    if len(hits) == 1:
+        return hits[0]
+    if hits:
+        raise SystemExit(f"{len(hits)} lists are called {name!r}; rename one first.")
+    raise SystemExit(f"No list called {name!r}. Lists: " + ", ".join(sorted(L["name"] for L in lists)))
+
+
+def pick_reminder(items: list[dict], sel: str, list_name: str | None = None) -> dict:
+    """Exactly one reminder, or stop: id / id prefix, exact title, then part of a title."""
+    if not sel.strip():
+        raise SystemExit("Say which reminder: part of its title, or its id.")
+    if list_name:
+        items = [r for r in items if r["list"].casefold() == list_name.casefold()]
+    key = sel.strip().casefold()
+    ident = key.split("://")[-1]
+    hits = [r for r in items if r["id"].casefold().startswith(ident)] \
+        if re.fullmatch(r"[0-9a-f-]{8,36}", ident) else []
+    hits = hits or [r for r in items if r["name"].strip().casefold() == key] \
+        or [r for r in items if key in r["name"].casefold()]
+    if len(hits) == 1:
+        return hits[0]
+    if not hits:
+        raise SystemExit(f"No reminder matches {sel!r}" + (f" in {list_name!r}." if list_name else "."))
+    shown = "\n".join(f"  {r['id'][:8]}  {r['list']}: {r['name']}" for r in hits[:15])
+    more = f"\n  ... and {len(hits) - 15} more" if len(hits) > 15 else ""
+    raise SystemExit(f"{sel!r} matches {len(hits)} reminders, nothing changed:\n{shown}{more}\n"
+                     "Use the id in front, or --list.")
+
+
+def parse_due(text: str, now: datetime | None = None) -> tuple[datetime, bool]:
+    """'2027-01-15', 'tomorrow', '+3d', each with an optional HH:MM → (when, all_day)."""
+    now = now or datetime.now()
+    m = re.fullmatch(r"(today|tomorrow|\+\d+d|\d{4}-\d{2}-\d{2})(?:[ T](\d{1,2}):(\d{2}))?",
+                     text.strip().lower())
+    bad = SystemExit(f"Cannot read the date {text!r}. Use YYYY-MM-DD, today, tomorrow or +3d, "
+                     "with an optional HH:MM after it.")
+    if not m:
+        raise bad
+    day = m.group(1)
+    try:
+        if day[0] == "+":
+            base = now + timedelta(days=int(day[1:-1]))
+        elif day in ("today", "tomorrow"):
+            base = now + timedelta(days=int(day == "tomorrow"))
+        else:
+            base = datetime.strptime(day, "%Y-%m-%d")
+        when = base.replace(hour=int(m.group(2) or 0), minute=int(m.group(3) or 0), second=0, microsecond=0)
+    except (ValueError, OverflowError):
+        raise bad
+    return when, m.group(2) is None
+
+
+def run_reminders(src: str, argv: list[str]) -> str:
+    """Run AppleScript with the user's text as arguments, never pasted into the source."""
+    proc = subprocess.run(["osascript", "-", *argv], input=src, capture_output=True, text=True)
+    if proc.returncode != 0:
+        msg = proc.stderr.strip()
+        if "-1712" in msg:
+            msg = "Reminders did not answer in time. The change may still have gone through: check before repeating it."
+        raise SystemExit(f"Reminders: {msg}")
+    return proc.stdout.rstrip("\n")
+
+
+# EventKit from JavaScript for Automation: nothing to compile. Prints "NOACCESS" when it may not.
+EVENTKIT_JS = r"""
+ObjC.import('EventKit');
+function run(argv) {
+  const a = JSON.parse(argv[0]), E = $.EKEventStore;
+  if (E.authorizationStatusForEntityType(1) != 3) return 'NOACCESS';
+  const store = $.EKEventStore.alloc.init, err = Ref();
+  let r;
+  if (a.op == 'create') {
+    const cal = a.list ? store.calendarWithIdentifier(a.list) : store.defaultCalendarForNewReminders;
+    if (cal.isNil()) throw new Error('that list is not available');
+    r = $.EKReminder.reminderWithEventStore(store);
+    r.calendar = cal; r.title = a.title; r.priority = a.priority;
+    if (a.body) r.notes = a.body;
+    if (a.due) {
+      const c = $.NSDateComponents.alloc.init;
+      c.calendar = $.NSCalendar.currentCalendar;
+      c.year = a.due[0]; c.month = a.due[1]; c.day = a.due[2];
+      if (a.due.length > 3) {
+        c.timeZone = $.NSTimeZone.localTimeZone;      // without it the time floats, and shifts
+        c.hour = a.due[3]; c.minute = a.due[4];
+        r.addAlarm($.EKAlarm.alarmWithAbsoluteDate(c.date));
+      }
+      r.dueDateComponents = c;
+    }
+  } else {
+    r = store.calendarItemWithIdentifier(a.id);
+    if (r.isNil()) throw new Error('that reminder is not available');
+    r.completed = a.done;
+  }
+  if (!store.saveReminderCommitError(r, true, err)) throw new Error(ObjC.unwrap(err[0].localizedDescription));
+  return JSON.stringify({id: ObjC.unwrap(r.calendarItemIdentifier), list: ObjC.unwrap(r.calendar.title), done: !!r.completed});
+}
+"""
+
+
+def eventkit(**what) -> dict | None:
+    """Make the change through EventKit. None: no permission, use AppleScript instead."""
+    proc = subprocess.run(["osascript", "-l", "JavaScript", "-", json.dumps(what)],
+                          input=EVENTKIT_JS, capture_output=True, text=True, timeout=60)
+    if proc.returncode != 0:
+        raise SystemExit(f"Reminders: {proc.stderr.strip()}")
+    out = proc.stdout.strip()
+    return None if out == "NOACCESS" else json.loads(out)
+
+
+FLAG_AS = """
+on run argv
+    with timeout of 180 seconds
+        tell application "Reminders" to set flagged of reminder id ("x-apple-reminder://" & item 1 of argv) to true
+    end timeout
+end run
+"""
+
+CREATE_AS = """
+on run argv
+    set {theTitle, theBody, listId, dueKind, y, mo, d, secs, prio, flag} to argv
+    with timeout of 180 seconds
+        tell application "Reminders"
+            if listId is "" then
+                set L to default list
+            else
+                set L to list id listId
+            end if
+            set props to {name:theTitle, priority:(prio as integer), flagged:(flag is "1")}
+            if theBody is not "" then set props to props & {body:theBody}
+            if dueKind is not "" then
+                set w to current date
+                set day of w to 1
+                set year of w to (y as integer)
+                set month of w to (mo as integer)
+                set day of w to (d as integer)
+                set time of w to (secs as integer)
+                if dueKind is "day" then
+                    set props to props & {allday due date:w}
+                else
+                    set props to props & {due date:w, remind me date:w}
+                end if
+            end if
+            set r to make new reminder at end of L with properties props
+            return (id of r) & (ASCII character 31) & (name of L)
+        end tell
+    end timeout
+end run
+"""
+
+COMPLETE_AS = """
+on run argv
+    set {theId, flag} to argv
+    with timeout of 180 seconds
+        tell application "Reminders"
+            set r to reminder id ("x-apple-reminder://" & theId)
+            set completed of r to (flag is "1")
+            return (completed of r) as text
+        end tell
+    end timeout
+end run
+"""
+
+
+def cmd_create(args) -> int:
+    title = args.title.strip()
+    if not title:
+        raise SystemExit("A reminder needs a title.")
+    target = pick_list(store_lists(), args.list) if args.list else None
+    due = parse_due(args.due) if args.due else None
+    when = ""
+    if due:
+        when = due[0].strftime("%Y-%m-%d" if due[1] else "%Y-%m-%d %H:%M")
+    if args.dry_run:
+        print(f"Would create in {target['name'] if target else 'the default list'}: {title}"
+              + (f" (due {when})" if when else ""))
+        return 0
+    d = due[0] if due else datetime(2000, 1, 1)
+    parts = [d.year, d.month, d.day] + ([] if due and due[1] else [d.hour, d.minute])
+    got = eventkit(op="create", title=title, body=args.body or "", list=target["id"] if target else "",
+                   priority=PRIORITY[args.priority], due=parts if due else None)
+    if got:
+        rid, lname = got["id"], got["list"]
+        if args.flagged:        # EventKit has no flag
+            run_reminders(FLAG_AS, [rid])
+    else:
+        out = run_reminders(CREATE_AS, [
+            title, args.body or "", target["id"] if target else "",
+            "" if not due else "day" if due[1] else "time",
+            str(d.year), str(d.month), str(d.day), str(d.hour * 3600 + d.minute * 60),
+            str(PRIORITY[args.priority]), "1" if args.flagged else "0"])
+        rid, _, lname = out.partition(US)
+        rid = rid.split("://")[-1]
+    if args.json:
+        print(json.dumps({"id": rid, "title": title, "list": lname, "due": when}, ensure_ascii=False))
+    else:
+        print(f"Created in {lname}: {title}" + (f" (due {when})" if when else "") + f"  [{rid[:8]}]")
+    return 0
+
+
+def cmd_complete(args) -> int:
+    r = pick_reminder(store_reminders(completed=args.undo), args.selector, args.list)
+    label = f"{r['list']}: {r['name']}  [{r['id'][:8]}]"
+    if args.dry_run:
+        print(("Would reopen " if args.undo else "Would complete ") + label)
+        return 0
+    got = eventkit(op="complete", id=r["id"], done=not args.undo)
+    done = got["done"] if got else run_reminders(COMPLETE_AS, [r["id"], "0" if args.undo else "1"]) == "true"
+    if done == args.undo:
+        # A repeating reminder can stay open and move on to its next date.
+        print(f"Sent, but Reminders still shows it as {'done' if done else 'open'}: {label}", file=sys.stderr)
+        return 1
+    print(("Reopened " if args.undo else "Completed ") + label)
+    return 0
+
+
 def main() -> int:
-    p = argparse.ArgumentParser(prog="reminders-export")
+    p = argparse.ArgumentParser(prog="reminders-exporter")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     sp = sub.add_parser("lists", help="List all Reminders lists")
@@ -312,6 +591,24 @@ def main() -> int:
 
     sp = sub.add_parser("status", help="Show last run and per-list counts")
     sp.set_defaults(func=cmd_status)
+
+    sp = sub.add_parser("create", help="Create a reminder")
+    sp.add_argument("title")
+    sp.add_argument("--list", help="List name (default: Reminders' default list)")
+    sp.add_argument("--due", help="YYYY-MM-DD, today, tomorrow or +3d, optionally with HH:MM (a time also alerts)")
+    sp.add_argument("--body", help="Notes text")
+    sp.add_argument("--priority", choices=list(PRIORITY), default="none")
+    sp.add_argument("--flagged", action="store_true")
+    sp.add_argument("--dry-run", action="store_true", help="Say what would happen, change nothing")
+    sp.add_argument("--json", action="store_true")
+    sp.set_defaults(func=cmd_create)
+
+    sp = sub.add_parser("complete", help="Mark one reminder done")
+    sp.add_argument("selector", help="Id, id prefix (8+), exact title, or part of a title; must match one")
+    sp.add_argument("--list", help="Only look in this list")
+    sp.add_argument("--undo", action="store_true", help="Reopen a completed reminder instead")
+    sp.add_argument("--dry-run", action="store_true", help="Say what would happen, change nothing")
+    sp.set_defaults(func=cmd_complete)
 
     args = p.parse_args()
     return args.func(args)

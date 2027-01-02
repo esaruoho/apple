@@ -185,12 +185,12 @@ Highest-leverage first:
   from a per-URL .md file. Phase 2 write action.
 - [ ] **`safari-exporter consolidate --to-bookmarks`** — keep one tab per duplicate
   URL in its themed group, bookmark the rest, close the rest.
-- [ ] **`reminders-exporter create / complete`** — AppleScript via Reminders' sdef.
+- [x] **`reminders-exporter create / complete`** (done 2027-01-02) — AppleScript via Reminders' sdef.
 - [x] **`voice-memos-exporter transcribe`** — `whisp` wrapper for bulk Finnish/multilingual
   Whisper with `--lang fi/en`, `--chunked` mode for >30 min recordings, auto-updating vault sidecars.
 - [x] **`voice-memos-exporter watch`** — filesystem watcher (fswatch + polling fallback) on Recordings/,
   auto-transcribes new `.m4a` files into vault and posts Discord pings via `pakettibot-inbox`.
-- [ ] **`stickies-exporter create / append / delete`** — quit-Stickies-first-then-write,
+- [x] **`stickies-exporter create / append / delete`** (done 2027-01-02) — quit-Stickies-first-then-write,
   with `--write` confirmation.
 - [ ] **`image-capture-exporter download-from-ios <device>`** — ImageCaptureCore via
   Objective-C bridging.
@@ -300,8 +300,8 @@ Highest-leverage first:
 - [ ] **`voice-memos-exporter watch`** — fswatch on Recordings/, auto-transcribe new .m4a, Discord ping via pakettibot inbox.
 - [ ] **`safari-exporter close-tab <selector>`** — UI-script Safari to close one tab from a per-URL .md file. Phase 2 write action.
 - [ ] **`safari-exporter consolidate --to-bookmarks`** — for each duplicate URL in `_duplicates.md`, keep one tab in its themed group, bookmark the rest, close the rest.
-- [ ] **`stickies-exporter create / append / delete`** — quit-Stickies-first-then-write, with `--write` confirmation flag.
-- [ ] **`reminders-exporter create / complete`** — AppleScript via Reminders' sdef.
+- [x] **`stickies-exporter create / append / delete`** (done 2027-01-02) — quit-Stickies-first-then-write, with `--write` confirmation flag.
+- [x] **`reminders-exporter create / complete`** (done 2027-01-02) — AppleScript via Reminders' sdef.
 - [ ] **`image-capture-exporter download-from-ios <device>`** — ImageCaptureCore via Objective-C bridging.
 - [ ] **`image-capture-exporter watch`** — IOKit DAEvents observer for USB attach/detach with hook command.
 

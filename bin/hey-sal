@@ -246,31 +246,11 @@ def i_remind_me(m, q):
     # default list and no due date. Extending to parse due dates is a
     # follow-up; the speech-to-Reminder happy path is what matters.
     when = (m.group(2) or "").strip().lower()
-    applescript_body = (
-        'tell application "Reminders"\n'
-        '  set newR to make new reminder with properties {name:"' + _ascii_quote(body) + '"}\n'
-    )
-    if "tomorrow" in when:
-        applescript_body += (
-            '  set tomorrowAt9 to (current date) + (1 * days)\n'
-            '  set hours of tomorrowAt9 to 9\n'
-            '  set minutes of tomorrowAt9 to 0\n'
-            '  set seconds of tomorrowAt9 to 0\n'
-            '  set remind me date of newR to tomorrowAt9\n'
-        )
-    elif "today" in when:
-        applescript_body += (
-            '  set todayAt5 to (current date)\n'
-            '  set hours of todayAt5 to 17\n'
-            '  set minutes of todayAt5 to 0\n'
-            '  set seconds of todayAt5 to 0\n'
-            '  set remind me date of newR to todayAt5\n'
-        )
-    applescript_body += "end tell\n"
-    rc, out = _osa(applescript_body)
+    args = [f"--due={d}" for word, d in (("tomorrow", "tomorrow 09:00"), ("today", "today 17:00")) if word in when]
+    rc, out = run_exporter("reminders-exporter", "create", *args, "--", body)
     if rc != 0:
-        return f"(failed to create reminder: {out})", "reminder failed"
-    return f"Created reminder: {body}" + (f" ({when})" if when else ""), f"reminder set: {body}"
+        return f"(failed to create reminder: {out.strip()})", "reminder failed"
+    return out.strip(), f"reminder set: {body}"
 
 
 def i_play_track(m, q):

@@ -24,6 +24,9 @@ Fuel Museum, Falstad CircuitJS URL, Leedskalnin, "Process Esko Leikas
 audio recording to transcript"). Free-energy / archive research +
 todo.
 
+> **Corrected 2027-01-02:** note colour, position and size ARE on disk, in `.SavedStickiesState` (a plist in the same
+> folder, one entry per UUID). `stickies-exporter create` writes an entry there. The text below says otherwise and is wrong.
+
 ## Storage layout
 
 ```

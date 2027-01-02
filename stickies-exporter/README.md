@@ -1,6 +1,6 @@
 # stickies-exporter
 
-Read-only catalog + markdown vault for Apple Stickies notes. Sixth
+Catalog, markdown vault and write actions for Apple Stickies notes. Sixth
 member of the Apple bulk-exporter family.
 
 Stickies has **no AppleScript dictionary**, no App Intents, no URL
@@ -109,14 +109,24 @@ rtfd_source: "/Users/esaruoho/Library/Containers/com.apple.Stickies/Data/Library
 convention in Stickies the second slot is the link color and the
 third is the text color (slot 0 is the default white).
 
+### `create`, `append`, `delete` — change notes (only with `--write`)
+
+```bash
+stickies-exporter create "Buy copper wire" --color pink --write      # yellow, blue, green, pink
+pbpaste | stickies-exporter create - --write                         # - reads stdin
+stickies-exporter append "Stubblefield" "see patent 600457" --write
+stickies-exporter delete 1ECCD6E3 --write
+```
+
+- Without `--write` they only say what they would do.
+- Stickies rewrites its folder from memory when it quits. So a write quits it first (it saves what you typed), copies the
+  folder to `~/Library/Application Support/stickies-exporter/backups/`, changes the files, and reopens it if it was open.
+- `append` leaves the note's own formatting byte for byte. A deleted note is still in the backup (the last 30 are kept).
+- Colour, position and size live in `.SavedStickiesState`, a plist next to the notes.
+
 ## What's NOT in this package
 
-- **Sticky background color** (the yellow / pink / blue note color).
-  That's a per-window UI choice in Stickies — not stored in the rtfd.
-- **Window position** — also not persisted to disk on this Mac.
-- **Phase 2 write actions** (`create`, `append`, `delete`). Those
-  need a quit-Stickies-first guard to avoid in-memory overwrite,
-  plus an explicit `--write` flag. Coming when Esa needs them.
+- Setting the colour of an existing note, or its position.
 - **Cross-reference** with the free-energy archive (Stubblefield,
   Bill Beatty, Jeane Manning, Sand Battery, Leedskalnin overlap
   heavily) — Phase 3.

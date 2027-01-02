@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+"""Tests for the write actions of stickies-exporter and reminders-exporter.
+Stickies: on a scratch copy of the real notes. Reminders: parsing and picking only; nothing is created.
+FEATURE-CARD >> features/exporter-writes.feature"""
+import tempfile,os,subprocess,sys,shutil,plistlib,importlib.util
+from pathlib import Path
+from datetime import datetime
+tmp=tempfile.TemporaryDirectory(); base=Path(tmp.name); R=Path(__file__).resolve().parent.parent
+live=Path.home()/'Library/Containers/com.apple.Stickies/Data/Library/Stickies'
+d=base/'notes'; b=base/'bk'
+for x in(d,b): shutil.rmtree(x,ignore_errors=True)
+shutil.copytree(live,d)
+env=dict(os.environ,STICKIES_DIR=str(d),STICKIES_BACKUPS=str(b))
+def st(*a,inp=None,rc=0):
+    p=subprocess.run([str(R/'stickies-exporter/scripts/stickies-exporter'),*a],env=env,input=inp,capture_output=True,text=True)
+    assert p.returncode==rc,(a,p.returncode,p.stdout,p.stderr); return p.stdout+p.stderr
+snap=lambda:{str(f.relative_to(d)):f.read_bytes() for f in d.rglob('*') if f.is_file()}
+s0=snap()
+st('create','hello'); st('append','#0','x'); st('delete','#0'); assert snap()==s0
+txt='Zqtest ä € 🎉 {brace} back\\slash\n\ttabbed\nline3'
+st('create','-','--color','pink','--write',inp=txt)
+assert st('cat','Zqtest')==txt or st('cat','Zqtest').rstrip('\n')==txt,repr(st('cat','Zqtest'))
+S=plistlib.loads((d/'.SavedStickiesState').read_bytes()); assert S[:-1]==plistlib.loads(s0['.SavedStickiesState'])
+st('append','Zqtest','more 🎉','--write'); assert st('cat','Zqtest').rstrip('\n')==txt+'\nmore 🎉'
+for f in sorted(live.glob('*.rtfd')):   # every real note, on the copy
+    u=f.stem; o=st('cat',u); st('append',u,'tail ö','--write'); n=st('cat',u)
+    assert n.rstrip('\n')==o.rstrip('\n')+('\n'*(len(o)-len(o.rstrip('\n'))) if o.endswith('\n') else '\n')+'tail ö',(u,o[-40:],n[-50:])
+st('delete','Zqtest','--write'); assert {f.name for f in d.glob('*.rtfd')}=={f.name for f in live.glob('*.rtfd')}
+assert len(plistlib.loads((d/'.SavedStickiesState').read_bytes()))==len(S)-1
+st('delete','nosuchnote','--write',rc=1); st('append','#99','x','--write',rc=1); st('create',' ','--write',rc=1)
+print('stickies ok')
+sp=importlib.util.spec_from_file_location('r',R/'reminders-exporter/scripts/reminders_exporter.py'); r=importlib.util.module_from_spec(sp); sys.modules['r']=r; sp.loader.exec_module(r)
+n=datetime(2027,1,31,22,0)
+assert r.parse_due('tomorrow',n)==(datetime(2027,2,1),True); assert r.parse_due('+3d 9:05',n)==(datetime(2027,2,3,9,5),False)
+for bad in('2027-02-30','today 25:00','soon'):
+    try: r.parse_due(bad,n); assert 0,bad
+    except SystemExit: pass
+I=[dict(id='ABCDEF12-0',name='Milk',list='A'),dict(id='ABCDEF99-0',name='Milk and eggs',list='B')]
+assert r.pick_reminder(I,'milk')['list']=='A'; assert r.pick_reminder(I,'eggs')['list']=='B'; assert r.pick_reminder(I,'abcdef99')['list']=='B'
+for bad in('mil','tea',''):
+    try: r.pick_reminder(I,bad); assert 0,bad
+    except SystemExit: pass
+assert r.store_lists() and r.store_reminders(False)
+print('reminders ok')

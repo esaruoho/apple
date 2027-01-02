@@ -30,6 +30,21 @@ First run prompts for Automation permission (Terminal → control Reminders).
 ./scripts/reminders-export status                       # last run / per-list counts
 ```
 
+## Create and complete
+
+```bash
+reminders-exporter create "Call dentist"                                  # the default list
+reminders-exporter create "Call dentist" --list Teot --due "2027-01-15 10:00" --priority high --body "Bring card"
+reminders-exporter create "Pay rent" --due tomorrow                       # all day; also today, +3d
+reminders-exporter complete dentist                                       # part of the title, must match one
+reminders-exporter complete 065C197B --undo                               # by id; --undo reopens it
+```
+
+- A due date with a time also sets an alert. `--dry-run` changes nothing. `create --json` prints the id.
+- If the words match several reminders, they are listed with their ids and nothing changes.
+- Changes go through EventKit (about 0.3 s). Without the Reminders permission for the terminal, and for `--flagged`,
+  AppleScript is used; it took 30 to 86 s per change on a large library.
+
 ## Output shape
 
 ```
