@@ -10,6 +10,10 @@ Feature: Press a button, say "circle", a circle appears on the living-room Apple
     Then after about 11 s the app reports its window full screen on "Living Room AppleTV (AirPlay)"
     And a capture of that display shows the picture with no window bar (green heart, 2026-12-28)
   @built @hw-verified
+  Scenario: `saytv` on its own opens SayTV.app on the Mac; `saytv --help` lists every command
+    # bin/saytv main(): no arguments → open_app(); -h/--help → the usage text
+    # 2027-01-02: closed → running in 2.3 s; already open → frontmost within 1 s
+  @built @hw-verified
   Scenario: `saytv off` takes it off the TV
     # leaves full screen first (/screen?home=1), then unticks the device; the AirPlay display was gone afterwards
   @built @hw-verified

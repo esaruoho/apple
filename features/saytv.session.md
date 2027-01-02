@@ -208,3 +208,10 @@ sometimes did nothing, sometimes fast, sometimes slow: make it fast and proper.
   labels; a name alone opens boards when typed; SayTVTrail + trail_xanadu.py.
 - Files: saytv/SayTVTrail.swift, trail_xanadu.py, SayTVMac.swift, SayTVZoom.swift, SayTVDecks.swift, SayTVModel.swift,
   SayTVCore.swift, saytv-tests.swift, build.sh, README.md, bin/saytv, features/saytv.feature. Direct push, no PR.
+
+## 2027-01-02: `saytv` alone opens the app
+- Esa: "i wanted to launch saytv.app by just typing saytv on the computer ... make "saytv" actually boot up saytv.app
+  but saytv --help would result in the rest of it".
+- Built: no arguments opens SayTV.app (or brings it forward); the command list moved to `saytv --help`.
+- Tested: started from closed, and again while open (frontmost after 1 s).
+- Files: bin/saytv, commands/saytv.md, saytv/README.md, wiki/entities/saytv.md, features/saytv.feature. Direct push, no PR.

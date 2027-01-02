@@ -202,6 +202,7 @@ a level dot and the words as they arrive. `saytv log` prints what it heard and w
 
 | Command | What it does |
 |---|---|
+| `saytv` / `saytv --help` | open SayTV on the Mac / list every command |
 | `saytv go` / `saytv off` | on the Apple TV / off it |
 | `saytv tvs` | AirPlay receivers in reach |
 | `saytv blue heart` | send words without speaking |

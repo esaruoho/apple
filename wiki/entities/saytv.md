@@ -4,7 +4,7 @@ description: SayTV — say a word (English or Finnish), the Mac and any Apple TV
 # SayTV
 
 Say "circle" and a circle appears; "punainen tähti" a red star; "suomi" the Finnish flag.
-`saytv go` puts it on the Apple TV. App and scripts in `saytv/`, command [`bin/saytv`](../../bin/saytv).
+`saytv` opens it on the Mac, `saytv go` puts it on the Apple TV, `saytv --help` lists the rest. App and scripts in `saytv/`, command [`bin/saytv`](../../bin/saytv).
 Card: [`features/saytv.feature`](../../features/saytv.feature). How to use: [`saytv/README.md`](../../saytv/README.md).
 
 ## Shape of it

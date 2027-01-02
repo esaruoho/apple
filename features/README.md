@@ -1865,9 +1865,10 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 
 `features/saytv.feature` · [session](saytv.session.md)
 
-**Behaviour (52 scenarios):**
+**Behaviour (53 scenarios):**
 
 - one command puts SayTV on the Apple TV — `@built @hw-verified`
+- `saytv` on its own opens SayTV.app on the Mac; `saytv --help` lists every command — `@built @hw-verified`
 - `saytv off` takes it off the TV — `@built @hw-verified`
 - the app survives AirPlay connecting and disconnecting — `@built @hw-verified`
 - the Mac app hears the word itself, in English — `@built @hw-verified`
@@ -1920,7 +1921,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - a real SayTV iPhone app over TestFlight — `@todo`
 - one trail with the desk — `@built @untested`
 
-**Grade:** @built ×45 · @hw-verified ×13 · @sim-verified ×11 · @todo ×7 · @untested ×12
+**Grade:** @built ×46 · @hw-verified ×14 · @sim-verified ×11 · @todo ×7 · @untested ×12
 
 
 <a id="screen-audio-record"></a>
