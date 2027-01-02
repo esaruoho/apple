@@ -21,4 +21,12 @@ Feature: An empty screen, one window at a time, found by what is in it
   @built @untested
   Scenario: windows of other apps, after Accessibility is allowed
   @built @untested
-  Scenario: iTerm2, and more than one display
+  Scenario: iTerm2
+  @built @sim-verified
+  Scenario: two displays each keep their own window; a full-screen display is never covered
+    # canvas/Canvas.swift plan(), displays(), fullScreenDisplays(); CANVAS_TEST=rules (laptop + TV cases)
+    Given SayTV is full screen on the Apple TV
+    When Terminal is in front on the laptop
+    Then SayTV stays visible on the TV
+  @built @untested
+  Scenario: the same on a real AirPlay display

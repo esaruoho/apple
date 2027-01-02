@@ -23,5 +23,5 @@ Regenerate: `python3 bin/gen-skill-indexes.py`
 `reminders-exporter` — Export Apple Reminders lists to clean Markdown with YAML frontmatter. — `reminders-exporter/`
 `safari-exporter` — Read-only catalog + markdown vault for Safari data: windows, tab groups, — `safari-exporter/`
 `shortcuts-exporter` — Catalog every Shortcut in Shortcuts.app as readable markdown so AI assistants — `shortcuts-exporter/`
-`stickies-exporter` — Read-only catalog + markdown vault for Apple Stickies notes. Sixth — `stickies-exporter/`
+`stickies-exporter` — Catalog, markdown vault and write actions for Apple Stickies notes. Sixth — `stickies-exporter/`
 `voice-memos-exporter` — Read-only catalog + vault export for Apple Voice Memos. Reads — `voice-memos-exporter/`

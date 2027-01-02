@@ -303,5 +303,5 @@
 ### `741af948-6900-4eaa-836a-a56b45227110`  (2027-01-02)
 - Resume: `claude --resume 741af948-6900-4eaa-836a-a56b45227110`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/741af948-6900-4eaa-836a-a56b45227110.jsonl
-- Tooling touched: .githooks/pre-commit, INDEX.md
-- Cards touched (10): apple-harness.feature, disk-valve.feature, filechat.feature, iphone-covers.feature, lens.feature, mp3.feature, notes-process.feature, obsidian-process.feature, saytv.feature, transcript-vault-email-analysis.feature
+- Tooling touched: .githooks/pre-commit, INDEX.md, STATUS.md
+- Cards touched (12): apple-harness.feature, canvas.feature, disk-valve.feature, exporter-writes.feature, filechat.feature, iphone-covers.feature, lens.feature, mp3.feature, notes-process.feature, obsidian-process.feature, saytv.feature, transcript-vault-email-analysis.feature

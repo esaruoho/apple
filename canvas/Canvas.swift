@@ -1,6 +1,8 @@
 // Canvas — an empty screen, and a search box that brings ONE window onto it.
 //
 // How: a plain dark window (the curtain) covers each display and sits directly beneath the window you are in.
+// Each display has its own curtain and its own window: what you do on the laptop leaves the TV alone.
+// A display in full screen has nothing to hide, so it gets no curtain.
 // Go to another window in any way (Cmd-Tab, Dock, Cmd-`, the search box) and the curtain moves beneath that one.
 // Nothing is closed, minimised, hidden or moved. Quit, or "show everything", removes the curtain.
 //
@@ -23,42 +25,85 @@ final class CurtainView: NSView {
 }
 
 @MainActor final class Curtain {
-    private var panels: [NSPanel] = []
-    var isUp: Bool { !panels.isEmpty }
-    var numbers: [Int] { panels.map(\.windowNumber) }
+    private var panels: [CGDirectDisplayID: NSPanel] = [:]
+    /// Curtain window number → its display.
+    var numbers: [Int: CGDirectDisplayID] { Dictionary(panels.map { ($1.windowNumber, $0) }, uniquingKeysWith: { a, _ in a }) }
 
-    /// Cover everything.
-    func cover() { make(); panels.forEach { $0.orderFrontRegardless() } }
+    /// Cover everything on this display.
+    func cover(_ d: CGDirectDisplayID) { panel(d)?.orderFrontRegardless() }
 
-    /// Cover everything except what is at or above this window (any app's: window numbers are shared).
-    func slide(beneath window: Int) { make(); panels.forEach { $0.order(.below, relativeTo: window) } }
+    /// Cover everything on this display except what is at or above this window (any app's: window numbers are shared).
+    func slide(_ d: CGDirectDisplayID, beneath window: Int) { panel(d)?.order(.below, relativeTo: window) }
 
-    private func make() {
-        if panels.count != NSScreen.screens.count || zip(panels, NSScreen.screens).contains(where: { $0.frame != $1.frame }) {
-            drop()
-            panels = NSScreen.screens.map { screen in
-                let p = NSPanel(contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-                p.isReleasedWhenClosed = false
-                p.level = .normal
-                p.hidesOnDeactivate = false
-                p.isFloatingPanel = false
-                p.hasShadow = false
-                p.animationBehavior = .none
-                p.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
-                p.backgroundColor = NSColor(srgbRed: 0.07, green: 0.07, blue: 0.09, alpha: 1)
-                p.contentView = CurtainView()
-                if TEST != nil { p.alphaValue = 0; p.ignoresMouseEvents = true }
-                p.setFrame(screen.frame, display: true)
-                return p
-            }
-        }
+    /// Leave this display uncovered.
+    func lift(_ d: CGDirectDisplayID) { if let p = panels[d], p.isVisible { p.orderOut(nil) } }
+
+    /// Forget displays that are gone.
+    func keep(_ displays: [CGDirectDisplayID]) {
+        for (d, p) in panels where !displays.contains(d) { p.close(); panels[d] = nil }
     }
 
-    func drop() { panels.forEach { $0.close() }; panels = [] }
+    private func panel(_ d: CGDirectDisplayID) -> NSPanel? {
+        guard let screen = NSScreen.screens.first(where: { $0.displayID == d }) else { return nil }
+        if let p = panels[d] {
+            if p.frame != screen.frame { p.setFrame(screen.frame, display: true) }
+            return p
+        }
+        let p = NSPanel(contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        p.isReleasedWhenClosed = false
+        p.level = .normal
+        p.hidesOnDeactivate = false
+        p.isFloatingPanel = false
+        p.hasShadow = false
+        p.animationBehavior = .none
+        p.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
+        p.backgroundColor = NSColor(srgbRed: 0.07, green: 0.07, blue: 0.09, alpha: 1)
+        p.contentView = CurtainView()
+        if TEST != nil { p.alphaValue = 0; p.ignoresMouseEvents = true }
+        p.setFrame(screen.frame, display: true)
+        panels[d] = p
+        return p
+    }
+
+    func drop() { panels.values.forEach { $0.close() }; panels = [:] }
+}
+
+// ── displays ─────────────────────────────────────────────────────────
+extension NSScreen {
+    var displayID: CGDirectDisplayID { deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID ?? 0 }
+}
+
+struct Display { let id: CGDirectDisplayID, bounds: CGRect, full: Bool }     // bounds as in the window list: y goes down
+
+@MainActor func displays() -> [Display] {
+    let full = fullScreenDisplays()
+    return NSScreen.screens.map { s in
+        let uuid = CGDisplayCreateUUIDFromDisplayID(s.displayID).map { CFUUIDCreateString(nil, $0.takeRetainedValue()) as String }
+        // "Main" is the one entry there is when displays share their Spaces
+        return Display(id: s.displayID, bounds: CGDisplayBounds(s.displayID), full: full.contains(uuid ?? "") || full.contains("Main"))
+    }
+}
+
+/// UUIDs of the displays now showing a full-screen Space. No public call tells this about a display you are not on;
+/// this one only reads, and needs no permission. If Apple removes it, no display counts as full screen.
+private let readSpaces: (() -> [[String: Any]])? = {
+    guard let lib = dlopen(nil, RTLD_NOW), let c = dlsym(lib, "CGSMainConnectionID"), let s = dlsym(lib, "CGSCopyManagedDisplaySpaces") else { return nil }
+    let connection = unsafeBitCast(c, to: (@convention(c) () -> Int32).self)
+    let copy = unsafeBitCast(s, to: (@convention(c) (Int32) -> Unmanaged<CFArray>?).self)
+    return { copy(connection())?.takeRetainedValue() as? [[String: Any]] ?? [] }
+}()
+
+func fullScreenDisplays() -> Set<String> {
+    Set((readSpaces?() ?? []).compactMap {
+        ($0["Current Space"] as? [String: Any])?["type"] as? Int == 4 ? $0["Display Identifier"] as? String : nil
+    })
 }
 
 // ── what is on screen, front to back ─────────────────────────────────
-struct Seen { let number: Int, pid: pid_t, frame: CGRect, what: String }
+struct Seen {
+    let number: Int, pid: pid_t, frame: CGRect, what: String
+    var isWindow: Bool { frame.width > 120 && frame.height > 90 }       // strips like tab bars are not windows
+}
 
 func onScreen() -> [Seen] {
     (CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []).compactMap {
@@ -69,17 +114,44 @@ func onScreen() -> [Seen] {
     }
 }
 
-/// Which window the curtain belongs beneath, or nil to leave it. `list` is front to back, `mine` the curtain's numbers.
+/// On one display: which window the curtain belongs beneath, or nil to leave it. `list` is front to back, `mine` the curtain's numbers.
 func settle(_ list: [Seen], mine: Set<Int>, front: pid_t, current: Int?) -> Int? {
     let above = list.prefix { !mine.contains($0.number) }
-    // only the app you are in may change what is shown; strips like tab bars are not windows
-    guard let top = above.first(where: { $0.pid == front && $0.frame.width > 120 && $0.frame.height > 90 }) else { return nil }
+    // only the app you are in may change what is shown
+    guard let top = above.first(where: { $0.pid == front && $0.isWindow }) else { return nil }
     // a dialog that lies inside the window you are in: keep both
     if let current, top.number != current, let cur = above.first(where: { $0.number == current }),
        cur.pid == top.pid, cur.frame.contains(top.frame), cur.frame != top.frame {
         return above.last?.number == current ? nil : current
     }
     return above.last?.number == top.number && above.count == 1 ? nil : top.number
+}
+
+enum Step: Equatable { case leave, lift, cover, beneath(Int) }
+let nothing = 0         // "shown" on a display whose canvas is empty
+
+/// What to do with the curtain of each display. `mine`: curtain number → display. `shown`: display → the window it
+/// shows, or `nothing`; a display that is not in it is new, or comes back from full screen.
+func plan(_ displays: [Display], _ list: [Seen], mine: [Int: CGDirectDisplayID], front: pid_t,
+          shown: [CGDirectDisplayID: Int]) -> [CGDirectDisplayID: Step] {
+    var on: [CGDirectDisplayID: [Seen]] = [:]
+    for w in list {
+        func overlap(_ d: Display) -> CGFloat { let r = d.bounds.intersection(w.frame); return r.isNull ? 0 : r.width * r.height }
+        guard let d = mine[w.number] ?? displays.max(by: { overlap($0) < overlap($1) })?.id else { continue }
+        on[d, default: []].append(w)
+    }
+    var steps: [CGDirectDisplayID: Step] = [:]
+    for d in displays {
+        let here = on[d.id] ?? []
+        if d.full { steps[d.id] = .lift; continue }
+        if let now = shown[d.id] {
+            steps[d.id] = settle(here, mine: Set(mine.keys), front: front, current: now == nothing ? nil : now).map(Step.beneath) ?? .leave
+        } else {
+            let real = here.filter { mine[$0.number] == nil && $0.isWindow }
+            steps[d.id] = (real.first { $0.pid == front } ?? real.first).map { .beneath($0.number) } ?? .cover
+        }
+    }
+    return steps
 }
 
 // ── windows of other apps, through Accessibility ─────────────────────
@@ -181,7 +253,8 @@ enum Row: Identifiable, Equatable {
     @Published var status = "Reading your windows…"
     @Published var focusTick = 0
     private(set) var curtainUp = false
-    private var current: Int?           // the window being shown; nil on an empty canvas
+    private var shown: [CGDirectDisplayID: Int] = [:]       // per display: the window it shows, or `nothing`
+    private var before: [CGDirectDisplayID: Int] = [:]      // what a display showed until a search emptied it
     private var timer: Timer?
 
     let curtain = Curtain()
@@ -252,10 +325,10 @@ enum Row: Identifiable, Equatable {
         case .clear: cover(); closePalette()
         case .putBack: putBack(); closePalette()
         case .newTerminal:
-            cover()
+            makeRoom()
             engine.send(["new": true])
         case .hit(let h):
-            cover()
+            makeRoom()
             if h.kind == "W" {
                 guard let id = Int(h.key.split(separator: "|")[1]), let w = others[id], !w.app.isTerminated else {
                     status = "That window is no longer there."; return
@@ -266,18 +339,29 @@ enum Row: Identifiable, Equatable {
         }
     }
 
-    /// Empty canvas. The next window you go to is shown by itself.
-    func cover() { curtain.cover(); current = nil; began() }
-    func putBack() { curtain.drop(); curtainUp = false; current = nil; timer?.invalidate(); timer = nil }
+    /// Empty canvas on every display that is not in full screen. The next window you go to is shown by itself.
+    func cover() { empty(displays()); before = [:]; began() }
 
-    /// Only the window you are in.
-    func only() {
-        guard let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier,
-              let w = onScreen().first(where: { $0.pid == pid && $0.frame.width > 120 && $0.frame.height > 90 }) else { return cover() }
-        // it may not be the very front one (another app's window can lie over it)
-        current = w.number
-        curtain.slide(beneath: w.number)
+    /// The same, only on the display you are on, while the window you chose is on its way.
+    private func makeRoom() {
+        let here = NSScreen.main?.displayID
+        let list = displays().filter { $0.id == here }
+        for d in list where !d.full { if let w = shown[d.id], w != nothing { before[d.id] = w } }
+        empty(list)
         began()
+    }
+
+    private func empty(_ list: [Display]) {
+        for d in list where !d.full { curtain.cover(d.id); shown[d.id] = nothing }
+    }
+
+    func putBack() { curtain.drop(); curtainUp = false; shown = [:]; before = [:]; timer?.invalidate(); timer = nil }
+
+    /// On each display only one window: the one you are in, or else the front one there.
+    func only() {
+        shown = [:]; before = [:]
+        began()
+        follow()
     }
     func toggle() { curtainUp ? putBack() : only() }
 
@@ -294,9 +378,21 @@ enum Row: Identifiable, Equatable {
     func follow() {
         guard curtainUp, let front = NSWorkspace.shared.frontmostApplication?.processIdentifier,
               front != ProcessInfo.processInfo.processIdentifier else { return }
-        if let n = settle(onScreen(), mine: Set(curtain.numbers), front: front, current: current) {
-            current = n
-            curtain.slide(beneath: n)
+        let all = displays()
+        curtain.keep(all.map(\.id))
+        for (d, step) in plan(all, onScreen(), mine: curtain.numbers, front: front, shown: shown) {
+            switch step {
+            case .leave: break
+            case .lift: curtain.lift(d); shown[d] = nil
+            case .cover: curtain.cover(d); shown[d] = nothing
+            case .beneath(let n):
+                curtain.slide(d, beneath: n)
+                shown[d] = n
+                before[d] = nil
+                // the window you searched for was on another display: give this one its own window back
+                for (other, w) in before where shown[other] == nothing { curtain.slide(other, beneath: w); shown[other] = w }
+                before = [:]
+            }
         }
     }
 }
@@ -429,8 +525,10 @@ final class PalettePanel: NSPanel {
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { if self.model.curtainUp { self.model.only() } }
         }
-        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { self.model.follow() }
+        for name in [NSWorkspace.didActivateApplicationNotification, NSWorkspace.activeSpaceDidChangeNotification] {
+            NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { self.model.follow() }
+            }
         }
         model.only()
     }
@@ -538,12 +636,29 @@ final class PalettePanel: NSPanel {
             precondition(s([w(3, 5, in1), w(1, 5), w(4, 5), c], 5, 1) == 1)         // ...and nothing else
             precondition(s([w(9, 7), w(1, 5), c], 5, 1) == 1 || s([w(9, 7), w(1, 5), c], 5, 1) == nil)  // another app pops up
             precondition(s([w(5, 5, CGRect(x: 0, y: 0, width: 800, height: 30)), c], 5, nil) == nil)    // a strip is no window
+
+            // two displays: 1 the laptop (curtain 99), 2 the TV to its right (curtain 98). 5 = Terminal, 6 = SayTV, 7 = another app
+            let tvFrame = CGRect(x: 1000, y: 0, width: 1920, height: 1080), lap = CGRect(x: 0, y: 0, width: 1000, height: 700)
+            let c2 = w(98, 1, tvFrame)
+            func p(_ l: [Seen], _ front: pid_t, _ shown: [CGDirectDisplayID: Int], tvFull: Bool = false) -> [CGDirectDisplayID: Step] {
+                plan([Display(id: 1, bounds: lap, full: false), Display(id: 2, bounds: tvFrame, full: tvFull)], l, mine: [99: 1, 98: 2], front: front, shown: shown)
+            }
+            let term = w(10, 5), term2 = w(11, 5), tv = w(20, 6, tvFrame), film = w(21, 7, tvFrame)
+            precondition(p([term, tv, film], 5, [:]) == [1: .beneath(10), 2: .beneath(20)])                     // both displays show one
+            precondition(p([term, c, tv, c2, film], 5, [1: 10, 2: 20]) == [1: .leave, 2: .leave])               // in Terminal: the TV stays
+            precondition(p([tv, c2, term, c], 6, [1: 10, 2: 20]) == [1: .leave, 2: .leave])                     // in SayTV: both stay
+            precondition(p([term2, term, c, tv, c2], 5, [1: 10, 2: 20]) == [1: .beneath(11), 2: .leave])        // laptop changes alone
+            precondition(p([tv, term, c], 6, [1: 10, 2: 20], tvFull: true) == [1: .leave, 2: .lift])            // full screen: no curtain
+            precondition(p([tv, term, c], 5, [1: 10], tvFull: true) == [1: .leave, 2: .lift])
+            precondition(p([tv, term, c, film], 5, [1: 10]) == [1: .leave, 2: .beneath(20)])                    // back from full screen
+            precondition(p([term, c], 5, [1: 10]) == [1: .leave, 2: .cover])                                    // a display with no window
+            precondition(p([c, term, tv, c2], 5, [1: nothing, 2: 20]) == [1: .leave, 2: .leave])                // empty stays empty
             print("rules: all pass"); exit(0)
         }
         let before = onScreen()
         model.only()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [self] in
-            let now = onScreen(), mine = Set(model.curtain.numbers)
+            let now = onScreen(), mine = Set(model.curtain.numbers.keys)
             print("front app:", NSWorkspace.shared.frontmostApplication?.localizedName ?? "?", "· above the curtain:",
                   now.prefix { !mine.contains($0.number) }.map { "\($0.what) #\($0.number)" }, "· windows on screen:", before.count)
             model.putBack()

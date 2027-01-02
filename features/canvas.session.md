@@ -21,3 +21,12 @@ about this, please. the command can't be something i run on the terminal." So it
 - Files: canvas/Canvas.swift, canvas/build.sh, bin/canvas, bin/test-canvas, bin/findterm (quiet jump, faster
   transcripts), commands/canvas.md, wiki/concepts/canvas.md, skill.md, wiki/log.md, .gitignore.
 - direct-push, no PR. Commits: `git log -- features/canvas.feature`.
+
+## 2027-01-02: one curtain per display
+- Session `741af948-6900-4eaa-836a-a56b45227110` (`claude --resume 741af948-6900-4eaa-836a-a56b45227110`).
+- Esa: "the minute i tried to get back to saytv, and selected saytv on the appletv beamed screen, i got a blank page ...
+  two screens means two things can be displaying at the same time, especially during screen mirroring."
+- Found: one shown window for the whole Mac, while the curtain covered every display.
+- Built: plan() per display; no curtain on a full-screen display; a search empties only the display you are on.
+- Not tried on the Apple TV: Esa asked not to run `saytv go` again. Checked on the laptop's own display.
+- Files: canvas/Canvas.swift, wiki/concepts/canvas.md, features/canvas.feature. Direct push, no PR.

@@ -22,11 +22,17 @@ hidden, minimised or moved. If Canvas quits, all is as before.
 
 - `NSWindow.order(.below, relativeTo:)` accepts the window number of another app's window. So the curtain moves, not
   the other windows. That needs no permission and does not take the keyboard.
+- **Each display has its own curtain and its own window** (`plan()`). What you do on the laptop leaves the TV or monitor
+  as it is. A new display starts with its front window.
+- **A display in full screen gets no curtain**: there is nothing to hide. `CGSCopyManagedDisplaySpaces` (read-only, no
+  permission, not a public call) says which displays are in full screen, also ones you are not on.
 - `settle()` decides what the curtain goes beneath. Only the app you are in can change it. A dialog inside its window
   keeps that window visible.
 - Cmd-` sends no notice to other apps, so Canvas looks at the window order about three times a second.
 
 What did not work:
+- **One window for the whole Mac.** With a Terminal in front on the laptop, the curtain also covered SayTV on the Apple
+  TV: a blank page (2027-01-02).
 - **Covering everything, then lifting the window above the curtain.** macOS may refuse the lift, and then the window
   you are working in is covered too. This happened on 2027-01-01.
 - **Starting it with a command in the terminal.** Esa: "the command can't be something i run on the terminal."

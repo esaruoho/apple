@@ -28,6 +28,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - [Safety valve: "get all the balkanov videos" cannot fill the laptop](#disk-valve) — `disk-valve.feature`
 - [Front and rear iPhone cameras in one picture](#dualcam) — `dualcam.feature`
 - [Research emails share one renderer and retain equation source](#email-math-renderer) — `email-math-renderer.feature`
+- [Add and finish reminders, and change stickies, from the command line](#exporter-writes) — `exporter-writes.feature`
 - [FileChat: one named live Claude session, talked to through a file](#filechat) — `filechat.feature`
 - [film — "show me this video" without the film on the laptop](#film) — `film.feature`
 - [Find My — open the right tab and surface the right person/device](#find-my) — `find-my.feature`
@@ -407,7 +408,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 
 `features/canvas.feature` · [session](canvas.session.md)
 
-**Behaviour (8 scenarios):**
+**Behaviour (10 scenarios):**
 
 - only the window you are in is visible, without a command and without taking the keyboard — `@built @hw-verified`
 - going to another window shows that one instead; a dialog keeps its window; a background app cannot take over — `@built @sim-verified`
@@ -416,9 +417,11 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - findterm reads only the new lines of a transcript, with the same result as a full read — `@built @sim-verified`
 - the search box in daily use: shortcut, type, Enter, the chosen window appears alone — `@built @untested`
 - windows of other apps, after Accessibility is allowed — `@built @untested`
-- iTerm2, and more than one display — `@built @untested`
+- iTerm2 — `@built @untested`
+- two displays each keep their own window; a full-screen display is never covered — `@built @sim-verified`
+- the same on a real AirPlay display — `@built @untested`
 
-**Grade:** @built ×8 · @hw-verified ×2 · @sim-verified ×3 · @untested ×3
+**Grade:** @built ×10 · @hw-verified ×2 · @sim-verified ×4 · @untested ×4
 
 
 <a id="ccfm-rename"></a>
@@ -575,6 +578,24 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 **How it does it:** **Key procs:** `shared/format_email.py`, `shared/email_renderer_install.py`, `test_email_renderer.py`
 
 **Grade:** @built ×3 · @sim-verified ×3
+
+
+<a id="exporter-writes"></a>
+## Add and finish reminders, and change stickies, from the command line
+
+`features/exporter-writes.feature` · [session](exporter-writes.session.md)
+
+**Behaviour (7 scenarios):**
+
+- create a reminder with list, due time, alert, notes and priority; complete it; reopen it — `@built @hw-verified`
+- without EventKit permission the same goes through AppleScript — `@built @hw-verified`
+- --flagged together with EventKit — `@built @untested`
+- words that match several reminders change nothing and list the candidates — `@built @sim-verified`
+- create, append to and delete a sticky while Stickies is open — `@built @hw-verified`
+- without --write nothing changes; every real note reads back right after an append — `@built @sim-verified`
+- Hey Sal "remind me to ..." uses reminders-exporter create — `@built @sim-verified`
+
+**Grade:** @built ×7 · @hw-verified ×3 · @sim-verified ×3 · @untested ×1
 
 
 <a id="filechat"></a>

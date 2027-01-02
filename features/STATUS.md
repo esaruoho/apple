@@ -23,7 +23,7 @@
 | ask-the-brain | 8 | ✗ | ✓ | — | @built @runtime-verified @untested |
 | auto-regen-indexes | 3 | ✗ | — | — | @sim-verified |
 | background | 4 | ✗ | — | — | @built @untested |
-| canvas | 8 | ✗ | — | ✓ | @built @hw-verified @sim-verified @untested |
+| canvas | 10 | ✗ | — | ✓ | @built @hw-verified @sim-verified @untested |
 | ccfm-rename | 4 | ✗ | — | ✓ | @built @hw-verified @untested |
 | cloud-source-markdown | 6 | ✓ | ✓ | — | @code-verified @runtime-verified @sim-verified @stock |
 | converse-to-obsidian | 7 | ✓ | ✓ | — | @build-verified @built @code-verified @runtime-verified |
@@ -32,6 +32,7 @@
 | disk-valve | 8 | ✗ | — | ✓ | @built @hw-verified @sim-verified @todo @untested |
 | dualcam | 6 | ✗ | — | ✓ | @built @hw-verified @note |
 | email-math-renderer | 3 | ✗ | — | — | @built @sim-verified |
+| exporter-writes | 7 | ✗ | — | ✓ | @built @hw-verified @sim-verified @untested |
 | filechat | 7 | ✗ | — | ✓ | @built @hw-verified @untested |
 | film | 7 | ✗ | — | ✓ | @built @hw-verified |
 | find-my | 10 | ✗ | — | ✓ | @built @dry-run-verified @hw-verified @note @verified |
@@ -114,8 +115,8 @@
 | xcode-skills | 10 | ✗ | — | ✓ | @built @designed @hw-verified @sim-verified @todo @untested |
 
 ## Tally (computed)
-- Cards: 102
+- Cards: 103
 - Build-verified: 9
 - Runtime-verified: 13 full + 5 partial
-- **Hardware-verified: 52**  ·  hardware-untested: 0
+- **Hardware-verified: 53**  ·  hardware-untested: 0
 
