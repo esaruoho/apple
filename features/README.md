@@ -45,6 +45,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - [guidance board — click an agent row, click again to bring it to front](#guidance-mouse) — `guidance-mouse.feature`
 - [Hey Sal folded into AppleBar — hands-free voice over the one routing pipeline](#hey-sal-fold) — `hey-sal-fold.feature`
 - [Read HomePod temperature + humidity from the laptop, live and on demand](#homepod-live-climate) — `homepod-live-climate.feature`
+- [A HomePod starts a Mac's scripts and speaks the result, with no iPhone](#homepod-switches) — `homepod-switches.feature`
 - [hue — lossless facet enrichment of a reply passage](#hue) — `hue.feature`
 - [Copy iCloud Drive files and folders to external storage without Finder errors](#icdcopy) — `icdcopy.feature`
 - [image-playground — on-device pictures, locally, as the prose's twin](#image-playground) — `image-playground.feature`
@@ -932,6 +933,23 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - `homepod` in the terminal shows the climate (alias repaired) — `@built`
 
 **Grade:** @built ×2 · @runtime-untested ×1 · @runtime-verified ×5
+
+
+<a id="homepod-switches"></a>
+## A HomePod starts a Mac's scripts and speaks the result, with no iPhone
+
+`features/homepod-switches.feature` · [session](homepod-switches.session.md)
+
+**Behaviour (6 scenarios):**
+
+- Room Report says the room's temperature and humidity — `@runtime-verified`
+- Quiet is the default — `@runtime-verified`
+- A HomeKit controller pairs, turns the switch on, and the report is made — `@runtime-verified`
+- The HomePod is found and needs no AirPlay pairing — `@runtime-verified`
+- The HomePod speaks the report — `@untested`
+- Siri on the HomePod turns the switch on — `@untested`
+
+**Grade:** @runtime-verified ×4 · @untested ×2
 
 
 <a id="hue"></a>

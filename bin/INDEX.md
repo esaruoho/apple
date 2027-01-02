@@ -181,6 +181,7 @@ Regenerate: `python3 bin/gen-skill-indexes.py`
 `hey-sal` — (no description) — `bin/hey-sal`
 `hidprobe` — Apple-native USB HID inspector (IOHIDManager). Enumerate any HID — `bin/hidprobe`
 `homepod-now` — (no description) — `bin/homepod-now`
+`homepod-switches` — (no description) — `bin/homepod-switches`
 `host` — (no description) — `bin/host`
 `html-to-pdf` — render HTML to a properly-formatted paginated PDF via WKWebView. — `bin/html-to-pdf`
 `html-to-png` — render HTML to a crisp PNG via WKWebView takeSnapshot. — `bin/html-to-png`
@@ -328,6 +329,7 @@ Regenerate: `python3 bin/gen-skill-indexes.py`
 `render-tag-icon.swift` — render a colored SF-Symbol tag icon as a .icns file. — `bin/render-tag-icon.swift`
 `rest-brain` — (no description) — `bin/rest-brain`
 `rfz-brain` — #rfz: Flubuild + MLX Qwen + ZBook + Apple FM, one labelled section each (2026-12-05). — `bin/rfz-brain`
+`room-report` — (no description) — `bin/room-report`
 `roulette` — (no description) — `bin/roulette`
 `rtfc` — Rich Text For Clipboard. Take a markdown file (or stdin), strip — `bin/rtfc`
 `safari-hogs` — (no description) — `bin/safari-hogs`
@@ -399,6 +401,7 @@ Regenerate: `python3 bin/gen-skill-indexes.py`
 `tagpages` — list every isolate job waiting on ONE human ear. — `bin/tagpages`
 `terminal-session-titles` — (no description) — `bin/terminal-session-titles`
 `test-canvas` — (no description) — `bin/test-canvas`
+`test-homepod-switches` — (no description) — `bin/test-homepod-switches`
 `test-iphone-covers` — (no description) — `bin/test-iphone-covers`
 `test-latex2unicode` — (no description) — `bin/test-latex2unicode`
 `test-shelf` — (no description) — `bin/test-shelf`

@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+"""homepod-switches: say "Hey Siri, turn on Room Report" to a HomePod, and this Mac runs it and the HomePod speaks it.
+
+No iPhone is involved after the one-time setup. This Mac poses as a HomeKit bridge with one switch per command.
+A switch turning on runs its command or Shortcut; what that prints is spoken on the HomePod over AirPlay.
+
+QUIET BY DEFAULT. Until `homepod-switches loud`, the speech only goes to a file and the HomePod is never contacted.
+
+  homepod-switches setup          one time: install the two libraries into their own folder
+  homepod-switches test [name]    run a switch now, speech to a file only, whatever the mode is
+  homepod-switches find           look for speakers on the network (makes no sound)
+  homepod-switches speaker NAME   choose the HomePod, by the name `find` shows
+  homepod-switches serve          run the switches in this window; Ctrl-C stops. First run shows the setup code
+  homepod-switches quiet | loud   turn real sound off or on (works while serve is running)
+  homepod-switches status         speaker, mode, switches
+
+Add a switch: edit ~/.config/homepod-switches/config.json, then restart serve.
+  {"name": "Disk Space", "run": ["/path/to/script"]}     or     {"name": "My Thing", "shortcut": "Name in Shortcuts"}
+
+Card: features/homepod-switches.feature   Why Apple should do this: painpoints/HOMEPOD-001-no-shortcuts-on-the-homepod.md
+"""
+import asyncio, json, os, subprocess, sys, tempfile, threading, time, zlib
+from pathlib import Path
+
+HOME = Path(os.environ.get("HOMEPOD_SWITCHES_HOME", Path.home() / ".config/homepod-switches"))
+CONFIG, STATE, LAST = HOME / "config.json", HOME / "homekit.state", HOME / "last.wav"
+VENV = Path.home() / ".local/share/homepod-switches/venv"
+NEEDS = ["pyatv==0.18.0", "HAP-python[QRCode]==6.0.3"]
+DEFAULT = {"speaker": "", "loud": False, "voice": "", "delay": 2.0, "port": 51826,
+           "switches": [{"name": "Room Report", "run": [str(Path(__file__).resolve().parent / "room-report")]}]}
+
+
+def load():
+    if not CONFIG.exists():
+        save(DEFAULT)
+    return {**DEFAULT, **json.loads(CONFIG.read_text())}
+
+
+def save(c):
+    HOME.mkdir(parents=True, exist_ok=True, mode=0o700)
+    fd, tmp = tempfile.mkstemp(dir=HOME)
+    with os.fdopen(fd, "w") as f:
+        f.write(json.dumps(c, indent=2, ensure_ascii=False) + "\n")
+    os.replace(tmp, CONFIG)
+
+
+def words(switch):
+    """Run the switch's command; what it prints is what gets spoken."""
+    argv = ["/usr/bin/shortcuts", "run", switch["shortcut"]] if switch.get("shortcut") else switch["run"]
+    try:
+        r = subprocess.run(argv, capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        print(f"  {switch['name']}: {e}", file=sys.stderr)
+        return f"{switch['name']} did not work."
+    if r.returncode:
+        print(f"  {switch['name']}: {r.stderr.strip()[-300:]}", file=sys.stderr)
+        return f"{switch['name']} did not work."
+    return r.stdout.strip()[:1500] or f"{switch['name']} is done."
+
+
+def to_file(text, voice):
+    """`say -o` writes the audio to a file and plays nothing."""
+    argv = ["/usr/bin/say", "-o", str(LAST), "--data-format=LEI16@44100"] + (["-v", voice] if voice else [])
+    subprocess.run(argv, input=text, text=True, check=True, timeout=60)
+    return LAST
+
+
+async def play(path, speaker):
+    import pyatv
+    from pyatv.const import DeviceModel
+    loop = asyncio.get_running_loop()
+    found = [d for d in await pyatv.scan(loop, timeout=4) if d.name == speaker]
+    pods = [d for d in found if d.device_info.model in (DeviceModel.HomePod, DeviceModel.HomePodMini, DeviceModel.HomePodGen2)]
+    if not (pods or found):
+        raise RuntimeError(f"cannot find a speaker called {speaker!r}")
+    atv = await pyatv.connect((pods or found)[0], loop)
+    try:
+        await atv.stream.stream_file(str(path))
+    finally:
+        await asyncio.gather(*atv.close())
+
+
+def fire(switch, silent=False):
+    text = words(switch)
+    c = load()  # read again so quiet/loud takes effect at once
+    path = to_file(text, c["voice"])
+    print(f"{time.strftime('%H:%M:%S')}  {switch['name']}: {text}", flush=True)
+    if silent or not c["loud"] or not c["speaker"]:
+        print(f"  quiet: saved to {path}, nothing sent to the HomePod", flush=True)
+        return
+    try:
+        asyncio.run(play(path, c["speaker"]))
+        print(f"  spoken on {c['speaker']}", flush=True)
+    except Exception as e:
+        print(f"  the HomePod did not take it: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
+
+
+def serve():
+    from pyhap.accessory import Accessory, Bridge
+    from pyhap.accessory_driver import AccessoryDriver
+    from pyhap.const import CATEGORY_SWITCH
+    c, busy = load(), threading.Lock()
+
+    class Switch(Accessory):
+        category = CATEGORY_SWITCH
+
+        def __init__(self, driver, spec):
+            # The id comes from the name, so adding or removing a switch never renumbers the others.
+            super().__init__(driver, spec["name"], aid=2 + zlib.crc32(spec["name"].encode()) % (2**31))
+            self.spec = spec
+            self.on = self.add_preload_service("Switch").configure_char("On", setter_callback=self.turned)
+
+        def turned(self, value):
+            if value:
+                threading.Thread(target=self.go, daemon=True).start()
+
+        def go(self):
+            time.sleep(c["delay"])  # let Siri finish saying it is on
+            self.driver.loop.call_soon_threadsafe(self.on.set_value, False)  # spring back, ready for next time
+            if not busy.acquire(blocking=False):
+                print(f"  {self.spec['name']}: still busy with the last one, skipped", flush=True)
+                return
+            try:
+                fire(self.spec)
+            finally:
+                busy.release()
+
+    HOME.mkdir(parents=True, exist_ok=True, mode=0o700)
+    driver = AccessoryDriver(port=c["port"], persist_file=str(STATE))
+    bridge = Bridge(driver, "Mac Switches")
+    for spec in c["switches"]:
+        bridge.add_accessory(Switch(driver, spec))
+    driver.add_accessory(bridge)
+    print(f"Switches: {', '.join(s['name'] for s in c['switches'])}. Mode: {'LOUD' if c['loud'] else 'quiet'}. Ctrl-C stops.", flush=True)
+    driver.start()
+
+
+async def find():
+    import pyatv
+    for d in await pyatv.scan(asyncio.get_running_loop(), timeout=5):
+        raop = [s for s in d.services if s.protocol.name == "RAOP"]
+        print(f"{d.name}  [{d.device_info.model_str}]  " +
+              (f"AirPlay audio, pairing: {raop[0].pairing.name}" if raop else "no AirPlay audio"))
+
+
+def main():
+    cmd, args = (sys.argv[1] if len(sys.argv) > 1 else "help"), sys.argv[2:]
+    if cmd == "setup":
+        py = next((p for p in ("/opt/homebrew/bin/python3.13", "/opt/homebrew/bin/python3.14") if Path(p).exists()), sys.executable)
+        subprocess.run([py, "-m", "venv", str(VENV)], check=True)
+        subprocess.run([str(VENV / "bin/pip"), "install", "-q", "--disable-pip-version-check", *NEEDS], check=True)
+        load()
+        print("Ready.")
+    elif cmd in ("serve", "find"):
+        if Path(sys.prefix) != VENV:
+            if not (VENV / "bin/python").exists():
+                sys.exit("Run `homepod-switches setup` first.")
+            os.execv(str(VENV / "bin/python"), [str(VENV / "bin/python"), str(Path(__file__).resolve()), *sys.argv[1:]])
+        serve() if cmd == "serve" else asyncio.run(find())
+    elif cmd == "test":
+        name = " ".join(args) or "Room Report"
+        hit = [s for s in load()["switches"] if s["name"].lower() == name.lower()]
+        fire(hit[0], silent=True) if hit else sys.exit(f"No switch called {name!r}.")
+    elif cmd == "speaker" and args:
+        save({**load(), "speaker": " ".join(args)})
+        print(f"Speaker: {' '.join(args)}")
+    elif cmd in ("quiet", "loud"):
+        save({**load(), "loud": cmd == "loud"})
+        print("Loud: the HomePod will speak." if cmd == "loud" else "Quiet: nothing is sent to the HomePod.")
+    elif cmd == "status":
+        c = load()
+        print(f"Speaker: {c['speaker'] or 'not chosen'}\nMode: {'LOUD' if c['loud'] else 'quiet'}\nSwitches: "
+              + ", ".join(s["name"] for s in c["switches"]))
+    else:
+        print(__doc__)
+
+
+if __name__ == "__main__":
+    main()

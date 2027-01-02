@@ -294,8 +294,8 @@
 - Tooling touched: .githooks/post-merge, .githooks/pre-commit, INDEX.md, STATUS.md, cards.conf, gen-sessions.py, gen-status.py, print-card.py, report-card-stamp.sh
 - Cards touched (12): aimeat-roundtable.feature, apple-harness.feature, canvas.feature, disk-valve.feature, filechat.feature, iphone-covers.feature, lens.feature, obsidian-process.feature, safari-hogs.feature, shelf.feature, tab-hunt.feature, transcript-vault-email-analysis.feature
 
-### `9c51a418-152c-4b9d-91a6-b38a7e822966`  (2027-01-01)
+### `9c51a418-152c-4b9d-91a6-b38a7e822966`  (2027-01-01 → 2027-01-02)
 - Resume: `claude --resume 9c51a418-152c-4b9d-91a6-b38a7e822966`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/9c51a418-152c-4b9d-91a6-b38a7e822966.jsonl
 - Tooling touched: .githooks/pre-commit, INDEX.md, STATUS.md
-- Cards touched (14): aimeat-roundtable.feature, apple-harness.feature, arm-apple-skill.feature, ask-the-brain.feature, disk-valve.feature, filechat.feature, homepod-live-climate.feature, iphone-covers.feature, lens.feature, me-address.feature, notes-process.feature, obsidian-process.feature, saytv.feature, transcript-vault-email-analysis.feature
+- Cards touched (15): aimeat-roundtable.feature, apple-harness.feature, arm-apple-skill.feature, ask-the-brain.feature, disk-valve.feature, filechat.feature, homepod-live-climate.feature, homepod-switches.feature, iphone-covers.feature, lens.feature, me-address.feature, notes-process.feature, obsidian-process.feature, saytv.feature … (+1)

@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""room-report: the room's temperature and humidity as a sentence to speak. Prints only, makes no sound.
+
+Reads the newest calibrated HomePod reading from the synced climate log (see bin/homepod-now).
+Comfort ranges come from the homepod skill: 20-22 C ideal, 18-25 C fine; 30-50 % ideal, 25-60 % fine.
+Card: features/homepod-switches.feature
+"""
+import datetime, json, os, sys
+from pathlib import Path
+
+LOGS = Path(os.environ.get("HOMEPOD_CLIMATE_DIR", Path.home() / "work/comms/queue/homepod-climate"))
+
+
+def sentence(temp, hum, age_min):
+    say = [f"It's {temp:.1f} degrees in here, and the humidity is {hum:.0f} percent."]
+    if temp < 18: say.append("That's cold.")
+    elif temp > 25: say.append("That's warm. Maybe open a window.")
+    if hum < 25: say.append("The air is very dry.")
+    elif hum < 30: say.append("The air is a little dry.")
+    elif hum > 60: say.append("The air is damp, so it's worth airing the room.")
+    if age_min >= 60:
+        hours = round(age_min / 60)
+        say.append(f"But that reading is {hours} hour{'s' * (hours != 1)} old.")
+    return " ".join(say)
+
+
+def latest():
+    for log in sorted(LOGS.glob("20??-??-??.jsonl"), reverse=True)[:3]:
+        for line in reversed(log.read_text().splitlines()):
+            try:
+                r = json.loads(line)
+                when = datetime.datetime.strptime(r["timestamp"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc)
+                return float(r["temperature_cal"]), float(r["humidity_cal"]), when
+            except (ValueError, KeyError, TypeError):
+                continue
+    return None
+
+
+if __name__ == "__main__":
+    got = latest()
+    if not got:
+        sys.exit("no climate readings found")
+    print(sentence(got[0], got[1], (datetime.datetime.now(datetime.timezone.utc) - got[2]).total_seconds() / 60))

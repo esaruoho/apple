@@ -49,6 +49,7 @@
 | guidance-mouse | 5 | ✗ | — | ✓ | @hw-verified @sim-verified @untested |
 | hey-sal-fold | 7 | ✗ | — | — | @built @note @verified |
 | homepod-live-climate | 7 | ✗ | ~ partial | — | @built @runtime-untested @runtime-verified |
+| homepod-switches | 6 | ✗ | ✓ | — | @runtime-verified @untested |
 | hue | 12 | ✗ | — | ✓ | @built @hw-verified @todo @untested |
 | icdcopy | 26 | ✗ | — | — | @built @sim-verified |
 | image-playground | 16 | ✗ | — | — | @built @caveat @untested @verified-live |
@@ -113,8 +114,8 @@
 | xcode-skills | 10 | ✗ | — | ✓ | @built @designed @hw-verified @sim-verified @todo @untested |
 
 ## Tally (computed)
-- Cards: 101
+- Cards: 102
 - Build-verified: 9
-- Runtime-verified: 12 full + 5 partial
+- Runtime-verified: 13 full + 5 partial
 - **Hardware-verified: 52**  ·  hardware-untested: 0
 

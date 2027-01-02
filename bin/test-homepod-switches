@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+"""Silent tests for homepod-switches and room-report. Nothing here can reach a HomePod: the test config has no speaker.
+
+  test-homepod-switches          the sentence rules and quiet mode
+  test-homepod-switches --pair   also pair a pretend iPhone with a temporary switch and turn it on
+                                 (run it with a Python that has aiohomekit; takes about 15 s)
+"""
+import asyncio, importlib.machinery, importlib.util, json, os, re, subprocess, sys, tempfile, time
+from pathlib import Path
+
+BIN = Path(__file__).resolve().parent
+sys.dont_write_bytecode = True
+
+
+def module(name):
+    loader = importlib.machinery.SourceFileLoader(name.replace("-", "_"), str(BIN / name))
+    m = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+    loader.exec_module(m)
+    return m
+
+
+def rules():
+    s = module("room-report").sentence
+    assert s(21, 40, 5) == "It's 21.0 degrees in here, and the humidity is 40 percent."
+    assert "cold" in s(17, 40, 5) and "warm" in s(26, 40, 5)
+    assert "very dry" in s(21, 20, 5) and "a little dry" in s(21, 27, 5) and "damp" in s(21, 65, 5)
+    assert "1 hour old" in s(21, 40, 60) and "3 hours old" in s(21, 40, 180) and "old" not in s(21, 40, 59)
+    print("ok  room-report sentences")
+
+
+def quiet(home):
+    os.environ["HOMEPOD_SWITCHES_HOME"] = str(home)
+    m = module("homepod-switches")
+    async def never(*a): raise AssertionError("tried to contact a speaker")
+    m.play = never
+    spec = {"name": "Probe", "run": ["/bin/echo", "silent words"]}
+    m.save({**m.DEFAULT, "speaker": "Nowhere"})
+    m.fire(spec)                                    # default mode is quiet
+    m.save({**m.load(), "loud": True})
+    m.fire(spec, silent=True)                       # `test` stays silent even in loud mode
+    assert m.LAST.stat().st_size > 10000
+    assert m.words({"name": "Bad", "run": ["/usr/bin/false"]}) == "Bad did not work."
+    print("ok  quiet by default, and test is always silent")
+
+
+async def pair(home):
+    from aiohomekit import Controller
+    from zeroconf.asyncio import AsyncServiceBrowser, AsyncZeroconf
+    home.mkdir(parents=True)
+    (home / "config.json").write_text(json.dumps({"speaker": "", "loud": False, "delay": 0.2, "port": 51899,
+        "switches": [{"name": "Room Report", "run": [str(BIN / "room-report")]}]}))
+    log = open(home / "log.txt", "w+")
+    srv = subprocess.Popen([str(BIN / "homepod-switches"), "serve"], stdout=log, stderr=subprocess.STDOUT,
+                           env={**os.environ, "HOMEPOD_SWITCHES_HOME": str(home), "PYTHONUNBUFFERED": "1"})
+    zc = AsyncZeroconf()
+    browser = AsyncServiceBrowser(zc.zeroconf, ["_hap._tcp.local.", "_hap._udp.local."], handlers=[lambda **k: None])
+    read = lambda: (home / "log.txt").read_text()
+    try:
+        for _ in range(100):
+            code = re.search(r"\b\d{3}-\d{2}-\d{3}\b", read())
+            if code and (home / "homekit.state").exists(): break
+            assert srv.poll() is None, read()
+            await asyncio.sleep(0.1)
+        mac = json.loads((home / "homekit.state").read_text())["mac"].lower()
+        async with Controller(async_zeroconf_instance=zc) as ctl:
+            found = await ctl.async_find(mac, timeout=15)          # only ever our own temporary switch
+            phone = await (await found.async_start_pairing("test"))(code.group(0))
+            try:
+                sw = next((a["aid"], c["iid"]) for a in await phone.list_accessories_and_characteristics()
+                          for s in a["services"] for c in s["characteristics"] if c["type"].upper().startswith("00000025"))
+                await phone.put_characteristics([(*sw, True)])
+                for _ in range(150):
+                    if "quiet: saved" in read(): break
+                    await asyncio.sleep(0.1)
+                assert "Room Report: It's" in read() and "nothing sent" in read(), read()
+                assert (await phone.get_characteristics([sw]))[sw]["value"] in (False, 0), "switch did not spring back"
+            finally:
+                await phone.close()
+    finally:
+        srv.terminate()
+        try: srv.wait(8)
+        except subprocess.TimeoutExpired: srv.kill()
+        await browser.async_cancel()
+        await zc.async_close()
+    print("ok  paired, switched on, report written to file, switch sprang back")
+
+
+with tempfile.TemporaryDirectory() as d:
+    rules()
+    quiet(Path(d) / "quiet")
+    if "--pair" in sys.argv[1:]:
+        asyncio.run(asyncio.wait_for(pair(Path(d) / "pair"), 50))
+print("all passed")
