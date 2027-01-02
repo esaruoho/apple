@@ -576,7 +576,7 @@ def cmd_complete(args) -> int:
 
 
 def main() -> int:
-    p = argparse.ArgumentParser(prog="reminders-exporter")
+    p = argparse.ArgumentParser(prog=os.environ.get("REMINDERS_CMD", "reminders-exporter"))
     sub = p.add_subparsers(dest="cmd", required=True)
 
     sp = sub.add_parser("lists", help="List all Reminders lists")

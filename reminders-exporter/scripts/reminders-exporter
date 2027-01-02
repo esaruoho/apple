@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# reminders-exporter — symlink-safe wrapper
+# reminders-exporter, also called reminders-editor — symlink-safe wrapper
 set -euo pipefail
+export REMINDERS_CMD="$(basename "$0")"
 src="${BASH_SOURCE[0]}"
 while [ -L "$src" ]; do
     d="$(cd "$(dirname "$src")" && pwd)"

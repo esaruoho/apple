@@ -28,6 +28,7 @@
 - `entities/iphonemirror.md` — **iPhoneMirror** — iPhoneMirror.app — live, auto-oriented, auto-cropped mirrors of USB iPhone/iPad screens, one window per device, tiled for one-shot screen recording.
 - `entities/loupedeck-guide.md` — **Loupedeck Live Setup Guide for Apple Workflows** — 📖 Public: Trigger surfaces (public)
 - `entities/loupedeck-window-management.md` — **Loupedeck Window Management** — Native window snapping driven from a Loupedeck Live — no Magnet, no Rectangle, pure System Events + NSScreen. Physica...
+- `entities/reminders-editor.md` — **reminders-editor** — reminders-editor creates and completes Apple Reminders from the command line, in any list, in under a second; the same program as reminders-exporter. Commands, how it was tested, and the traps.
 - `entities/sal-like.md` — **Sal-Like Tools** — Tools that follow Sal Soghoian's automation philosophy: one action, one result. No intermediate steps, no configurati...
 - `entities/sal-soghoian.md` — **Sal Soghoian — The Automation Oracle** — 📖 Public: WWSD principles (public) · Sal corpus (public)
 - `entities/saytv.md` — **SayTV** — SayTV — say a word (English or Finnish), the Mac and any Apple TV draw it; `saytv go` puts it on the TV over AirPlay

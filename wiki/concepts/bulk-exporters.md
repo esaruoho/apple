@@ -48,6 +48,7 @@ then `from apple_sqlite_snapshot import snapshot_open_persistent` (or
 - **Phase 2 omitted on purpose:** `compose`, `mark-read`, `flag`, `smartboxes add-from / remove-from / create` — message-state write actions are in Mail's sdef but message bodies live as `.emlx` files in `~/Library/Mail/V*/<account>/<mailbox>.mbox/Data/...`. Smart-mailbox writes specifically are blocked by Mail's revert-on-launch behaviour (analysis/mail/smart-mailboxes.md).
 
 ### `reminders-exporter/`
+- To create and complete reminders, use the name `reminders-editor`: [reminders-editor](../entities/reminders-editor.md).
 - AppleScript-driven export (Reminders.app has a real sdef). `create` and `complete` use EventKit from JXA: 0.3 s, against up to 86 s through AppleScript. Set `timeZone` on the due date or the time floats.
 - Parallel-array fetch (`id of every reminder of theList`) — orders of magnitude faster than `repeat with R in theReminders` and avoids two AppleScript landmines:
   1. `«class isot»` ISO-date coercion **hangs osascript indefinitely** on Reminders objects on macOS 15.6.1 — replaced with manual `((year of d) as text) & "-" & ...` assembly.

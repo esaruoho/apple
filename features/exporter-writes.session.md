@@ -17,3 +17,7 @@ Esa: "do the reminders + stickies write actions" (from the action queue in TODO.
 ## RESULT
 - Files: reminders-exporter/, stickies-exporter/, bin/hey-sal, bin/test-exporter-writes, wiki/concepts/bulk-exporters.md,
   dictionaries/stickies/stickies-extraction-research.md, TODO.md. Direct push, no PR.
+
+## 2027-01-02, later: the name
+- Esa: "if it's creating, why is it a reminders-exporter? instead of reminders-editor".
+- Built: `reminders-editor` as a second name; wiki page `wiki/entities/reminders-editor.md`. Tested live under that name.

@@ -32,12 +32,14 @@ First run prompts for Automation permission (Terminal → control Reminders).
 
 ## Create and complete
 
+`reminders-editor` is the same program under a fitting name. Wiki: [`reminders-editor`](../wiki/entities/reminders-editor.md).
+
 ```bash
-reminders-exporter create "Call dentist"                                  # the default list
-reminders-exporter create "Call dentist" --list Teot --due "2027-01-15 10:00" --priority high --body "Bring card"
-reminders-exporter create "Pay rent" --due tomorrow                       # all day; also today, +3d
-reminders-exporter complete dentist                                       # part of the title, must match one
-reminders-exporter complete 065C197B --undo                               # by id; --undo reopens it
+reminders-editor create "Call dentist"                                  # the default list
+reminders-editor create "Call dentist" --list Teot --due "2027-01-15 10:00" --priority high --body "Bring card"
+reminders-editor create "Pay rent" --due tomorrow                       # all day; also today, +3d
+reminders-editor complete dentist                                       # part of the title, must match one
+reminders-editor complete 065C197B --undo                               # by id; --undo reopens it
 ```
 
 - A due date with a time also sets an alert. `--dry-run` changes nothing. `create --json` prints the id.

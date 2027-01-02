@@ -32,7 +32,7 @@
 | disk-valve | 8 | ✗ | — | ✓ | @built @hw-verified @sim-verified @todo @untested |
 | dualcam | 6 | ✗ | — | ✓ | @built @hw-verified @note |
 | email-math-renderer | 3 | ✗ | — | — | @built @sim-verified |
-| exporter-writes | 7 | ✗ | — | ✓ | @built @hw-verified @sim-verified @untested |
+| exporter-writes | 8 | ✗ | — | ✓ | @built @hw-verified @sim-verified @untested |
 | filechat | 7 | ✗ | — | ✓ | @built @hw-verified @untested |
 | film | 7 | ✗ | — | ✓ | @built @hw-verified |
 | find-my | 10 | ✗ | — | ✓ | @built @dry-run-verified @hw-verified @note @verified |

@@ -6,6 +6,9 @@ Feature: Add and finish reminders, and change stickies, from the command line
   Scenario: create a reminder with list, due time, alert, notes and priority; complete it; reopen it
     # eventkit(), EVENTKIT_JS; read back from the Reminders database; 0.2 to 0.4 s each
   @built @hw-verified
+  Scenario: `reminders-editor` is the same program under a name that fits; `reminders-exporter` still works
+    # reminders-exporter/scripts/reminders-exporter, bin/reminders-editor
+  @built @hw-verified
   Scenario: without EventKit permission the same goes through AppleScript
     # CREATE_AS, COMPLETE_AS; run live before EventKit was added (32 s, 86 s, 75 s)
   @built @untested

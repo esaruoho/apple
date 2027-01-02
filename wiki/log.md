@@ -105,3 +105,6 @@ Added `concepts/sublime-shelf.md`, `bin/shelf` and `sublime/shelf_plugin.py`: fi
 
 ## [2027-01-01] build | Canvas: an empty screen, one window at a time
 Added `concepts/canvas.md`, `canvas/Canvas.app` and `bin/canvas`: one search over terminals, Claude sessions, Safari tabs and window titles, and only the chosen window is shown. Routed from `skill.md`.
+
+## [2027-01-02] build | reminders-editor: create and complete reminders
+Added `entities/reminders-editor.md`: creating in a named list, completing, how it was tested, and the EventKit timezone trap. Same program as `reminders-exporter`.

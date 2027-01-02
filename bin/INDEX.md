@@ -326,6 +326,7 @@ Regenerate: `python3 bin/gen-skill-indexes.py`
 `recburnredact` — the recburn family spelling of `recburn-redact`. — `bin/recburnredact`
 `release-submit` — (no description) — `bin/release-submit`
 `release-worker` — (no description) — `bin/release-worker`
+`reminders-editor` — same tool as `reminders-exporter/scripts/reminders-exporter` — `bin/reminders-editor`
 `render-tag-icon.swift` — render a colored SF-Symbol tag icon as a .icns file. — `bin/render-tag-icon.swift`
 `rest-brain` — (no description) — `bin/rest-brain`
 `rfz-brain` — #rfz: Flubuild + MLX Qwen + ZBook + Apple FM, one labelled section each (2026-12-05). — `bin/rfz-brain`

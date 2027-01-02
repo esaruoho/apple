@@ -802,7 +802,7 @@ What's left to make this repo a **complete** unlock of every Apple-shipped app f
 - [ ] `safari-exporter close-tab <selector>` — UI-script Safari to close a specific tab from a per-URL .md file.
 - [ ] `safari-exporter consolidate --to-bookmarks` — for each duplicate URL in `_duplicates.md`, keep one tab in its themed group, bookmark the rest, close the rest.
 - [ ] `stickies-exporter create / append / delete` — quit-Stickies-first-then-write, with `--write` confirmation flag.
-- [ ] `reminders-exporter create / complete` — AppleScript via Reminders' sdef.
+- [x] `reminders-editor create / complete` — EventKit, with AppleScript as the fallback (2027-01-02).
 - [ ] `image-capture-exporter download-from-ios <device>` — ImageCaptureCore framework via Objective-C bridging.
 - [ ] `image-capture-exporter watch` — IOKit DAEvents observer for USB attach/detach with hook command.
 

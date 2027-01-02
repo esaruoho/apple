@@ -8,16 +8,11 @@
 > Metadata only -- no conversation content is copied into the repo. The list
 > reflects the machine it was generated on (transcripts are local).
 
-**50 card conversations** plugged in:
+**49 card conversations** plugged in:
 
 ### `43ae1728-acaa-4326-8b10-e9825474a294`  (2026-12-01 → 2026-12-03)
 - Resume: `claude --resume 43ae1728-acaa-4326-8b10-e9825474a294`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/43ae1728-acaa-4326-8b10-e9825474a294.jsonl
-- Tooling touched: INDEX.md
-
-### `66b5bfae-5017-4ae9-adbc-c4b08cb25fcc`  (2026-12-03)
-- Resume: `claude --resume 66b5bfae-5017-4ae9-adbc-c4b08cb25fcc`
-- Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/66b5bfae-5017-4ae9-adbc-c4b08cb25fcc.jsonl
 - Tooling touched: INDEX.md
 
 ### `44f6da4e-3f8a-475f-8ab2-75adce4f8931`  (2026-12-04)
@@ -304,4 +299,4 @@
 - Resume: `claude --resume 741af948-6900-4eaa-836a-a56b45227110`
 - Transcript: file:///Users/esaruoho/.claude/projects/-Users-esaruoho-work-apple/741af948-6900-4eaa-836a-a56b45227110.jsonl
 - Tooling touched: .githooks/pre-commit, INDEX.md, STATUS.md
-- Cards touched (12): apple-harness.feature, canvas.feature, disk-valve.feature, exporter-writes.feature, filechat.feature, iphone-covers.feature, lens.feature, mp3.feature, notes-process.feature, obsidian-process.feature, saytv.feature, transcript-vault-email-analysis.feature
+- Cards touched (13): aimeat-roundtable.feature, apple-harness.feature, canvas.feature, disk-valve.feature, exporter-writes.feature, filechat.feature, iphone-covers.feature, lens.feature, mp3.feature, notes-process.feature, obsidian-process.feature, saytv.feature, transcript-vault-email-analysis.feature

@@ -585,9 +585,10 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 
 `features/exporter-writes.feature` · [session](exporter-writes.session.md)
 
-**Behaviour (7 scenarios):**
+**Behaviour (8 scenarios):**
 
 - create a reminder with list, due time, alert, notes and priority; complete it; reopen it — `@built @hw-verified`
+- `reminders-editor` is the same program under a name that fits; `reminders-exporter` still works — `@built @hw-verified`
 - without EventKit permission the same goes through AppleScript — `@built @hw-verified`
 - --flagged together with EventKit — `@built @untested`
 - words that match several reminders change nothing and list the candidates — `@built @sim-verified`
@@ -595,7 +596,7 @@ Each card is a triad: the `.feature` spec, a `.session.md` (the conversation tha
 - without --write nothing changes; every real note reads back right after an append — `@built @sim-verified`
 - Hey Sal "remind me to ..." uses reminders-exporter create — `@built @sim-verified`
 
-**Grade:** @built ×7 · @hw-verified ×3 · @sim-verified ×3 · @untested ×1
+**Grade:** @built ×8 · @hw-verified ×4 · @sim-verified ×3 · @untested ×1
 
 
 <a id="filechat"></a>
