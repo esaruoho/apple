@@ -233,3 +233,13 @@ Feature: Press a button, say "circle", a circle appears on the living-room Apple
   Scenario: a real SayTV iPhone app over TestFlight
     # Blocked: the team is a free Personal Team; TestFlight needs the paid Apple Developer Program.
     # There is also no iOS target yet: hearing, drawing and learning are macOS-only code.
+
+  @built @untested
+  Scenario: one trail with the desk
+    Esa: "I'd next give both one shared trail, so a thought begun at the TV continues at your desk"
+    Given the graph page (convey present --graph) writes its steps in SayTV's file of the day
+    Then each step takes its number while the file is locked, and both programs can write at once
+    And "go on from the desk" or "jatka pöydältä" opens the page or the boards last open there
+    And the remark in Xanadu then says the page came from the desk, not from a board
+    # cite: saytv/SayTVTrail.swift:add · desk · saytv/SayTVMac.swift:goOnFromDesk · saytv/SayTVCore.swift:SayZoom.desk
+    # tested: the words, 400 steps from two writers at once, the build. Not yet seen on the television.

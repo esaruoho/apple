@@ -87,6 +87,10 @@ SayTV records every branch: from this board, to this marked part, to these quote
 those boards. Each step is a line in the day's file (`~/Library/Application Support/SayTV/trails/`) and
 says which step it came from. `saytv trail` prints today as a tree.
 
+The graph page at the desk (`convey present --graph`) writes in the same file. Its **Trails** button lists what was
+begun here, and goes on with it there. The other way: say "go on from the desk" ("jatka pöydältä"), and SayTV opens
+the page or the boards that were last open at the desk. **Show on the TV** on a page there opens it here at once.
+
 A page you open is also handed to the Xanadu archive (`saytv/trail_xanadu.py`, this Mac only): the
 passage joins a Xanadu trail named "SayTV · <the board set you started from>", and gets a remark, signed
 SayTV, saying which board, which picture and which marked words led to it. So the archive's own

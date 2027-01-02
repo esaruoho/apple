@@ -228,6 +228,7 @@ func check(_ cond: Bool, _ name: String) {
         check(SayZoom.keywords("Lloyd Zirbes, American Scientist. Galileo was incorrect; Newton was incorrect, and this is it") == ["lloyd", "zirbes", "american", "scientist", "galileo", "incorrect", "newton"], "zoom: keywords are the longer words, once each")
         check(SayZoom.quote("quote two") == 1 && SayZoom.quote("sitaatti kolme") == 2 && SayZoom.pick("quote two") == nil && SayZoom.quote("two") == nil, "zoom: \"quote two\" opens a passage, \"two\" a board")
         check(SayZoom.whole("the whole page") && SayZoom.whole("koko sivu") && !SayZoom.whole("next"), "zoom: \"the whole page\" opens the quote in its page")
+        check(SayZoom.desk("go on from the desk") && SayZoom.desk("continue from my desk") && SayZoom.desk("jatka pöydältä") && !SayZoom.desk("next") && !SayZoom.desk("continue") && !SayZoom.desk("a desk"), "trail: \"go on from the desk\", and nothing less")
         check(SayZoom.gemini("ask gemini") && !SayZoom.gemini("next"), "zoom: \"ask gemini\"")
         let sets = ["zirbes-gravity", "zirbes-theory-of-falling-bodies", "wilhelm-reich-american-odyssey", "red-star-rising"]
         check(SayDeck.bare("zirbes", in: sets) == "zirbes" && SayDeck.bare("lloyd zirbes", in: sets) == "lloyd zirbes", "a name alone opens its boards: zirbes, lloyd zirbes")

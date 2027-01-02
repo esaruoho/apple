@@ -200,6 +200,14 @@ enum SayZoom {
         return w[(i + 1)...].filter { !fillers.contains($0) && !outWords.contains($0) }.joined(separator: " ")
     }
 
+    /// "go on from the desk" / "jatka pöydältä": open what was last open on the graph page at the desk.
+    static let deskWords: Set<String> = ["desk", "pöydältä", "työpöydältä"]
+    static let onWords: Set<String> = ["continue", "on", "from", "jatka", "jatketaan"]
+    static func desk(_ text: String) -> Bool {
+        let w = SayState.words(text)
+        return w.count <= 7 && w.contains { deskWords.contains($0) } && w.contains { onWords.contains($0) }
+    }
+
     /// "zoom out" / "zoomaa ulos": close it.
     static func out(_ text: String) -> Bool {
         let w = SayState.words(text)

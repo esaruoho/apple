@@ -137,6 +137,7 @@ final class SayTVMac {
 
     /// Nil when the words are not about zoom. Else whether they did something.
     private func zoomHears(_ text: String) -> Bool? {
+        if SayZoom.desk(text) { return goOnFromDesk() }
         if let words = SayZoom.ask(text) {
             if SayZoom.out(text) { let was = model.zoom != nil; model.zoom = nil; return was }
             return zoom(words: words)
@@ -173,6 +174,20 @@ final class SayTVMac {
         if w.count == 1, let i = SayZoom.pick(text) { return zoomPick(i) }          // a number alone is always a board of the list
         if SayState.understood(text).isEmpty, SayProgramme.turn(text) == nil, let i = SayZoom.pick(text) { return zoomPick(i) }
         return nil
+    }
+
+    /// "go on from the desk": what was last open on the graph page, here; what comes next is a branch of that step.
+    private func goOnFromDesk() -> Bool {
+        guard let left = SayTVTrail.desk() else { log("the desk has left nothing today or yesterday"); return false }
+        if let anchor = left.anchor {
+            model.zoom = nil
+            stepBoards = left.today ? left.id : nil; stepZoom = nil; stepPassage = nil
+            openPassage(anchor, desk: true)
+            return true
+        }
+        guard let name = left.deck, let deck = decks.named(name) else { log("the boards the desk had open are not here"); return false }
+        show(deck, heard: "from the desk", from: left.today ? left.id : nil)
+        return true
     }
 
     /// Look for more about the marked part of the board on screen (or about the words said).
@@ -260,15 +275,15 @@ final class SayTVMac {
     private var passageRun = 0
 
     /// Show one passage of the archive whole (nil closes it): what is known at once, the page around it when Xanadu answers.
-    private func openPassage(_ id: String?) {
+    private func openPassage(_ id: String?, desk: Bool = false) {
         passageRun += 1
         guard let id else { model.passage = nil; stepPassage = nil; return }
         let run = passageRun
         // The trail: a found quote opened is a branch of the marked part; a ledger step or a similar wording, of the page before.
-        let found = (model.zoom?.quotes ?? []).contains { $0.id == id }
+        let found = !desk && (model.zoom?.quotes ?? []).contains { $0.id == id }
         let before = model.passage?.id
         stepPassage = trail.add("passage", from: found ? (stepZoom ?? stepBoards) : (stepPassage ?? stepZoom ?? stepBoards), ["anchor": id])
-        keepInXanadu(id, by: found ? nil : before)
+        keepInXanadu(id, by: found || desk ? nil : before, desk: desk)
         var start = SayPassage(id: id)
         if let known = (model.zoom?.quotes ?? []).first(where: { $0.id == id }) ?? model.passage?.near.first(where: { $0.id == id }) {
             start.who = known.who; start.title = known.title; start.words = known.words
@@ -295,11 +310,12 @@ final class SayTVMac {
     }
 
     /// A page opened is handed to the Xanadu archive: into the journey's trail, with a remark on how it was reached.
-    private func keepInXanadu(_ id: String, by way: String?) {
-        let s = model.state, name = journey, step = stepPassage
+    private func keepInXanadu(_ id: String, by way: String?, desk: Bool = false) {
+        let s = model.state, name = desk ? "SayTV · from the desk" : journey, step = stepPassage
         let deck = (model.deckTitles.indices.contains(s.slide) ? model.deckTitles[s.slide] : s.deck) ?? ""
         var note = "Reached in SayTV from the board “\(deck)”, picture \(s.slide + 1)"
-        if let text = model.zoom?.text, !text.isEmpty { note += ", marked part: “" + text.prefix(220) + (text.count > 220 ? "…" : "") + "”" }
+        if desk { note = "Opened in SayTV from the graph page at the desk" }
+        else if let text = model.zoom?.text, !text.isEmpty { note += ", marked part: “" + text.prefix(220) + (text.count > 220 ? "…" : "") + "”" }
         if let way { note += ", by way of \(way)" }
         note += "."
         trail.keep(anchor: id, trail: name, note: note) { [weak self] kept, why in
@@ -535,9 +551,9 @@ final class SayTVMac {
         return true
     }
 
-    private func show(_ deck: SayTVDecks.Deck, heard: String) {
+    private func show(_ deck: SayTVDecks.Deck, heard: String, from step: Int? = nil) {
         cameFrom = []
-        stepBoards = trail.add("boards", from: nil, ["deck": deck.name, "pictures": deck.files.count])
+        stepBoards = trail.add("boards", from: step, ["deck": deck.name, "pictures": deck.files.count])
         stepZoom = nil; stepPassage = nil
         paintJob?.cancel()
         var s = SayState()
@@ -753,7 +769,11 @@ final class SayTVMac {
             key(req.query["k"] == "left" ? "previous" : "next")
             return SayHTTP.response(model.state.json)
         case "/passage":                           // the passage that is open whole, as text; ?id= opens one
-            if let id = req.query["id"] { openPassage(id.isEmpty ? nil : id) }
+            if let id = req.query["id"], req.query["from"] == "desk" {      // "Show on the TV", pressed on the graph page
+                let left = SayTVTrail.desk()
+                model.zoom = nil; stepBoards = left.flatMap { $0.today ? $0.id : nil }; stepZoom = nil; stepPassage = nil
+                openPassage(id, desk: true)
+            } else if let id = req.query["id"] { openPassage(id.isEmpty ? nil : id) }
             guard let p = model.passage else { return SayHTTP.response("{\"passage\":null}") }
             return SayHTTP.response(Self.json(["id": p.id, "words": p.words, "before": String(p.before.suffix(200)), "after": String(p.after.prefix(200)),
                                                "places": p.places.joined(separator: "\n"), "previous": p.previous ?? "", "next": p.next ?? "",
